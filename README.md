@@ -1,10 +1,20 @@
 # AI for EL Market
 
-This repository is a research snapshot for using large language models to transform electricity-market rule text into structured mathematical models, evaluate and refine those models, run attribution analysis on strategy failures, and materialize improved strategy code for multiple market scenarios.
+This repository accompanies the paper **"LLM-Driven Automated Strategy Modeling for Adaptive Power Market Trading"**. It implements an **LLM-driven framework for transparent trading strategy adaptation grounded in power market rules**.
 
-The codebase is not a polished package. It is an experiment archive with runnable scripts, intermediate artifacts, generated strategy variants, and backtest outputs. To reproduce the experiments successfully, you should treat the repository as a set of linked pipelines rather than a single command-line application.
+Within the framework, unstructured market rules are first converted into structured mathematical formulations through a **low-hallucination market rule parsing method**. The verified formulations then serve as the rule-grounded basis for transparent trading strategies. When market conditions change, an **attribution-driven strategy adaptation** module diagnoses profit loss and guides targeted LLM-assisted strategy revision.
 
-## 1. What This Repository Contains
+This public repository is a research artifact rather than a packaged software product. It preserves the code, prompts, datasets, generated formulations, attribution reports, and backtesting outputs used to reproduce the workflow across Australian NEM/AEMO-style, PJM, and Shanxi market cases.
+
+## 0. Paper Highlights
+
+- An LLM-driven framework enables transparent trading strategy adaptation grounded in power market rules.
+- A low-hallucination rule parsing method converts market rules into mathematical formulations through heterogeneous generation, cross-evaluation, and iterative correction.
+- Attribution feedback enables more effective strategy adaptation than non-attribution feedback.
+- The reported case studies show a near-0% hallucination rate after cross-correction and a 3.9%–22.2% reduction in profit optimality gap relative to baseline strategies.
+- In the Australian storage case, the attribution-guided adaptive strategy outperforms the real-world benchmark by 2.6%.
+
+## 1. Repository Scope in the Language of the Paper
 
 There are three major experiment layers in this repository:
 
@@ -273,9 +283,9 @@ If you reproduce on another machine, you must either:
 1. rewrite those paths to relative repository paths, or
 2. recreate the same directory layout locally.
 
-## 7. End-to-End Experimental Logic
+## 7. Framework Overview
 
-The broad experimental logic is:
+The paper describes the repository as a transparent modeling-and-adaptation chain. In repository terms, the broad workflow is:
 
 1. Start from a rule text or an existing strategy.
 2. Run optimization / attribution analysis to determine why prediction error hurts performance.
@@ -286,7 +296,7 @@ The broad experimental logic is:
 7. Backtest the generated code and compare daily/monthly settlement summaries.
 8. Optionally run multi-model rule extraction and multi-round evaluation/refinement loops for benchmark scenarios.
 
-## 8. Fastest Reproduction Path: Shanxi Fire Full Pipeline
+## 8. Attribution-Guided Transparent Trading Strategy Adaptation: Shanxi Fire Example
 
 If you want one concrete end-to-end experiment that connects attribution, LLM refinement, extraction, and code generation, start with the Shanxi Fire pipeline.
 
@@ -349,9 +359,9 @@ Typical signals in these reports include:
 - `最差预测`: the forecast feature whose error is most harmful
 - per-feature `MAE`, `RMSE`, `MBE`, normality, heavy-tail diagnostics, and a recommended mitigation strategy
 
-## 9. Reproducing the Rule-to-Model Benchmark Pipeline
+## 9. Low-Hallucination Market Rule Parsing Workflow
 
-The most systematic multi-model benchmark is the rule-text -> JSON -> mathematical model -> evaluation -> refinement -> re-evaluation loop.
+The paper refers to this workflow as the **low-hallucination market rule parsing method**. In repository form, it becomes the rule-text -> JSON -> mathematical model -> cross-evaluation -> refinement -> re-evaluation loop.
 
 ### Step 1. Choose a rule corpus
 
@@ -435,9 +445,9 @@ Examples already present in the repository:
 - `model_result/model_eval_result/result_ner_part1_20260331_refine_eval_refine_eval`
 - `model_result/model_eval_result/result_shanxi_jiesuan_20260609_refine_eval_refine_eval`
 
-## 10. Reproducing Attribution-Only Experiments by Scenario
+## 10. Attribution Diagnosis Scripts by Scenario
 
-If you do not want the full LLM refinement pipeline, you can run attribution directly.
+If you want to reproduce only the attribution stage in the paper, you can run the diagnosis modules directly without executing the full closed-loop adaptation workflow.
 
 ### Shanxi Fire
 
@@ -492,7 +502,7 @@ cd cot/attribution
 python3.11 attribution_ner_BW.py --batch_dates <comma-separated dates> --timestamp 20260727_demo
 ```
 
-## 11. Understanding the Saved Results
+## 11. How to Read the Saved Case Outputs
 
 ### A. Attribution reports
 
@@ -623,9 +633,9 @@ If you want a disciplined reproduction instead of running everything at once, us
    - inspect `summary_adjusted.csv`
    - visualize with `draw_image.ipynb` if needed
 
-## 13. What Results Are Already Included
+## 13. Paper-Aligned Reading of the Included Results
 
-This public snapshot already includes a large number of generated and evaluated artifacts, including:
+This public snapshot already includes the main categories of artifacts discussed in the paper, including:
 
 - multi-round rule-to-model outputs for PJM, NER, and Shanxi corpora
 - Shanxi Fire / Retailor attribution reports and generated refinement artifacts
@@ -638,7 +648,7 @@ In other words, you can do both:
 1. **artifact inspection**: read the existing reports and outputs without rerunning the expensive API workflows
 2. **full rerun**: regenerate selected pieces from raw rule text, data, and strategy templates
 
-## 14. Practical Limitations and Pitfalls
+## 14. Practical Limitations and Reproducibility Caveats
 
 Before attempting a clean rerun, keep the following in mind:
 

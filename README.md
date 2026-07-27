@@ -6,7 +6,15 @@ This repository contains research code, prompts, and generated artifacts for app
 
 - `cot/`: core prompting, extraction, refinement, reflection, and analysis scripts
 - `model_result/`: generated strategy/code/model artifacts kept for inspection and comparison
-- `data/`: local datasets for experiments; ignored by Git and not published by default
+- `data/`: local datasets for experiments; distributed separately because some files exceed GitHub's regular file-size limits
+
+## Data
+
+The `data/` directory is provided as a separate archive instead of being stored directly in Git.
+
+- Download: [code-public-data.zip](https://drive.google.com/file/d/1fxgKDS_UZLLmXHj6jht5maAx-BVessf0/view?usp=sharing)
+- Format: single ZIP archive
+- Note: extract the archive beside this repository or merge its `data/` folder back into the project root before running data-dependent scripts
 
 ## Getting Started
 
@@ -18,7 +26,7 @@ This repository contains research code, prompts, and generated artifacts for app
 ## Notes
 
 - This public snapshot was sanitized before publication and does not include the original private Git history.
-- Large local datasets remain in `.gitignore` to keep the repository lightweight and GitHub-compatible.
+- Large local datasets remain outside the Git repository to keep the codebase lightweight and GitHub-compatible.
 
 ## License
 

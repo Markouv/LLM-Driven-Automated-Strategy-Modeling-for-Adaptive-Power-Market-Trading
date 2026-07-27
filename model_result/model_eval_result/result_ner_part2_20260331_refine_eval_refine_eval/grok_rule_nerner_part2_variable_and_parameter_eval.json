@@ -1,0 +1,986 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(a)(3) and 3.9.7(a) explicitly reference dispatch bids for scheduled resources, generating units, bidirectional units, wholesale demand response units and scheduled loads, which include price offers in price bands used in central dispatch and spot price determination."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(a)(3), 3.9.1(a)(4) and 3.9.7(a) reference dispatch bids that include quantities offered, which are taken into account in central dispatch, network constraints and spot price calculations."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.1(a)(2A), 3.9.1(a)(3B), 3.9.1(a)(3C), 3.9.2A and 3.11.2 define market ancillary service bids including prices for services such as raise, lower, regulating and delayed services, which are used in ancillary service price determination."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.1(a)(2A), 3.9.2A(b1), 3.11.2 and 3.12.2(c)(4) refer to enabled quantities of market ancillary services determined by the central dispatch process, which affect ancillary service prices and compensation calculations."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.1(a)(2), 3.9.2(c), 3.9.2(d), 3.9.3(b), 3.9.4 and 3.9.5 define the spot price (regional reference price) at each regional reference node determined by the central dispatch process for each trading interval."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) explicitly defines the local spot price at each transmission network connection point as the regional reference node spot price multiplied by the relevant intra-regional loss factor."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.1(c) and 3.9.5(d) require the use of intra-regional loss factors at connection points to determine local spot prices and to adjust prices under market price cap or floor conditions."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.1(a)(3), 3.9.2(d), 3.9.7(a) and 3.12.2(c) refer to the dispatched quantity of scheduled resources, generating units, bidirectional units and loads as determined by central dispatch, which is used for settlement, compensation and pricing."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.2A, 3.11.2 and 3.12.2(c)(4) define enabled quantities of market ancillary services (e.g. fast raise, regulating raise) that are determined by the dispatch algorithm and used in price and compensation calculations."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.2A(c), 3.9.4, 3.9.5 and 3.9.3C define the market price cap, its calculation using the Reliability Settings Index, and its application as an upper bound on spot and ancillary service prices."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.6 and 3.9.6A define the market floor price of -1000/MWh and its application as a lower bound on spot prices at regional reference nodes and interconnected regions."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.5(c)-(d) and 3.9.6A(c)-(d) require the determination of average loss factors for inter-regional flows on regulated interconnectors when applying the market price cap or floor to connected regional reference nodes."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(a1)(1) explicitly lists direct costs including fuel costs, incremental maintenance costs and incremental manning costs that must be taken into account when determining compensation for Affected Participants following an AEMO intervention event."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.3(a), 3.9.2B(d) and 3.12.2 define intervention trading intervals declared by AEMO when an intervention event occurs, which trigger special pricing under 3.9.3(b) and compensation calculations."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.7(a)-(d) and 3.11.3(c) describe units that are constrained-on due to network constraints, directions for ancillary services or NSCAS, which must be dispatched but excluded from spot price setting."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.12.2(c)(1)(i), 3.12.2(c)(3)(i) and 3.12.2(c)(4)(i) require the intervention pricing run to determine estimated dispatch levels (MW) or enabled quantities of energy, loads and ancillary services had the intervention event not occurred."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(1)(ii)(A), 3.12.2(c)(4)(ii)(A) and the compensation objective in 3.12.2(a0) require calculation of the estimated trading amount (revenue) that would have been received had the AEMO intervention event not occurred, for use in determining compensation."
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(d) which defines BidP_b as the price offered by the affected load in the price band 'b' in the relevant intervention price trading interval."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(d) which defines QD_b as the amount of energy consumed by the affected load in that price band."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1(a)(3B) and (3C) which refer to the price in a market ancillary service bid."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(4)(i) which refers to the estimated enabled quantity of each market ancillary service in MW for its ancillary service unit."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1(b) and 3.9.2(c) which state that a spot price is determined for each regional reference node."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1(c) which defines the local spot price at each transmission network connection point."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1(c) and 3.12.2(d) which refer to the relevant intra-regional loss factor applicable to that connection point."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(1)(i) which refers to the estimated level of dispatch in MW for its affected production unit."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(4)(i) which refers to the estimated enabled quantity of each market ancillary service."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.4 which defines the market price cap."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.6 which defines the market floor price."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.5(c) and 3.9.6A(c) which refer to the average loss factor that applies for energy flow."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(a1)(1) which lists direct costs including fuel costs, incremental maintenance costs, and incremental manning costs."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.3(a) which states AEMO must declare a trading interval to be an intervention trading interval."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.7(a) which refers to a unit being constrained-on in any trading interval."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(1)(i) and (c)(4)(i) which refer to the estimated level of dispatch or estimated enabled quantity determined through the intervention pricing run."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(1)(ii)(A) which refers to the estimated trading amount that it would have received had the AEMO intervention event not occurred."
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references dispatch bids submitted by Registered Participants, including prices in each price band (e.g., BidP_b in clause 3.12.2(d)), which corresponds to a bid price per unit per price band per trading interval."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references dispatch bids with quantities in each price band (e.g., QD_b in clause 3.12.2(d) references price bands for affected loads), consistent with a bid quantity per unit per price band per trading interval."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(a)(3B) and (3C) reference 'the price in a market ancillary service bid in respect of the relevant ancillary service unit' for each ancillary service, consistent with a bid price per unit per service type per trading interval."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(4)(i) references 'the estimated enabled quantity of each market ancillary service in MW for its ancillary service unit, determined through the intervention pricing run,' consistent with an enabled quantity per unit per service per trading interval."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.2(c) and (d) state that a spot price is determined for each regional reference node for each trading interval, consistent with a price indexed by node and trading interval."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) states that 'the local spot price at each transmission network connection point is the spot price at the regional reference node... multiplied by the relevant intra-regional loss factor,' consistent with a local price per connection point (unit) per trading interval."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) references 'the relevant intra-regional loss factor applicable to that connection point,' and clause 3.12.2(d) uses LF as the intra-regional loss factor at the connection point, consistent with a loss factor indexed by unit (connection point)."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text throughout references dispatch levels in MW for generating units and loads in each trading interval (e.g., clause 3.12.2(c)(1)(i) references 'the estimated level of dispatch in MW for its affected production unit'), consistent with a dispatched quantity per unit per trading interval."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(4)(i) references 'the estimated enabled quantity of each market ancillary service in MW for its ancillary service unit,' consistent with an enabled quantity per unit per service per trading interval. This is equivalent to Q^{AS,enable}_{u,s,t} and both represent the same concept."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.9.4 defines the market price cap as a value calculated per financial year (MPC^x), meaning it varies by year. The math expression P^{cap} lacks a year index, and the rule specifies it is a fixed dollar amount per MWh for each financial year, not a general continuous variable without temporal indexing. Additionally, the market price cap is a parameter (a given value), not a decision variable."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.9.6(b) states the market floor price is a fixed value of -$1,000/MWh. It is a fixed parameter, not a continuous variable. Classifying it as a continuous variable is inconsistent with the rule text."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.5(c) and (d) and 3.9.6A(c) and (d) reference average loss factors applicable to inter-regional flows on regulated interconnectors, determined by reference to inter-regional loss factor equations. Indexing by region r is consistent with the rule's reference to loss factors for each regulated interconnector/region."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(a1)(1) explicitly lists direct costs including fuel costs, incremental maintenance costs, and incremental manning costs incurred or avoided by the Affected Participant as a result of the AEMO intervention event, consistent with a direct cost variable per unit per trading interval."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.3(a) states that AEMO must declare a trading interval to be an intervention trading interval when one or more AEMO intervention events is in effect. This binary status (intervention or not) per trading interval is consistent with a binary indicator indexed by t."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.7(a) and (c) describe units being constrained-on due to network constraints or directions, affecting their eligibility to set spot prices. A binary indicator per unit per trading interval is consistent with the rule's treatment of constrained-on status."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(1)(i) and (c)(3)(i) reference 'the estimated level of dispatch in MW' determined through the intervention pricing run, and (c)(4)(i) references 'the estimated enabled quantity of each market ancillary service in MW,' consistent with an estimated quantity per unit per trading interval."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(1)(ii)(A) references 'the estimated trading amount that it would have received had the AEMO intervention event not occurred,' consistent with an estimated revenue variable per unit per trading interval used in compensation calculations."
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text repeatedly refers to dispatch bids and bid prices for energy, including price bands for affected loads and dispatch bids used in spot price determination. Representing an energy bid price by unit, band and trading interval is consistent with clauses 3.9.1, 3.9.2(k), 3.9.7 and 3.12.2(d)."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rules contemplate dispatch bids with offered quantities by price bands and dispatch based on those bids. A quantity variable indexed by unit, band and trading interval is consistent with the dispatch framework and with the affected load formulation in clause 3.12.2(d), which uses quantities in price bands."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text refers to prices in market ancillary service bids, but ancillary service bids may also be structured with price bands and quantities. This expression omits any bid-band index, so it is only partially aligned with the rule text's bid-based pricing structure in clauses 3.9.1(3B), 3.9.1(3C), 3.9.2A(d) and 3.12.2(c)(4)."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rules expressly refer to enabled quantities of market ancillary services for ancillary service units, including estimated enabled quantity in clause 3.12.2(c)(4). The variable is consistent with ancillary service enablement in central dispatch."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text concerns determined spot prices at regional reference nodes for each trading interval, not forecast prices. The mathematical symbol itself is acceptable for regional reference price, but the description is broader than the rule because it includes 'forecasted' prices, which are not part of clauses 3.9.1 and 3.9.2 price determination."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) defines the local spot price at each transmission network connection point as the regional reference node spot price multiplied by the relevant intra-regional loss factor. A local price variable is therefore consistent."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) expressly uses the relevant intra-regional loss factor for a transmission network connection point in determining local spot price. The parameter is consistent with the rule text."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rules repeatedly refer to dispatch, dispatch instructions, and dispatch levels for scheduled resources and affected units. A dispatched quantity by unit and trading interval is consistent with clauses 3.9.1, 3.9.2, 3.9.7 and 3.12.2(c)."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This is aligned with the concept of enabled quantity of a market ancillary service for an ancillary service unit in clauses 3.9.2A and 3.12.2(c)(4)."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.4 and 3.9.5 explicitly define and apply the market price cap to spot prices. A parameter for the market price cap is consistent."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.6 and 3.9.6A explicitly define and apply the market floor price to spot prices. A parameter for the market floor price is consistent."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.5(c)-(d) and 3.9.6A(c)-(d) use average loss factors for relevant interconnector flow directions when applying market price cap and floor propagation. The parameter is consistent, though the exact indexing could vary by interconnector and direction."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(a1)(1) explicitly lists direct costs including fuel costs, incremental maintenance costs and incremental manning costs for compensation calculations. The parameter is consistent."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.3(a) states that AEMO must declare a trading interval to be an intervention trading interval when an intervention event is in effect. A binary indicator for this status is consistent."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rules distinguish several different cases: constrained-on due to network constraints under clause 3.9.7(a), constrained-on due to inertia/system strength/transitional service/NSCAS under clause 3.9.7(c), and operation in accordance with a direction under clauses 3.9.1(3A), 3.9.1(5), and 3.9.1(5A). Combining 'network constraint or direction' into one indicator blurs materially different rule treatments for price setting, so it is only partially consistent."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.12.2(c) distinguishes estimated dispatch level in MW for affected production units, network services, and loads, and estimated enabled quantity of each market ancillary service in MW for ancillary service units. A single variable 'dispatch level or enabled quantity' does not preserve these distinct concepts or ancillary-service indexing, so it is only partially consistent."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(1) and 3.12.2(c)(4) explicitly refer to the estimated trading amount that would have been received had the intervention not occurred. A variable representing that counterfactual amount is consistent."
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (e.g., clauses 3.9.1(3), 3.9.1(5)) explicitly references dispatch bids used in central dispatch and spot price determination, confirming that units submit price-quantity bids per price band. The mathematical expression correctly represents a continuous bid price indexed by unit, band, and time."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Dispatch bids consist of price-quantity pairs per band as implied by clauses 3.9.1(3) and 3.9.1(5). The expression correctly models the offered quantity as a continuous variable over unit, band, and time."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(2A) and 3.9.2A(a) confirm that market ancillary service bids with prices are submitted and used in price determination unless excluded (e.g., by direction). The expression correctly captures a continuous bid price per unit, service type, and time."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.2A(b) discusses enabled quantities for ancillary services in the context of marginal pricing. The expression aligns with the rule’s description of dispatched/activated ancillary service quantities determined by the dispatch algorithm."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.1(b), 3.9.2(c), and 3.9.2(d) define the regional reference price (spot price at the regional reference node) as a core output of the dispatch process. The expression correctly denotes it as a continuous variable indexed by node and time."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) defines the local spot price as the regional reference price multiplied by the intra-regional loss factor. The variable is appropriately modeled as continuous and location-specific."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.9.1(c) states that the intra-regional loss factor applies per connection point and is used to derive local spot prices. However, the rule implies these factors can be time-varying (e.g., due to network conditions), but the expression L^{intra}_u lacks a time index 't', suggesting it is static. This is inconsistent with dynamic network operations described in the rules."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The central dispatch process determines actual dispatched quantities (clauses 3.9.1(3), 3.8.21(b)). The expression correctly represents this as a continuous variable per unit and time."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This aligns with clause 3.9.2A regarding enabled ancillary service quantities used in pricing. The notation is consistent with time- and service-specific activation levels."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.4 and 3.9.5 define the market price cap as a fixed value per financial year (though calculated annually). Modeling it as a continuous parameter is acceptable for optimization within a given period."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.6(b) sets the market floor price at -$1,000/MWh. Representing it as a continuous constant parameter is consistent with the rule."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.9.5(d) states that average loss factors for inter-regional flows are determined per trading interval based on inter-regional loss factor equations. The expression L^{inter}_r lacks a time index 't', implying it is static per region, which contradicts the rule’s requirement for time-varying determination."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(a1)(1) explicitly lists fuel, incremental maintenance, and incremental manning as direct costs considered in intervention compensation. The expression correctly models these as time-varying continuous costs per unit."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.3(a) defines intervention trading intervals declared by AEMO. A binary variable per time interval is appropriate to model this discrete event status."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.9.7(a) and 3.9.7(c) describe units being 'constrained-on' due to network constraints or directions, affecting price-setting eligibility. A binary indicator per unit and time correctly captures this state."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c) refers to 'estimated level of dispatch... determined through the intervention pricing run' for compensation calculations. The expression correctly represents this estimated quantity as continuous and time-indexed."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(1)(ii)(A) defines this as 'the estimated trading amount that it would have received had the AEMO intervention event not occurred'. The variable is appropriately modeled as a continuous revenue estimate per unit and time."
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.1(a)(3) and 3.9.7 refer to dispatch bids for generating units and wholesale demand response units. The dispatch bid price is a fundamental input to the central dispatch process for determining dispatch and spot prices."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.1(a)(3) implies that dispatch is based on bids, which include quantity offers. The quantity offered in each price band is required for the dispatch algorithm."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.1(a)(2A) and 3.9.2A refer to market ancillary service bids and prices. Market ancillary service bids are inputs to the central dispatch process for determining ancillary service prices, except when excluded under specific clauses."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.2A refers to the enabled quantity of market ancillary services. The central dispatch process determines the quantity of each market ancillary service to be enabled for each ancillary service unit."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text refers to 'spot price at a regional reference node' (3.9.1(a)(2)) and 'regional reference price' (3.9.1(b)). The variable name P_{n,t} is acceptable, but the description says 'forecasted or determined'. In the central dispatch process, the spot price is determined, not forecasted. However, for intervention pricing, AEMO may estimate what the price would have been. The mix of concepts in the description makes it partially inconsistent."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.1(c) defines the local spot price at each transmission network connection point as the spot price at the regional reference node multiplied by the relevant intra-regional loss factor."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.1(c) states that the local spot price is calculated using the relevant intra-regional loss factor applicable to that connection point."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.1(a)(3) refers to dispatch of generating units, bidirectional units, wholesale demand response units or scheduled load. The dispatched quantity is an outcome of the central dispatch process."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "This variable appears to duplicate 'Q^{AS,enable}_{u,s,t}' but with a different notation. The rule text refers to enabled quantity for ancillary service units. The description says 'for the unit', which could be ambiguous. The mathematical expression uses 'enab' instead of 'AS,enable', which is less clear but not incorrect. However, given the duplication and slight inconsistency in notation, it is partially inconsistent."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.4 defines the market price cap and its calculation. Rule 3.9.5 states that spot prices must not exceed the market price cap."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.6 defines the market floor price as -$1,000/MWh. Rule 3.9.6A states that spot prices must not be less than the market floor price."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.5(c) and 3.9.6A(c) refer to average loss factors that apply for energy flow in a direction for a trading interval, determined by reference to inter-regional loss factor equations."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.12.2(a1)(1) lists direct costs (fuel costs, incremental maintenance costs, incremental manning costs) that are taken into account when determining compensation for Affected Participants, Affected Load Participants, and Ancillary Service Providers in intervention events."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.3(a) states that AEMO must declare a trading interval to be an intervention trading interval where one or more AEMO intervention event(s) is in effect. This binary indicator captures that status."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.9.7(a) refers to units constrained-on due to network constraints. Rule 3.9.1(a)(3A) and (3C) refer to plant that operates in accordance with a direction. The binary indicator captures whether the unit is constrained-on or directed, affecting its role in price determination."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.12.2(c) requires AEMO to notify Affected Participants of the estimated level of dispatch determined through the intervention pricing run. This variable represents that estimated quantity."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.12.2(c)(1)(ii) refers to the estimated trading amount that an Affected Participant would have received had the AEMO intervention event not occurred. This variable captures that estimated revenue."
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(3) of the rule text explicitly references dispatch bid prices for energy as inputs to the central dispatch and spot price determination processes, where units with dispatch bids below the local spot price are normally dispatched. This variable definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Dispatch bids for energy as specified in the rule text include quantity components for each price band, which are used as inputs to the central dispatch process. This variable definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(2A) and 3.9.2A of the rule text reference market ancillary service bid prices as inputs to the central dispatch process and ancillary service price calculation. This variable definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(4) of the rule text specifies that enabled quantities of market ancillary services per unit and trading interval are outputs of the central dispatch process, used for compensation and settlement purposes. This variable definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(b) and 3.9.2 of the rule text define regional reference prices determined at regional reference nodes per trading interval, which serve as the reference for calculating all other spot prices in the region. This variable definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) of the rule text explicitly defines local spot prices at transmission network connection points as the regional reference price multiplied by the applicable intra-regional loss factor. This variable definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(c) of the rule text specifies intra-regional loss factors are applied to each connection point to calculate the local spot price from the regional reference price. This variable definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.1(3) of the rule text references dispatched quantities of units per trading interval as outputs of the central dispatch process, determined based on bid prices relative to spot prices. This variable definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.2A and 3.12.2(c)(4) of the rule text specify enabled quantities of market ancillary services per unit and trading interval are determined by the dispatch process for settlement and compensation purposes. This variable definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.4 of the rule text explicitly defines a market price cap that limits spot prices and ancillary service prices, with its value calculated annually by the AEMC. This variable definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.6 of the rule text explicitly defines a market floor price of -1,000 $/MWh that sets a minimum limit for spot prices. This variable definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.5(c) and 3.9.6A(c) of the rule text reference average inter-regional loss factors for energy flows on regulated interconnectors, used when applying the market price cap and floor across connected regional reference nodes. This variable definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(a1)(1) of the rule text lists fuel costs, incremental maintenance costs, and incremental manning costs as direct cost components considered when calculating compensation amounts for AEMO intervention events. This variable definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.3(a) of the rule text defines intervention trading intervals as intervals where one or more AEMO intervention events are in effect, with separate pricing and compensation rules applicable. This binary indicator definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.9.7 of the rule text covers units constrained-on due to network constraints or directions to provide ancillary services, which are excluded from spot price setting and have specific compensation rules. This binary indicator definition is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c) of the rule text specifies estimated dispatch levels for generation units and enabled quantities for ancillary service units from the intervention pricing run are used as inputs to calculate intervention compensation amounts. This variable definition is fully aligned with the rule requirements."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.12.2(c)(1)(ii) and 3.12.2(c)(4)(ii) of the rule text reference estimated trading amounts that would have been received by market participants had the AEMO intervention event not occurred, which are used to calculate intervention compensation amounts. This variable definition is fully consistent with the rule requirements."
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatch bid price offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1 which describes the central dispatch process using dispatch bids, and clause 3.12.2(d) which references price bands (BidP_b) in the context of affected loads."
+            },
+            {
+                "description": "Dispatch bid quantity offered by the unit in each price band for energy",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{u,b,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with the dispatch bid structure described throughout clause 3.9, where bids consist of price and quantity components for energy."
+            },
+            {
+                "description": "Market ancillary service bid price for each ancillary service type",
+                "type": "continuous variable",
+                "math_expression": "P^{AS,bid}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clauses 3.9.1(2A), 3.9.1(3B), and 3.9.2A which describe market ancillary service bids and their prices."
+            },
+            {
+                "description": "Quantity of each market ancillary service enabled for an ancillary service unit in a trading interval (as determined by the central dispatch process)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS,enable}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(4)(i) which refers to the 'estimated enabled quantity of each market ancillary service in MW for its ancillary service unit' determined through the intervention pricing run."
+            },
+            {
+                "description": "Forecasted or determined regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1(b) which establishes the single regional reference price, and clause 3.9.2 which describes the determination of spot prices at regional reference nodes."
+            },
+            {
+                "description": "Local spot price at the connection point",
+                "type": "continuous variable",
+                "math_expression": "P^{loc}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1(c) which defines the local spot price at each transmission network connection point based on the regional reference price and intra-regional loss factor."
+            },
+            {
+                "description": "Intra-regional loss factor applicable to the connection point",
+                "type": "continuous variable",
+                "math_expression": "L^{intra}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.1(c) which specifies the use of the relevant intra-regional loss factor for determining local spot prices, and clause 3.12.2(d) which uses LF to denote this factor."
+            },
+            {
+                "description": "Dispatched quantity of the unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with the central dispatch process described in clause 3.9 which determines dispatch quantities for units."
+            },
+            {
+                "description": "Enabled quantity of each market ancillary service for the unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{enab}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(4) which references the enabled quantity of market ancillary services for ancillary service units."
+            },
+            {
+                "description": "Market price cap",
+                "type": "continuous variable",
+                "math_expression": "P^{cap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.4 which defines the market price cap (MPC) and its application to spot prices in clause 3.9.5."
+            },
+            {
+                "description": "Market floor price",
+                "type": "continuous variable",
+                "math_expression": "P^{floor}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.6 which establishes the market floor price at $-1,000/MWh and its application in clause 3.9.6A."
+            },
+            {
+                "description": "Average loss factor for inter-regional flows",
+                "type": "continuous variable",
+                "math_expression": "L^{inter}_r",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.5(d) and 3.9.6A(d) which refer to average loss factors for energy flow between regional reference nodes via regulated interconnectors."
+            },
+            {
+                "description": "Direct costs (fuel, incremental maintenance, incremental manning) for the unit",
+                "type": "continuous variable",
+                "math_expression": "C^{direct}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(a1)(1) which lists fuel costs, incremental maintenance costs, and incremental manning costs as direct costs to be considered for compensation."
+            },
+            {
+                "description": "Binary indicator whether the trading interval is an intervention trading interval",
+                "type": "binary variable",
+                "math_expression": "\\delta^{int}_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.3(a) which allows AEMO to declare a trading interval as an intervention trading interval when AEMO intervention events are in effect."
+            },
+            {
+                "description": "Binary indicator whether the unit is constrained-on due to network constraint or direction",
+                "type": "binary variable",
+                "math_expression": "z^{con}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.9.7(a) which describes units being constrained-on due to network constraints, and clauses 3.9.1(3A) and 3.9.7(c) which refer to directions affecting plant operation."
+            },
+            {
+                "description": "Estimated dispatch level or enabled quantity from intervention pricing run",
+                "type": "continuous variable",
+                "math_expression": "Q^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(1)(i) which refers to the estimated level of dispatch determined through the intervention pricing run, and clause 3.12.2(c)(4)(i) for enabled quantities."
+            },
+            {
+                "description": "Trading amount that would have been received absent the intervention event",
+                "type": "continuous variable",
+                "math_expression": "Rev^{est}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.12.2(c)(1)(ii)(A) which refers to 'the estimated trading amount that it would have received had the AEMO intervention event not occurred'."
+            }
+        ]
+    }
+}

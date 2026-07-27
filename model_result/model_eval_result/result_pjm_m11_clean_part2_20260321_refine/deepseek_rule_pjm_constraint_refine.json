@@ -1,0 +1,181 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "Reserve offer eligibility: Resources must be within PJM metered boundaries, not offered as Emergency Only, and able to provide at least 0.1 MW of reserve capability. Nuclear, wind, solar, and hybrid resources exclusively comprising wind/solar are ineligible unless an exception is approved. Economic Load Response, Hybrid Resources, and Energy Storage Resources enrolled in the ESR participation model are not eligible for Non-Synchronized Reserves. Pumped hydro resources with Initial MW > 0 in Real-time are also ineligible for Non-Synchronized Reserves.",
+            "type": "inequality",
+            "math_expression": "Q^{cap}_{r,p} ≥ 0.1 ⋅ I^{eligible}_{r,p} for all r, p where I^{eligible}_{r,p} ∈ {0,1} indicates eligibility of resource r for product p"
+        },
+        {
+            "description": "Reserve must-offer requirement: Generation capacity resources with an RPM or FRR commitment that are eligible must offer their applicable 10-minute and 30-minute reserve capability based on their operational status, unless unavailable due to an approved planned, maintenance, or forced outage. For online resources, this includes Synchronized Reserve (SR) capability; for offline resources, this includes Non-Synchronized Reserve (NSR) capability; and for both statuses, this includes Secondary Reserve (SecR) capability. The offer quantity must equal the calculated or specified capability, subject to approved physical limitation exceptions.",
+            "type": "equality",
+            "math_expression": "Q^{bid}_{r,p} = Q^{cap}_{r,p} for committed r, p ∈ P_r, where P_r = {SR, SecR} if r is online; P_r = {NSR, SecR} if r is offline; unless r is unavailable due to approved outage"
+        },
+        {
+            "description": "Reserve offer structure: For generation resources (excluding hydro, ESR, hybrid), reserve offers are derived from energy offers. Hydro, ESR, hybrid, and economic load response must submit specific reserve offers.",
+            "type": "equality",
+            "math_expression": "Q^{bid}_{r,p} = f(Q^{energy}_{r}, Q^{cap}_{r,p}) for generation resources; Q^{bid}_{r,p} specified for others",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Synchronized Reserve offer price must be cost-based and capped at the Expected Value of Synchronized Reserve Penalty. Offer price cannot be negative.",
+            "type": "inequality",
+            "math_expression": "0 ≤ P^{bid}_{r,SR} ≤ C^{penalty}_{SR}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Reserve capability calculation for online generation resources: SR MW Capability = max {0, min [min(EcoMax, Synch Max) – Initial Energy Output, RampRate * 10 minutes]}. SecR MW Capability = max {0, min [min(EcoMax, SecR Max) – Initial Energy Output, RampRate * 30 minutes] – SR MW}.",
+            "type": "equality",
+            "math_expression": "Q^{cap}_{r,SR} = max(0, min(min(Q^{eco_max}_{r}, Q^{max}_{r,SR}) - Q^{energy}_{r,0}, R^{up}_{r} ⋅ 10)); Q^{cap}_{r,SecR} = max(0, min(min(Q^{eco_max}_{r}, Q^{max}_{r,SecR}) - Q^{energy}_{r,0}, R^{up}_{r} ⋅ 30) - Q^{cap}_{r,SR})"
+        },
+        {
+            "description": "Reserve capability calculation for offline generation resources: NSR MW Capability = max {0, min [EcoMax, EcoMin + (10 – Startup – NotificationTime) * RampRate]}. SecR MW = max {0, min [min(EcoMax, SecRMax), EcoMin + (30 – Startup – NotificationTime) * RampRate] – NSR MW}.",
+            "type": "equality",
+            "math_expression": "Q^{cap}_{r,NSR} = max(0, min(Q^{eco_max}_{r}, Q^{eco_min}_{r} + (10 - T^{start}_{r} - T^{notify}_{r}) ⋅ R^{up}_{r})); Q^{cap}_{r,SecR} = max(0, min(Q^{eco_max}_{r}, Q^{max}_{r,SecR}, Q^{eco_min}_{r} + (30 - T^{start}_{r} - T^{notify}_{r}) ⋅ R^{up}_{r}) - Q^{cap}_{r,NSR})",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "Product and locational substitution: Synchronized Reserve (SR) can meet Synchronized Reserve, Primary Reserve, and 30-Minute Reserve requirements. Non-Synchronized Reserve (NSR) can meet Primary Reserve and 30-Minute Reserve requirements. Secondary Reserve (SecR) can meet only the 30-Minute Reserve requirement. Reserves procured in a sub-zone can also meet the corresponding RTO-level reserve requirements. The constraints ensure that the total effective reserve supply from all products and locations meets or exceeds each reserve requirement at each location, respecting the hierarchical substitution capabilities.",
+                "type": "inequality",
+                "math_expression": "For each reserve zone or sub-zone l and time interval t: ∑_{r∈SR_l} Q^{clear}_{r,SR,l,t} + ∑_{r∈NSR_l} Q^{clear}_{r,NSR,l,t} + ∑_{r∈SecR_l} Q^{clear}_{r,SecR,l,t} ≥ Q^{req}_{30-Minute,l,t}; ∑_{r∈SR_l} Q^{clear}_{r,SR,l,t} + ∑_{r∈NSR_l} Q^{clear}_{r,NSR,l,t} ≥ Q^{req}_{Primary,l,t}; ∑_{r∈SR_l} Q^{clear}_{r,SR,l,t} ≥ Q^{req}_{SR,l,t}; and for locational substitution: For each reserve product p and time interval t: ∑_{l∈L_{sub}} Q^{clear}_{r,p,l,t} + ∑_{r∈RTO} Q^{clear}_{r,p,RTO,t} ≥ Q^{req}_{p,RTO,t}, where L_sub denotes the set of active sub-zones."
+            }
+        },
+        {
+            "description": "Reserve clearing price hierarchy: SRMCP ≥ NSRMCP ≥ SecRMCP for the same location, reflecting product quality and substitutability.",
+            "type": "inequality",
+            "math_expression": "P^{DA, clear}_{SR,l,h} ≥ P^{DA, clear}_{NSR,l,h} ≥ P^{DA, clear}_{SecR,l,h}; P^{RT, clear}_{SR,l,i} ≥ P^{RT, clear}_{NSR,l,i} ≥ P^{RT, clear}_{SecR,l,i}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Reserve price caps: Synchronized Reserves capped at $1,700/MWh, Non-Synchronized Reserves at $1,275/MWh, Secondary Reserves at $850/MWh.",
+            "type": "inequality",
+            "math_expression": "P^{DA, clear}_{SR,l,h} ≤ 1700; P^{DA, clear}_{NSR,l,h} ≤ 1275; P^{DA, clear}_{SecR,l,h} ≤ 850; P^{RT, clear}_{SR,l,i} ≤ 1700; P^{RT, clear}_{NSR,l,i} ≤ 1275; P^{RT, clear}_{SecR,l,i} ≤ 850",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Performance verification for Synchronized Reserve Events: Resource response magnitude is the difference between output at event start (lowest telemetered output between -1 and +1 minute) and output ten minutes after event start (greatest output between 9 and 11 minutes).",
+            "type": "equality",
+            "math_expression": "Q^{response}_{r,SR,i} = max_{τ∈[9,11]} Q^{energy}_{r,τ} - min_{τ∈[-1,1]} Q^{energy}_{r,τ}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Non-performance penalties for Synchronized Reserve shortfall: The resource is assessed a Synchronized Reserve Shortfall Charge equal to the product of the Real-time SRMCP and the lesser of the MW shortfall during the event or the Capped Real-time Synchronized Reserve Assignment MW. Additionally, the resource incurs a retroactive obligation to refund payments for past assignments over a specified lookback period.",
+            "type": "inequality",
+            "math_expression": "Penalty_{r,SR,i} = P^{RT,clear}_{SR,l,i} ⋅ min(Q^{shortfall}_{r,SR,l,i}, Q^{capped}_{r,SR,l,i}) + ∑_{t=i-L}^{i-1} P^{RT,clear}_{SR,l,t} ⋅ Q^{assigned}_{r,SR,l,t}"
+        },
+        {
+            "description": "Offer update timing: Day-ahead reserve offers due prior to 11:00 day-ahead. Real-time reserve offers due prior to 14:15 day-ahead. Hourly updates (offer MW, availability, synchronized offer price) allowed up to 65 minutes prior to operating hour.",
+            "type": "inequality",
+            "math_expression": "t_{update} ≤ T_{deadline}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "Resources cannot clear both Real-time Reserve and Regulation Markets for the same interval; regulation requirement is met first, implying mutual exclusivity of service assignments.",
+                "type": "inequality",
+                "math_expression": "Q^{reg}_{r,i} \\cdot Q^{clear}_{r,RT,p,l,i} = 0"
+            }
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "Non-negativity of decision variables: Cleared reserve quantities, offer prices, offer MW, capability calculations must be greater than or equal to zero.",
+            "type": "inequality",
+            "math_expression": "Q^{clear}_{r,p,m,l,t} ≥ 0, P^{bid}_{r,p} ≥ 0, Q^{bid}_{r,p} ≥ 0, Q^{cap}_{r,p} ≥ 0",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resource capacity limits: Total cleared energy and reserve quantities for a resource cannot exceed its physical maximum capability (Economic Maximum or reserve-specific maximum) in any time period.",
+            "type": "inequality",
+            "math_expression": "Q^{energy}_{r,t} + ∑_{p∈P} Q^{clear}_{r,p,m,l,t} ≤ min(Q^{eco_max}_{r}, Q^{max}_{r,p})",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": [
+                {
+                    "description": "Ramp rate constraint for energy dispatch changes: The change in a resource's energy output between adjacent time periods must respect its bid-in economic ramp rate, adjusted downward when the resource is providing regulation service.",
+                    "type": "inequality",
+                    "math_expression": "|Q^{energy}_{r,t} - Q^{energy}_{r,t-1}| ≤ R^{adj}_{r,t}"
+                },
+                {
+                    "description": "Reserve capability constraint: The amount of synchronized reserve (SR) a resource can provide is limited by its upward ramp capability over 10 minutes and its available headroom up to its economic maximum or synchronized reserve maximum.",
+                    "type": "inequality",
+                    "math_expression": "Q^{SR}_{r,t} ≤ min[min(EcoMax_r, SynchMax_r) - Q^{energy}_{r,t}, R^{up}_r × (10 minutes)]"
+                },
+                {
+                    "description": "Reserve capability constraint: The amount of secondary reserve (SecR) a resource can provide is limited by its upward ramp capability over 30 minutes (minus any synchronized reserve provided) and its available headroom up to its economic maximum or secondary reserve maximum.",
+                    "type": "inequality",
+                    "math_expression": "Q^{SecR}_{r,t} ≤ min[min(EcoMax_r, SecRMax_r) - Q^{energy}_{r,t}, R^{up}_r × (30 minutes)] - Q^{SR}_{r,t}"
+                }
+            ]
+        },
+        {
+            "description": "Minimum online/offline time constraints: Resources committed as inflexible reserves must respect minimum run time or minimum down time requirements.",
+            "type": "inequality",
+            "math_expression": "u_{r,t} = 1 ⇒ ∑_{τ=t-T^{min_on}_{r}+1}^{t} u_{r,τ} ≥ T^{min_on}_{r}; u_{r,t} = 0 ⇒ ∑_{τ=t-T^{min_off}_{r}+1}^{t} (1 - u_{r,τ}) ≥ T^{min_off}_{r}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Transmission security constraints: Cleared reserve quantities must not cause transmission overloads when deployed, influencing locational reserve requirements and clearing prices.",
+            "type": "inequality",
+            "math_expression": "∑_{r∈R} GSF_{l,r} ⋅ (Q^{energy}_{r,t} + ∑_{p∈P} Q^{clear}_{r,p,m,l,t}) ≤ F^{max}_{l}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Fuel and operational constraints: Resource offers and availability must reflect actual fuel availability, environmental limits, and other physical operating conditions.",
+            "type": "inequality",
+            "math_expression": "Q^{energy}_{r,t} + ∑_{p∈P} Q^{clear}_{r,p,m,l,t} ≤ Q^{fuel}_{r,t}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": [
+                {
+                    "description": "Market clearing objective: PJM jointly optimizes energy and reserves to minimize total production cost while meeting all energy, reserve, and transmission constraints.",
+                    "type": "equality",
+                    "math_expression": "min Σ_i (C_i(E_i) + O_i(R_i)) subject to: Σ_i E_i = D (energy balance), Σ_i R_{i,SR} ≥ Req_{SR} (synchronized reserve requirement), Σ_i R_{i,PR} ≥ Req_{PR} (primary reserve requirement), Σ_i R_{i,30min} ≥ Req_{30min} (30-minute reserve requirement), transmission constraints, and resource capability limits."
+                },
+                {
+                    "description": "Reserve product substitution hierarchy: Synchronized reserve can satisfy primary and 30-minute reserve requirements; non-synchronized reserve can satisfy 30-minute reserve requirements.",
+                    "type": "inequality",
+                    "math_expression": "R_{SR} ≥ R_{PR} + R_{30min} (where R_{SR} is cleared synchronized reserve, R_{PR} is cleared primary reserve, R_{30min} is cleared 30-minute reserve), and R_{NSR} ≥ R_{30min} (where R_{NSR} is cleared non-synchronized reserve)."
+                },
+                {
+                    "description": "Locational reserve substitution: Reserves cleared in a sub-zone can also meet the RTO-level reserve requirements.",
+                    "type": "inequality",
+                    "math_expression": "R_{subzone} ≥ R_{RTO} for each reserve product (SR, PR, 30min), where R_{subzone} is reserve cleared in the active sub-zone and R_{RTO} is reserve cleared at the RTO level."
+                },
+                {
+                    "description": "Reserve capability calculation for online generation resources: Synchronized reserve capability is limited by ramp rate over 10 minutes and available headroom; secondary reserve capability is limited by ramp rate over 30 minutes minus synchronized reserve.",
+                    "type": "equality",
+                    "math_expression": "SR_{cap} = max(0, min(min(EcoMax, SynchMax) - InitialOutput, RampRate * 10 min)); SecR_{cap} = max(0, min(min(EcoMax, SecRMax) - InitialOutput, RampRate * 30 min) - SR_{cap})."
+                },
+                {
+                    "description": "Reserve capability calculation for offline generation resources: Non-synchronized reserve capability depends on startup and notification times; secondary reserve capability depends on 30-minute response minus non-synchronized reserve.",
+                    "type": "equality",
+                    "math_expression": "NSR_{cap} = max(0, min(EcoMax, EcoMin + (10 - StartupTime - NotificationTime) * RampRate)); SecR_{cap} = max(0, min(min(EcoMax, SecRMax), EcoMin + (30 - StartupTime - NotificationTime) * RampRate) - NSR_{cap})."
+                },
+                {
+                    "description": "Reserve price caps: Synchronized reserve price capped at $1,700/MWh, non-synchronized at $1,275/MWh, secondary at $850/MWh.",
+                    "type": "inequality",
+                    "math_expression": "SRMCP ≤ 1700, NSRMCP ≤ 1275, SecRMCP ≤ 850 (all in $/MWh)."
+                },
+                {
+                    "description": "Reserve price hierarchy: Synchronized reserve price is greater than or equal to non-synchronized reserve price, which is greater than or equal to secondary reserve price.",
+                    "type": "inequality",
+                    "math_expression": "SRMCP ≥ NSRMCP ≥ SecRMCP."
+                },
+                {
+                    "description": "Must-offer requirement for eligible capacity resources: Resources with RPM or FRR commitments must offer their 10-minute and 30-minute reserve capability unless unavailable due to approved outage.",
+                    "type": "equality",
+                    "math_expression": "If resource is eligible and has capacity commitment, then Offer_{SR} + Offer_{NSR} + Offer_{SecR} = Capability_{SR} + Capability_{NSR} + Capability_{SecR} (unless on approved outage)."
+                }
+            ]
+        },
+        {
+            "description": "Logical consistency: A resource cannot be simultaneously online and offline; self-schedule status must align with availability and operating status.",
+            "type": "equality",
+            "math_expression": "s_{r} ≤ u_{r} ⋅ a_{r}",
+            "evaluation_label": "Consistent"
+        }
+    ]
+}

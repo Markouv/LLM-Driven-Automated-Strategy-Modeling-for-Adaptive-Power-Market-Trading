@@ -1,0 +1,118 @@
+# extract_model_client.py
+# 数学模型提取客户端
+
+import os
+import time
+from datetime import datetime
+import argparse
+from pathlib import Path
+from openai import OpenAI
+import httpx
+
+from extract_prompt_en import (
+    extract_prompt,
+    build_extract_model_message,
+)
+
+class ModelExtractor:
+
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str = "https://api.openai.com/v1",
+        model: str = "gpt-4o",
+        verbose: bool = True,
+    ):
+        self.client  = OpenAI(
+            api_key=api_key,
+            http_client=httpx.Client(
+                transport=httpx.HTTPTransport(proxy="http://127.0.0.1:7897"),
+                timeout=180.0,
+            ),
+            base_url=base_url
+        )
+        self.model   = model
+        self.verbose = verbose
+
+    # ─────────────────────────────────────────
+    # 主入口
+    # ─────────────────────────────────────────
+    def extract(self, refined_strategy: str) -> str:
+        """
+        输入：改进后的策略逻辑描述
+        输出：标准数学优化模型（Markdown + LaTeX 格式）
+        """
+        self._log("📐 开始提取数学优化模型...")
+
+        response = self._call([
+            {"role": "system", "content": extract_prompt["system_prompt"]},
+            {"role": "user",   "content": build_extract_model_message(
+                refined_strategy
+            )},
+        ])
+
+        self._log("✅ 模型提取完成")
+        return response
+
+    # ─────────────────────────────────────────
+    # API 调用
+    # ─────────────────────────────────────────
+    def _call(
+        self,
+        messages: list,
+        temperature: float = 0.1,
+        retry: int = 3,
+    ) -> str:
+        for attempt in range(retry):
+            try:
+                self._log(f"   📡 API调用（第{attempt+1}次）...")
+                resp = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    temperature=temperature,
+                )
+                return resp.choices[0].message.content
+            except Exception as e:
+                self._log(f"   ⚠️  调用失败：{e}")
+                if attempt < retry - 1:
+                    time.sleep(2 ** attempt)
+                else:
+                    raise
+
+    def _log(self, msg: str):
+        if self.verbose:
+            print(msg)
+
+# ─────────────────────────────────────────────
+# 快速测试入口
+# ─────────────────────────────────────────────
+if __name__ == "__main__":
+    API_KEY = "YOUR_API_KEY"
+    BASE_URL = "https://api.uniapi.io/v1"
+    MODEL = "gpt-5.4"
+    script_dir = Path(__file__).resolve().parent
+
+    parser = argparse.ArgumentParser(description="Extract a mathematical model from refined strategy logic.")
+    parser.add_argument("--refined-strategy", type=Path, required=True, help="Path to the refined strategy markdown file.")
+    parser.add_argument("--timestamp", type=str, default="", help="Optional fixed timestamp tag for output filenames.")
+    parser.add_argument("--output", type=Path, default=None, help="Optional explicit output path.")
+    args = parser.parse_args()
+
+    REFINED_STRATEGY = args.refined_strategy.read_text(encoding="utf-8")
+
+    extractor = ModelExtractor(
+        api_key=API_KEY,
+        base_url=BASE_URL,
+        model=MODEL,
+    )
+
+    result = extractor.extract(REFINED_STRATEGY)
+
+    ts = args.timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+    path = args.output or (script_dir / f"extract_pjm/Storage+PV/extract_model_{ts}.md")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        f.write(result)
+
+    print(result)
+    print(f"\n📄 数学模型已保存：{path}")

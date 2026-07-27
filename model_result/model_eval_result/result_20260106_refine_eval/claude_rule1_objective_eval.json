@@ -1,0 +1,418 @@
+{
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项描述的套利损失概念不符合电力市场规则文本。根据规则，售电公司在旬度中长期市场成交后，相当于锁定了购电价格，这部分电量将按中长期价格结算，而不是按现货价格结算。因此不存在\"套利损失\"的概念。售电公司的实际成本取决于中长期合约电量与现货市场购电量的组合，以及各自的结算价格。此外，规则中的考核机制已经涵盖了中长期申报不当带来的成本（缺额回收、超额回收、曲线偏差回收），不应重复计算所谓的\"套利损失\"。优化目标应聚焦于最小化考核回收成本。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本，售电公司的角色是代理用户购电，旬度交易规则中提到\"售电公司报量报价\"，但从考核机制（缺额回收要求申报电量不低于30%、超额回收要求申报电量不超过108%）可以看出，售电公司主要是进行买入申报以满足用户负荷。规则中也明确\"申报买卖方向为买入\"和\"申报买卖方向为卖出\"两种情况，但在本竞赛场景下，售电公司作为负荷侧主体，主要进行买入操作。因此，判断卖出申报项不适用是合理的。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则文本，优化目标应为‘最小化套利收益损失与考核回收成本的总和’。然而，规则中并未将‘未成交或成交不足导致的机会成本’纳入正式考核或结算机制，仅对实际成交后的偏差或缺额/超额进行回收。此外，套利损失应基于实际成交电量计算，但‘机会成本损失’属于预期收益损失，不属于规则明确规定的成本项。因此，该计算方法扩大了规则定义的成本范围，数学表达式虽形式正确，但其包含的机会成本部分不符合规则文本。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本明确售电公司身份为代理用户购电，所有考核机制（如缺额、超额、曲线偏差）均围绕购电合约与实际用电量之间的关系展开，未提及售电公司可作为卖方参与旬度交易。因此，排除卖出申报项符合规则设定。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "电力市场规则文本中优化目标为最小化套利收益损失与考核回收成本的总和，其中套利收益损失应包含未成交或成交不足导致的机会成本损失，但该项的数学表达式仅计算了成交后现货价格低于中长期价格的损失，未体现日前现货价格高于旬度中长期成交价格但未成交或成交不足的机会成本损失，计算方法与数学表达式未完全覆盖规则要求的套利损失范围。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则中明确售电公司为代理用户购电的主体，未提及可进行卖出申报，考核机制也仅针对购电相关的偏差，该项判断符合规则要求。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项的计算方法、数学表达式与规则中“旬度交易各时点申报电量低于该时点实际用电量的30%将被考核，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收”的要求完全一致。"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项的计算方法、数学表达式与规则中“旬度交易各时点申报电量超过当旬该时点实际用电量的108%将被考核，超额部分电量按照1.2倍的差价(现货价格-中长期价格)均价回收，差价为负时不回收”的要求完全一致。"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项的计算方法、数学表达式与规则中“每天各时点中长期净合约电量若小于实际用电量的80%，则按照1.1倍中长期与现货差价回收（1.1 *（中长期价格-现货价格）），差价为负时不回收”的要求完全一致，且规则明确中长期净合约电量为旬度及旬度以上合约电量，符合设定。"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项的计算方法、数学表达式与规则中“每天各时点中长期净合约电量若大于实际用电量的115%，则按照0.9倍现货与中长期差价回收（0.9 *（现货价格-中长期价格）），差价为负时不回收”的要求完全一致，且规则明确中长期净合约电量为旬度及旬度以上合约电量，符合设定。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "数学表达式使用了max(0, ...)函数，这意味着模型只计算亏损（P_LT > P_DA），而忽略了盈利（P_LT < P_DA）的情况。在电力市场优化中，目标通常是最小化净成本（或最大化净收益），套利盈利（即负的套利损失）应当被允许用来抵消考核成本。如果强制将盈利视为0，模型将无法识别并利用低价中长期合约带来的经济效益，导致策略过于保守且不符合经济最优原则。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "描述中称“规则未明确售电公司可进行卖出申报”与提供的规则文本不符。规则文本在“三、交易环节 - 2、旬度集中竞价交易 - （3）交易出清与结算”中明确提到了：“当用户申报买卖方向为卖出时，若市场出清电价低于申报电价，则无法出清；若市场出清电价高于申报电价，则出清成功。”这说明规则中包含了卖出申报的结算逻辑，直接将其视为不适用并删除是不准确的。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则目标为“最小化套利收益损失与考核回收成本的总和”。本项文字表述同时包含“成交损失”和“未成交/成交不足的机会成本”，但数学表达式仅计入已成交量上的 max(0, P^{LT}_{d,t}-P^{DA}_{d,t})·Q^{LT,clear,buy}_{d,t}，未覆盖未成交或成交不足部分的机会成本，与文本描述和规则目标不一致，存在遗漏。其余设定（采用出清电价、对单一(d,t)计量）与规则不冲突。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则在“边界条件”明确包含“可买量上限、可卖量上限”，且“交易出清与结算”对买入与卖出方向均给出出清判别，表明旬度交易允许报卖出方向。因此将“卖出申报”判定为不适用与规则不一致；同时该项类型不属于允许的{profit,cost,depends}，且缺少可计算的数学表达式。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本未明确指定套利损失的计算方法。calculation_method描述了机会成本损失，但数学表达式未捕捉该情况，因为当现货价格高于中长期价格时，max(0, ...)取0，忽略了未成交时的机会成本损失。此外，成交电量Q^{LT,clear,buy}应依赖于申报价格和市场出清价格，但表达式中未体现这种依赖性，不符合交易出清规则中关于申报价格影响成交的描述。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本明确售电公司作为代理用户购电的主体，主要进行买入申报，考核机制针对购电情况（如缺额回收、超额回收），未提及卖出申报。因此，该项不适用并应从模型中删除，符合规则设定。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            }
+        ]
+    },
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中优化目标包括最小化套利收益损失，但该项的计算方法描述了未成交或成交不足时的机会成本损失，而数学表达式仅覆盖了成交情况下P^{LT} > P^{DA}的损失，未包括机会成本部分，不符合规则中套利收益损失的完整定义；此外，模型针对特定(d,t)的申报优化，表达式未充分体现规则中成交依赖于出清价格的机制。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中出清机制明确包括售电公司申报卖出方向的逻辑（如'当用户申报买卖方向为卖出时'），允许售电公司进行卖出申报以实现套利，但该项认定为不适用并建议删除，不符合规则中售电公司可申报买卖方向的描述。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "特定时段(d,t)旬度中长期市场买入申报的套利损失",
+                "type": "cost",
+                "calculation_method": "当申报买入且成交时，若日前现货价格低于旬度中长期成交价格，则产生套利损失；若日前现货价格高于旬度中长期成交价格但未成交或成交不足，则产生机会成本损失。损失=(旬度中长期成交价格-日前现货价格)×旬度中长期买入成交电量，当结果为负时取0（表示无损失）",
+                "math_expression": "\\max(0, P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{LT,clear,buy}_{d,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本仅明确提出了'套利收益损失'的概念，但未具体定义其计算方法，仅详细规定了考核回收成本的计算方式。该项计算方法中提及的'未成交或成交不足的机会成本损失'在规则中无明确依据，规则仅关注实际成交电量及后续考核机制。虽然数学表达式仅计算成交部分损失具有合理性，但整体描述超出了规则明确规定的范围。"
+            },
+            {
+                "description": "旬度中长期市场卖出申报项不适用",
+                "type": "not_applicable",
+                "calculation_method": "根据规则文本，售电公司作为代理用户购电的主体，主要进行买入申报以满足用户负荷需求。规则未明确售电公司可进行卖出申报，且考核机制（缺额回收、超额回收、曲线偏差回收）均针对购电不足或过多的情况。因此，卖出申报的套利收益项不符合竞赛规则设定，应从优化模型中删除。",
+                "math_expression": "N/A（该项不应包含在优化模型中）",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "类型字段使用了'not_applicable'，但规则要求类型只能是profit/cost/depends之一。此外，该项的数学表达式为文本描述而非数学表达式，不符合格式规范。虽然规则未明确支持卖出申报且考核机制设计均基于买入方向，但直接保留一个标记为'不适用'的项不符合优化目标列表的规范要求，应从列表中删除而非保留。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量低于该时点实际用电量的30%时，缺额部分电量按照1.5倍的差价(旬度中长期价格-日前现货价格)均价回收，差价为负时不回收；回收成本=max(0, 1.5×(旬度中长期价格-日前现货价格)×缺额电量)，其中缺额电量=max(0, 0.3×实际用电量-旬度申报电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.5 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{deficit}_{d,t}), \\quad Q^{deficit}_{d,t} = \\max(0, 0.3 \\cdot Q^{actual}_{d,t} - Q^{LT,bid}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "旬度集中竞价超额回收成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易各时点申报电量超过该时点实际用电量的108%时，超额部分电量按照1.2倍的差价(日前现货价格-旬度中长期价格)均价回收，差价为负时不回收；回收成本=max(0, 1.2×(日前现货价格-旬度中长期价格)×超额电量)，其中超额电量=max(0, 旬度申报电量-1.08×实际用电量)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.2 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{excess}_{d,t}), \\quad Q^{excess}_{d,t} = \\max(0, Q^{LT,bid}_{d,t} - 1.08 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(低于80%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)小于实际用电量的80%时，按照1.1倍中长期与现货差价回收，差价为负时不回收；回收成本=max(0, 1.1×(旬度中长期价格-日前现货价格)×偏差电量)，其中偏差电量在中长期净合约电量<0.8×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 1.1 \\cdot (P^{LT}_{d,t} - P^{DA}_{d,t}) \\cdot Q^{dev,low}_{d,t}), \\quad Q^{dev,low}_{d,t} = \\max(0, 0.8 \\cdot Q^{actual}_{d,t} - Q^{net}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            },
+            {
+                "description": "中长期曲线偏差回收成本(高于115%)",
+                "type": "cost",
+                "calculation_method": "当每天各时点中长期净合约电量(旬度及旬度以上合约电量)大于实际用电量的115%时，按照0.9倍现货与中长期差价回收，差价为负时不回收；回收成本=max(0, 0.9×(日前现货价格-旬度中长期价格)×偏差电量)，其中偏差电量在中长期净合约电量>1.15×实际用电量时产生",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max(0, 0.9 \\cdot (P^{DA}_{d,t} - P^{LT}_{d,t}) \\cdot Q^{dev,high}_{d,t}), \\quad Q^{dev,high}_{d,t} = \\max(0, Q^{net}_{d,t} - 1.15 \\cdot Q^{actual}_{d,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项已存在标签，无需评估"
+            }
+        ]
+    }
+}

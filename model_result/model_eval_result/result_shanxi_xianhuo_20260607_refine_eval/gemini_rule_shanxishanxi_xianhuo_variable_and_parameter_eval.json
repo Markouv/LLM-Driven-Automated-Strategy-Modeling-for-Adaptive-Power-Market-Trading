@@ -1,0 +1,1266 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1和7.6.2节明确定义C_{i,m}为机组i申报的第m个出力区间对应的能量价格，是SCUC/SCED模型中运行费用C_{i,t}(P_{i,t})的组成部分，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1节和7.6.1、7.6.2节明确规定火电机组电能量报价为3-10段出力区间，每段需申报出力区间起点和终点，对应P_{i,m}^{min}和P_{i,m}^{max}，且第一段起点为运行下限，最后一段终点为可调上限，数学表达式正确。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本3.(17)、7.1.2.1和7.3.1节明确定义启动费用包括冷态、温态、热态启动费用（冷态>温态>热态），实际启动状态依据调度自动化系统记录认定，申报上限按容量分级（50/100/150万元/次），与模型中C_i^U及η_{i,t}C_i^U的使用一致。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节将空载费用定义为参数（元/小时），是SCUC目标函数中C_{i,t}^K的组成部分，应为参数而非变量；此外，数学表达式C^{nl}_i未明确与模型中C_{i,t}^K的对应关系，类型和表达式均不完全符合规则。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1节明确允许火电机组按五个时段（00:00-06:00等）自行申报爬坡速率，范围为装机容量0.8%-3%/分钟（燃气为1%-5%），对应模型中ΔP_i^U、ΔP_i^D的分时版本，数学表达式与规则描述一致。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本3.(15)、7.1.2.1和7.3.1节规定火电机组可申报最小连续开机时间（24-72小时），燃气为1-4小时，作为SCUC模型中最小连续开机时间约束T_U的输入，类型和表达式符合规则。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本3.(16)、7.1.2.1和7.3.1节规定火电机组可申报最小连续停机时间（6-24小时），燃气为1-3小时，作为SCUC模型中最小连续停机时间约束T_D的输入，类型和表达式符合规则。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.3.1、7.1.2.3和7.3.1节允许火电机组按五个时段申报运行上限和下限（非供热期下限30%-50%额定容量，供热期按核定值），作为SCUC/SCED中P_{i,t}^{max}、P_{i,t}^{min}的边界，表达式与规则一致。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节SCUC模型中明确使用α_{i,t}表示机组启停状态（0停机、1开机），对应变量u_{i,t}，用于负荷平衡、备用、出力上下限、最小连续开停机时间等约束，数学表达式正确。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节SCUC模型中定义η_{i,t}为启动切换变量（仅当α_{i,t}=1且α_{i,t-1}=0时为1），对应v_{i,t}，用于启动费用计算和最大启停次数约束，表达式与规则一致。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节SCUC模型中定义γ_{i,t}为停机切换变量（仅当α_{i,t-1}=1且α_{i,t}=0时为1），对应w_{i,t}，用于最大启停次数约束，数学表达式正确。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.5、7.6.1和7.6.2节SCUC/SCED模型中P_{i,t}表示日前市场各时段机组出力（中标电力），由P_{i,t}=∑P_{i,t,m}计算，作为优化目标和约束的核心变量，表达式一致。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.3和8.4节实时SCED模型中同样使用P_{i,t}表示实时市场各时段机组实际出力计划，基于日前封存报价和实时边界条件优化，变量定义符合规则描述。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.3、7.6.4节明确日前出清后计算分时节点电价（系统边际电价+阻塞价格），7.9节要求发布节点电价，变量P^{DA}_{i,t}作为预测值符合规则中节点电价的定义和用途。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.3、8.6和8.8节规定实时市场出清形成实时节点电价（15分钟或5分钟），用于结算和偏差补偿，变量P^{RT}_{i,t}作为预测值与规则中实时节点电价的计算和发布要求一致。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.1节要求中长期交易电量分解为交割日分时电量结算曲线，作为日前市场边界条件（7.1节），用于必开机组补偿计算（7.7.1）和用户侧缺省申报（7.3.4），变量定义符合规则。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.1和11.1节中长期合约作为结算依据（非调度依据），用于政府定价电量分解、偏差结算和二级价格限值执行时的折算，变量P^{LT}_{i,t}符合规则对中长期价格的描述。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.1.2.1节明确发电机组额定有功功率（MW）作为运行参数，与并网调度协议一致，用于爬坡速率申报范围（0.8%-3%装机容量/分钟）和运行上下限申报基准，变量符合规则。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.1.2.1节规定非供热期最大技术出力为额定功率，最小为额定功率50%（供热期按核定值），作为SCUC/SCED中P_{i,t}^{max}、P_{i,t}^{min}的默认边界，表达式正确。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.1.2.1和7.6.1节SCUC模型中明确机组日内允许最大启停次数约束（∑η_{i,t}≤η_i^{max}，∑γ_{i,t}≤γ_i^{max}），变量N^{start_max}_i符合规则定义。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1和11.1节明确现货申报价格下限暂定0元/MWh，上限暂定1500元/MWh，节点电价超过范围时按限值执行，与二级价格限值配合使用，变量定义一致。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本11.1节明确二级价格限值上限P_{sec_upper}暂定566元/MWh，当用户侧统一结算价平均值超过该值时执行折算（λ执行=min(λ日前,λ实时)），用于发电侧节点电价折算，变量完全符合规则。"
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.6.1、7.6.2节明确给出“C_{i,m} 为机组 i 申报的第 m 个出力区间对应的能量价格”，并用于机组运行费用表达式 C_{i,t}(P_{i,t})=\\sum_m C_{i,m}P_{i,t,m}，该描述与数学符号一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.6.1、7.6.2节明确规定 P_{i,m}^{\\min}、P_{i,m}^{\\max} 分别为机组 i 申报的第 m 个出力区间上下界，并满足 P_{i,m}^{\\min} \\le P_{i,t,m} \\le P_{i,m}^{\\max}，该项与规则一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1规定启动费用确有冷态、温态、热态三类，且满足冷态>温态>热态；但第7.6.1节SCUC目标函数中采用的是单次启动费用 C_i^U，并用 C_{i,t}^U=\\eta_{i,t}C_i^U 表示，未直接在出清模型变量参数定义中展开为三个独立参数。该项在业务含义上符合规则，但与规则文本数学模型中的表达不完全一致，也缺少与实际启动状态认定之间的映射表达，因此判为不完全符合。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1确有空载费用申报，且第7.6.1节在SCUC目标函数中使用 C_{i,t}^K 表示机组 i 在时段 t 的空载费用。该项将其定义为“连续变量”而非参数，且符号未体现时段维度，与规则中的时段成本表达不完全一致。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1规定火电机组可按5个时段申报爬坡速率，属于申报参数；第7.6.1、7.6.2数学模型中使用的是机组最大上/下爬坡速率 \\Delta P_i^U、\\Delta P_i^D。该项业务含义基本对应，但类型标为“连续变量”不准确，更应为参数，且未说明 k 与市场模型时段约束之间的映射，因此不完全符合。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1规定最小在线运行时间为机组申报参数，火电范围为24-72小时；第7.6.1数学模型中使用 T_U 表示最小连续开机时间。该项含义基本符合，但应为参数而不是变量，且未体现规则中的取值范围及与模型符号 T_U 的一致性，因此不完全符合。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1规定最小停机时间为机组申报参数，火电范围为6-24小时；第7.6.1数学模型中使用 T_D 表示最小连续停机时间。该项业务含义对应规则，但类型应为参数而不是变量，且未与规则中的符号和范围完全对应，因此不完全符合。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1和6.3.1明确火电机组可按五个时段申报运行上限和运行下限，属于申报参数；第7.6.1、7.6.2模型中对应的是时段最大/最小出力 P_{i,t}^{\\max}、P_{i,t}^{\\min}。该项方向正确，但类型不应为变量，且规则要求其进入市场模型后按具体时段 t 生效，而不是仅保留五段申报索引 k，因此不完全符合。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.6.1节定义机组启停状态变量 \\alpha_{i,t}，取值为0或1。该项虽然记号写为 u_{i,t}，但含义、维度和变量类型与规则完全一致。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.6.1节定义 \\eta_{i,t} 为机组在时段 t 是否切换到启动状态的0-1变量。该项仅符号不同，业务含义和数学类型与规则一致。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.6.1节定义 \\gamma_{i,t} 为机组在时段 t 是否切换到停机状态的0-1变量。该项含义与规则一致，仅符号不同。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.5、7.6节明确日前出清结果包括机组发电计划曲线，模型核心连续变量为机组时段出力 P_{i,t}。该项作为日前市场各时段中标出力，与规则中的日前出力变量含义一致。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第8.1、8.3明确实时市场通过SCED形成各机组下一个15分钟的发电计划，实时出清核心变量即各时段机组出力。该项与规则要求一致。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.6.3、7.6.4说明日前市场出清得到的是每15分钟节点电价，节点电价本质上按节点而非按机组定义；仅在机组与节点一一对应的特定简化假设下才可用机组索引表示。该项用 i 表示节点电价索引，且称为“预测”价格，而规则中是市场出清形成的价格，因此不完全符合。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第8.3.2明确实时市场形成的是实时节点电价，索引应对应节点；同时该价格是实时市场滚动出清结果，而非单纯预测值。该项用机组索引 i 表示并称为“预测”，与规则表达不完全一致。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第6.1明确中长期交易结果需分解为交割日的分时电量结算曲线，主要用于结算依据管理市场风险，而非日前/实时现货出清核心优化变量。该项作为需考虑对象有业务依据，但更应视为已知参数或结算参数，而非优化变量，因此不完全符合。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第6.1说明中长期合约主要作为结算依据，但在所给日前/实时出清数学模型中并未将中长期合约价格作为优化模型变量或参数直接使用。且中长期价格通常不是按现货每15分钟优化决策变量处理。故该项与规则相关但不属于该出清模型变量参数核心内容，不完全符合。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.1.2.1明确额定有功功率是机组运行参数，单位MW，应与并网调度协议一致，属于已知运行参数。该项业务含义正确，但类型应为参数而不是变量，因此不完全符合。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.1.2.1规定最大、最小技术出力为机组运行参数；在模型中通常体现为时段性的 P_{i,t}^{\\max}、P_{i,t}^{\\min} 边界。该项含义符合规则，但类型不应为变量，且未体现供热期/非供热期或分时约束的差异，因此不完全符合。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.1.2.1将“日内允许的最大启停次数”列为机组运行参数，第7.6.1节分别设置了最大启动次数 \\eta_i^{\\max} 和最大停机次数 \\gamma_i^{\\max} 约束。该项只给出启动次数一个参数，未体现停机次数，且类型应为参数并更适合整数参数，因此不完全符合。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1明确申报价格下限暂定为0元/兆瓦时、上限暂定为1500元/兆瓦时，业务含义正确；但其属于市场参数，不是优化变量。故类型表述不准确，不完全符合。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第11.1明确二级价格限值上限暂定为566元/兆瓦时，且用于结算折算机制，不属于日前/实时出清优化模型中的决策变量。该项业务含义正确，但应属于结算参数或市场参数，不应定义为连续变量。"
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义了$C_{i,m}$为机组i申报的第m个出力区间对应的能量价格，数学表达式和描述完全一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义了$P_{i,m}^{\\max}$、$P_{i,m}^{\\min}$分别为机组i申报的第m个出力区间上、下界，数学表达式和描述完全一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1节明确指出机组启动费用包括热态启动费用、温态启动费用、冷态启动费用，描述与规则相符。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组申报的空载费用应为参数而非连续变量。且规则文本7.6.1节中空载费用的数学表达式为$C_{i,t}^K$。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组申报的爬坡速率应为参数而非连续变量。且规则文本7.6.1节中爬坡速率的数学表达式为$\\Delta P_i^U$和$\\Delta P_i^D$。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组申报的最小连续在线运行时间应为参数而非连续变量。且规则文本7.6.1节中最小连续开机时间的数学表达式为$T_U$。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组申报的最小连续停机时间应为参数而非连续变量。且规则文本7.6.1节中最小连续停机时间的数学表达式为$T_D$。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组申报的运行上下限应为参数而非连续变量。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中机组启停状态的数学表达式为$\\alpha_{i,t}$，而非$u_{i,t}$。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中机组启动动作状态的数学表达式为$\\eta_{i,t}$，而非$v_{i,t}$。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中机组停机动作状态的数学表达式为$\\gamma_{i,t}$，而非$w_{i,t}$。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中机组在时段t的出力的数学表达式为$P_{i,t}$，而非$Q^{DA, clear}_{i,t}$。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.3.2节指出实时市场出清形成各机组的发电计划，作为企业优化问题，考虑实时市场预期出力是合理的。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.5节指出日前市场出清得到节点电价，企业在优化时需要预测该电价，描述符合市场规则。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.1节指出实时市场出清得到实时节点电价，企业在优化时需要预测该电价，描述符合市场规则。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.1节指出在现货市场申报前，中长期交易电量须分解为分时电量结算曲线，因此其应为参数而非连续变量。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "中长期合约价格是已签订合约的既定价格，应为参数而非连续变量。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组的额定有功功率是机组的物理属性，应为参数而非连续变量。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组的最大、最小技术出力是机组的物理属性，应为参数而非连续变量。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组日内允许的最大启停次数是机组的物理属性，应为参数而非连续变量。且规则文本7.6.1节中最大启停次数的数学表达式为$\\eta_{i}^{\\max}$和$\\gamma_{i}^{\\max}$。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "现货市场申报价格上下限是市场规则规定的固定值，应为参数而非连续变量。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "二级价格限值上限是市场规则规定的固定值，应为参数而非连续变量。且规则文本11.1节中二级价格限值上限的数学表达式为$P_{\\mathrm{sec\\_upper}}$。"
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义了机组运行费用表达式中C_{i,m}为机组i申报的第m个出力区间对应的能量价格，数学表达式与规则文本一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义P_{i,m}^{max}、P_{i,m}^{min}分别为机组i申报的第m个出力区间上、下界，数学表达式与规则文本一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节和术语定义第17条明确规定启动费用分为热态、温态、冷态三种，且大小关系为冷态>温态>热态，这与描述一致。但规则文本7.6.1节的启动费用数学表达式仅用C_i^U表示单次启动费用（不区分启动状态），实际启动状态由调度自动化系统记录认定后对应相应费用。修正后的表达式将三种启动状态分别用不同符号表示，与规则文本的数学模型中单一符号C_i^U不完全一致，类型标注为'连续参数'而非'参数'也与前两项不统一。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节明确规定空载费用是发电机维持同步转速、输出电功率为零需要消耗的燃料费用，单位为元/小时，是机组申报的固定参数而非决策变量。规则文本7.6.1节目标函数中对应符号为C_{i,t}^K（机组i在时段t的空载费用），该项描述的类型应为'参数'而非'连续变量'。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节允许火电机组按5个时段自行申报爬坡速率，这与描述一致。但爬坡速率是机组申报的参数，规则文本7.6.1和7.6.2中对应符号为ΔP_i^U和ΔP_i^D，属于参数而非决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节和7.6.1节明确规定最小连续开机时间T_U为机组申报的参数，火电机组可自行申报范围为24-72小时。该值是申报的固定参数，不是决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节和7.6.1节明确规定最小连续停机时间T_D为机组申报的参数，火电机组可自行申报范围为6-24小时。该值是申报的固定参数，不是决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节允许火电机组按5个时段（00:00-06:00, 06:00-12:00, 12:00-16:00, 16:00-21:00, 21:00-24:00）自行申报运行上下限，这与描述一致。但该值是机组申报的参数，不是决策变量，类型标注为'连续变量'不准确，应为'参数'。此外，规则文本7.6.1和7.6.2节中对应符号为P_{i,t}^{max}和P_{i,t}^{min}，按时段t而非时段组k索引。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义了机组启停状态变量α_{i,t}，α_{i,t}=1表示开机，α_{i,t}=0表示停机，与描述和类型完全一致，仅符号名称不同（u替代α）但含义相同。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义了启动切换变量η_{i,t}，仅当α_{i,t}=1且α_{i,t-1}=0时取1，否则为0，与描述和类型完全一致，仅符号名称不同（v替代η）但含义相同。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义了停机切换变量γ_{i,t}，仅当α_{i,t-1}=1且α_{i,t}=0时取1，否则为0，与描述和类型完全一致，仅符号名称不同（w替代γ）但含义相同。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1和7.6.2节中P_{i,t}为机组i在时段t的出力，日前电能量市场出清得到机组发电计划曲线，Q^{DA,clear}_{i,t}作为企业决策模型中对应的连续变量，描述和类型符合规则文本的逻辑。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第8章实时电能量市场出清形成各机组的实际执行发电计划，Q^{RT}_{i,t}作为企业决策模型中实时市场出力的连续变量，描述和类型符合规则文本的逻辑。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.5节和7.6.3/7.6.4节规定日前电能量市场出清得到分时电价和节点电价，企业需预测日前节点电价以进行决策优化，P^{DA}_{i,t}作为连续变量符合规则文本逻辑。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.3节规定实时电能量市场出清形成实时节点电价，企业需预测实时节点电价以进行决策优化，P^{RT}_{i,t}作为连续变量符合规则文本逻辑。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.1节规定各发电企业的中长期交易电量须分解为交割日的分时电量结算曲线，该分解曲线由调度机构发布，对企业而言是已知的参数而非决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.1节规定中长期交易仅作为结算依据，中长期合约价格是已签订合约的既定价格，对企业而言是已知参数而非决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.1.2.1节规定发电机组额定有功功率应与并网调度协议保持一致，是固定的技术参数，对企业而言不是决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.1.2.1节规定发电机组最大、最小技术出力为机组的运行参数，须向电力调度机构提供，是固定的技术参数而非决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.1.2.1节规定发电机组日内允许的最大启停次数为机组运行参数之一，是固定的技术参数，且启停次数本质上应为整数，不应为连续变量。类型标注为'连续变量'不准确，应为'整数参数'或'离散参数'。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节明确规定申报价格下限暂定为0元/兆瓦时，上限暂定为1500元/兆瓦时，这是由市场管理委员会审议通过的固定市场参数，不是决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本11.1节规定二级价格限值上限P_{sec_upper}暂定为566元/兆瓦时，是由监管机构设定的固定市场参数，不是企业的决策变量，类型标注为'连续变量'不准确，应为'参数'。"
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1.(1)明确火电机组需申报电能量费用，为一条递增的发电量价曲线，最多不超过十段，每段需申报出力区间起点、终点及该区间的能量价格。C_{i,m} 准确描述了第m个出力区间的能量价格。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1.(1)要求每段需申报出力区间起点（MW）和终点（MW）。P_{i,m}^{\\min} 和 P_{i,m}^{\\max} 分别对应第m个出力区间的起点和终点，符合规则描述。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则3.(17)和7.3.1.(1)定义了机组启动费用，包括热态、温态、冷态启动费用，单位为元/次。数学表达式 C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot} 在概念上正确区分了三种状态。然而，在规则7.6.1的SCUC模型目标函数中，启动费用变量为 C_{i,t}^U，且定义为 C_{i,t}^U = η_{i,t} C_i^U，其中 C_i^U 为机组i申报的单次启动费用。规则并未在数学模型中明确要求根据启动状态（冷/温/热）使用不同的参数。此处的细分描述（cold, warm, hot）虽然符合物理概念，但未在提供的规则数学模型部分明确体现，且申报时是一个综合的“启动费用”概念，实际认定基于调度自动化系统记录的启停机时间。因此，从严格符合规则文本中给出的数学模型的角度，此项不完全符合。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则7.3.1.(1)明确火电机组需申报空载费用，单位为元/小时。在规则7.6.1的SCUC模型目标函数中，空载费用表示为 C_{i,t}^{K}，是机组i在时段t的空载费用。数学表达式 C^{nl}_{i} 缺少时间下标t，未能体现空载费用是机组在开机状态下每个小时都需要付出的成本这一与时间相关的特性。因此，数学表达式不完全符合规则中的定义和模型表述。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则7.3.1.(1)允许火电机组按五个时段（00:00-06:00, 06:00-12:00, 12:00-16:00, 16:00-21:00, 21:00-24:00）自行申报爬坡速率。数学表达式 R^{up}_{i,k}, R^{down}_{i,k} 中的下标k可以理解为这五个时段，概念正确。然而，在规则7.6.1和7.6.2的数学模型约束条件中，爬坡速率参数表示为 ΔP_i^U（最大上爬坡速率）和 ΔP_i^D（最大下爬坡速率），并未体现分时段特性。规则文本中申报是分时段的，但数学模型是统一的参数。因此，从严格符合规则文本中给出的数学模型的角度，此项不完全符合。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.(15)和7.3.1.(1)定义了最小连续开机时间，并允许火电机组自行申报，范围限值为24-72小时。在规则7.6.1的SCUC模型约束条件中，最小连续开机时间表示为 T_U。T^{on}_{i} 作为机组i的参数，符合规则描述。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.(16)和7.3.1.(1)定义了最小连续停机时间，并允许火电机组自行申报，范围限值为6-24小时。在规则7.6.1的SCUC模型约束条件中，最小连续停机时间表示为 T_D。T^{off}_{i} 作为机组i的参数，符合规则描述。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1.(1)允许火电机组自行申报分五个时段的运行上限和运行下限。数学表达式 Q^{\\max}_{i,k}, Q^{\\min}_{i,k} 中的下标k可以理解为这五个时段，准确反映了分时段申报的要求。规则7.6.1和7.6.2的数学模型中的 P_{i,t}^{\\max} 和 P_{i,t}^{\\min} 也支持分时段设置出力上下限。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1的SCUC模型中，使用 α_{i,t} 表示机组i在时段t的启停状态（α_{i,t} = 0 表示停机，α_{i,t} = 1 表示开机）。u_{i,t} 是同一概念的常见数学表达，完全符合规则。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1的SCUC模型中，定义了 η_{i,t} 为机组i在时段t是否切换到启动状态（当 α_{i,t} = 1 且 α_{i,t-1} = 0 时为1）。v_{i,t} 是同一概念的常见数学表达，完全符合规则。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1的SCUC模型中，定义了 γ_{i,t} 表示机组i在时段t是否切换到停机状态（当 α_{i,t-1} = 1 且 α_{i,t} = 0 时为1）。w_{i,t} 是同一概念的常见数学表达，完全符合规则。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1和7.6.2的SCUC和SCED模型中的决策变量 P_{i,t} 表示机组i在时段t的出力（计划或中标出力）。Q^{DA, clear}_{i,t} 作为日前市场出清后的机组出力变量，符合规则描述。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则8.3描述了实时电能量市场出清，形成各机组需要实际执行的发电计划。Q^{RT}_{i,t} 作为实时市场出清后的机组出力变量，符合规则描述。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.3和7.6.4描述了日前电能量市场出清计算得到每15分钟的分时节点电价。P^{DA}_{i,t} 作为节点i在时段t的日前节点电价变量，符合规则描述。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则8.3描述了实时电能量市场出清形成实时节点电价。P^{RT}_{i,t} 作为节点i在时段t的实时节点电价变量，符合规则描述。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则6.1规定，各发电企业的中长期交易电量须分解为交割日的分时电量结算曲线。Q^{LT}_{i,t} 表示机组i在时段t的中长期合约分解电量，符合规则描述。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则6.1明确了中长期合约作为结算依据。虽然规则未明确给出中长期合约价格的数学符号，但P^{LT}_{i,t}作为机组i在时段t的中长期合约价格变量，是市场结算的必要参数，符合市场衔接机制的逻辑。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.2.1.(1)要求发电机组提供额定有功功率，单位为MW。Q^{cap}_{i} 作为机组i的额定容量参数，符合规则描述。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则7.1.2.1.(2)定义了发电机组最大、最小技术出力。然而，规则7.3.1.(1)允许火电机组分五个时段自行申报运行上下限（即 Q^{\\max}_{i,k}, Q^{\\min}_{i,k}）。此外，规则7.6.1和7.6.2的数学模型中的 P_{i,t}^{\\max} 和 P_{i,t}^{\\min} 也是分时段的。Q^{\\max}_{i} 和 Q^{\\min}_{i} 作为不随时间变化的参数，未能体现分时段申报或可能随时间变化的特性，与规则允许分时段申报运行上下限的描述不完全一致。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.2.1.(5)要求发电机组提供日内允许的最大启停次数，单位为次/每天。在规则7.6.1的SCUC模型约束中，有 η_{i}^{\\max} 和 γ_{i}^{\\max} 分别表示启动和停机的最大次数限制。N^{start\\_max}_{i} 作为机组i的启停次数限制参数，符合规则描述。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1.(1)明确现货市场申报价格下限暂定为0元/兆瓦时，上限暂定为1500元/兆瓦时。P^{bid, \\max} 和 P^{bid, \\min} 作为市场统一的申报价格上下限参数，符合规则描述。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则11.1定义了二级价格限值上限 P_{sec_upper}，暂定为566元/兆瓦时。P^{limit, \\max} 作为该价格限值参数，符合规则描述。"
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.6.1节机组运行费用表达式定义，C_{i,m}为机组i申报的第m个出力区间对应的能量价格，属于市场申报输入参数，描述、类型、数学表达式均符合规则要求。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1节机组出力约束中明确该两个参数为机组申报的第m个出力区间的上下界，属于申报输入参数，描述、类型、数学表达式均符合规则要求。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则术语定义第17条及7.3.1节火电机组申报要求明确，机组启动费用分为冷态、温态、热态启动费用三类，为企业申报的连续输入参数，描述、类型、数学表达式均符合规则要求。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.3.1节要求，空载费用为机组申报的固定输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.3.1节要求，火电机组可按5个时段申报爬坡速率，该值为申报的固定输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.3.1节要求，火电机组自行申报最小连续在线运行时间，该值为申报的固定输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.3.1节要求，火电机组自行申报最小连续停机时间，该值为申报的固定输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.3.1节要求，火电机组可按5个时段申报运行上下限，该值为申报的固定输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1节安全约束机组组合模型中明确机组启停状态为0-1决策变量，1代表开机、0代表停机，描述、类型、数学表达式均符合规则要求。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1节机组最大启停次数约束中明确设置启动动作状态0-1变量，仅当机组由停机切换为开机时取值为1，描述、类型、定义均符合规则要求。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1节机组最大启停次数约束中明确设置停机动作状态0-1变量，仅当机组由开机切换为停机时取值为1，描述、类型、定义均符合规则要求。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "日前电能量市场出清模型中，机组各时段中标出力为连续型决策变量，描述、类型均符合规则要求。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "实时电能量市场出清模型中，机组各时段实际出力为连续型决策变量，描述、类型均符合规则要求。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.3节明确日前市场出清得到每15分钟的分时节点电价，为连续型数值，属于出清对偶变量，描述、类型符合规则要求。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则8.3节明确实时市场出清得到每15分钟的分时节点电价，为连续型数值，属于出清对偶变量，描述、类型符合规则要求。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则6.1节要求，中长期交易电量需预先分解为交割日的分时电量结算曲线，属于已知输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "中长期合约价格为合约签订时确定的已知输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "机组额定有功功率为机组并网调度协议约定的固定参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.1.2.1节要求，机组最大、最小技术出力为机组固定运行参数（供热期按核定值执行），属于已知输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.1.2.1节要求，机组日内允许的最大启停次数为机组固定运行参数，属于已知输入参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.3.1节要求，现货市场申报价格上下限为市场规则确定的固定参数，不属于优化决策变量，该项类型描述错误。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则11.1节要求，二级价格限值上限为市场规则确定的固定参数，不属于优化决策变量，该项类型描述错误。"
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义$C_{i,m}$为机组申报的第m个出力区间对应的能量价格，属于SCUC/SCED出清模型的已知输入参数，描述与类型均符合规则。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义该符号为机组申报出力区间的上下界，作为出清模型中机组出力分段约束的已知参数，符合规则描述。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第3章(17)及7.3.1节明确机组启动费用分为冷态、温态、热态三种，单位为元/次，且冷>温>热。该费用作为市场申报参数输入出清模型，符合规则业务逻辑。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节明确空载费用为发电机组申报的成本参数（单位为元/小时），在7.6.1节数学模型中作为已知参数$C_{i,t}^K$参与目标函数计算，而非优化决策变量，类型标注错误。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节规定爬坡速率为火电机组自行申报的运行参数，在出清模型（7.6.1节）中作为已知约束参数（$\\Delta P_i^U$、$\\Delta P_i^D$）使用，并非决策变量，类型标注错误。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节明确最小在线运行时间为机组申报的参数（范围24-72小时），在SCUC模型中作为固定参数$T_U$约束机组状态，非优化变量，类型标注错误。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节明确最小停机时间为机组申报参数（范围6-24小时），在数学模型中作为已知参数$T_D$使用，非决策变量，类型标注错误。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节规定分时段运行上下限为机组申报参数，在出清模型中作为机组出力变量的边界约束参数使用，并非优化变量本身，类型标注错误。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节SCUC模型中明确定义机组启停状态为0-1变量（原文用$\\alpha_{i,t}$表示），用于机组组合优化计算，描述与类型均符合规则。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义启动切换变量（原文为$\\eta_{i,t}$），满足仅当状态由0变1时为1，属于0-1变量，符合SCUC模型设定。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义停机切换变量（原文为$\\gamma_{i,t}$），满足仅当状态由1变0时为1，属于0-1变量，符合模型设定。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1及7.6.2节明确机组出力$P_{i,t}$为SCUC/SCED模型的连续决策变量，代表日前市场出清的中标电力，符合规则。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第8.3节明确实时电能量市场通过SCED滚动出清确定机组实际执行的发电计划，出力为连续决策变量，符合规则。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.3及7.6.4节明确节点电价为市场出清计算得到的边际成本结果（数学上为对偶变量），在经营主体报价策略模型中通常作为预测变量或连续参数处理，符合市场机制。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.3节明确实时节点电价为实时市场SCED出清形成的边际价格，在策略优化中作为预测变量处理，符合规则描述。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.1节明确中长期交易电量须分解为交割日的分时电量结算曲线，作为现货市场出清的已知边界条件或结算依据，非现货出清模型的决策变量，类型标注不准确。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.1节指出中长期合约仅作为结算依据管理市场风险，其价格为中长期市场交易形成的已知参数，非现货市场优化变量，类型标注错误。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.1.2.1节明确发电机组额定有功功率为机组固有运行参数，需向调度机构申报并作为出清边界条件，属于固定参数而非优化变量，类型标注错误。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.1.2.1节规定最大/最小技术出力为机组申报的运行参数，在出清模型中作为出力约束的上下限参数使用，非决策变量，类型标注错误。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.1.2.1节明确日内允许最大启停次数为机组运行参数，7.6.1节模型中作为约束右端常数参数（$\\eta_i^{\\max}$等）使用，非优化变量，类型标注错误。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.3.1节明确申报价格上下限为市场统一规定的交易参数（暂定0-1500元/兆瓦时），属于固定市场参数而非优化变量，类型标注错误。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本11.1节明确二级价格限值为市场风险防范的固定价格参数（暂定566元/兆瓦时），用于结算环节的价格折算，非优化变量，类型标注错误。"
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "参数",
+                "math_expression": "C_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义了$C_{i,m}$为机组$i$申报的第$m$个出力区间对应的能量价格，符号与含义完全一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间下界和上界",
+                "type": "参数",
+                "math_expression": "P_{i,m}^{\\min}, P_{i,m}^{\\max}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义了$P_{i,m}^{\\max}$、$P_{i,m}^{\\min}$分别为机组$i$申报的第$m$个出力区间上、下界，符号与含义完全一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用，根据机组实际启动状态分为冷态启动费用、温态启动费用、热态启动费用",
+                "type": "连续参数",
+                "math_expression": "C_i^{U,cold}, C_i^{U,warm}, C_i^{U,hot}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节的日前市场出清数学模型中，启动费用统一以参数$C_i^U$表示，并根据机组实际启动状态（热态、温态、冷态）进行认定，未将三种状态并行定义为独立的数学参数符号；此外，参数类型应统一为“参数”而非“连续参数”。"
+            },
+            {
+                "description": "机组申报的空载费用",
+                "type": "连续变量",
+                "math_expression": "C^{nl}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中，空载费用参数记为$C_{i,t}^K$，而非$C^{nl}_{i}$；更重要的是，空载费用是火电机组向调度机构申报的成本参数（元/小时），属于输入参数，不应归类为优化决策的“连续变量”。"
+            },
+            {
+                "description": "机组在5个特定时段申报的向上/向下爬坡速率",
+                "type": "连续变量",
+                "math_expression": "R^{up}_{i,k}, R^{down}_{i,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节的SCUC/SCED数学模型中，机组上、下爬坡速率参数分别记为$\\Delta P_i^U$和$\\Delta P_i^D$，而非$R^{up}_{i,k}, R^{down}_{i,k}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "机组申报的最小连续在线运行时间",
+                "type": "连续变量",
+                "math_expression": "T^{on}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中最小连续开机时间参数记为$T_U$，而非$T^{on}_{i}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "机组申报的最小连续停机时间",
+                "type": "连续变量",
+                "math_expression": "T^{off}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中最小连续停机时间参数记为$T_D$，而非$T^{off}_{i}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "机组在5个特定时段申报的运行上限和运行下限",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i,k}, Q^{\\min}_{i,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1节明确允许火电机组按五个时段（00:00-06:00等）自行申报运行上限和运行下限，申报范围亦有明确规定，虽然数学模型使用$P_{i,t}^{\\max}$/$P_{i,t}^{\\min}$，但此处作为企业分时段申报量的独立描述与规则文本完全一致。"
+            },
+            {
+                "description": "机组在各时段的启停状态（1为开机，0为停机）",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中，机组启停状态变量明确定义为$\\alpha_{i,t} \\in \\{0,1\\}$（$\\alpha_{i,t}=0$表示停机，$\\alpha_{i,t}=1$表示开机），而非$u_{i,t}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "机组在各时段的启动动作状态（切换到启动为1）",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中，机组切换到启动状态的切换变量明确定义为$\\eta_{i,t}$，而非$v_{i,t}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "机组在各时段的停机动作状态（切换到停机为1）",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中，机组切换到停机状态的切换变量明确定义为$\\gamma_{i,t}$，而非$w_{i,t}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "机组在日前市场各时段的预期中标出力",
+                "type": "连续变量",
+                "math_expression": "Q^{DA, clear}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节和8.3.2节中，日前与实时市场的机组出力统一使用$P_{i,t}$表示，而非$Q^{DA, clear}_{i,t}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "机组在实时市场各时段的预期实际出力",
+                "type": "连续变量",
+                "math_expression": "Q^{RT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节和8.3.2节中，日前与实时市场的机组出力统一使用$P_{i,t}$表示，而非$Q^{RT}_{i,t}$，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "预测的日前市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.4节中，节点电价统一以$\\rho_i$表示并推导，日前市场的分时节点电价未使用$P^{DA}_{i,t}$这一符号，数学表达式与规则文本不一致。"
+            },
+            {
+                "description": "预测的实时市场各时段节点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本对实时节点电价未指定统一的数学符号，仅描述为实时节点电价或15分钟分时节点边际电价，使用$P^{RT}_{i,t}$表示该含义与规则文本无冲突。"
+            },
+            {
+                "description": "机组的中长期合约分时分解电量",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.1节明确各发电企业的中长期交易电量须分解为交割日的分时电量结算曲线，但未指定具体数学符号，描述与规则文本一致。"
+            },
+            {
+                "description": "机组的中长期合约价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本涉及中长期合约价格，但未指定具体数学符号，描述与规则文本一致。"
+            },
+            {
+                "description": "机组的额定有功功率（装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.1.2.1节明确发电机组额定有功功率为机组运行参数，应与并网调度协议保持一致，但未指定具体数学符号，描述与规则文本一致。"
+            },
+            {
+                "description": "机组的最大技术出力和最小技术出力",
+                "type": "连续变量",
+                "math_expression": "Q^{\\max}_{i}, Q^{\\min}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.1.2.1节明确最大、最小技术出力为机组运行参数，虽未指定独立数学符号（模型中时变版本记为$P_{i,t}^{\\max}$/$P_{i,t}^{\\min}$），但作为机组固有参数的表述与规则文本一致。"
+            },
+            {
+                "description": "机组日内允许的最大启停次数",
+                "type": "连续变量",
+                "math_expression": "N^{start\\_max}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.1.2.1节描述为日内允许的最大启停次数，但在7.6.1节数学模型中，该约束被分解为启动次数上限$\\eta_i^{\\max}$和停机次数上限$\\gamma_i^{\\max}$两个独立的0-1变量约束，而非单一的连续参数$N^{start\\_max}_{i}$，数学表达形式与规则文本不一致。"
+            },
+            {
+                "description": "现货市场申报价格上限（暂定1500元/兆瓦时）和下限（暂定0元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{bid, \\max}, P^{bid, \\min}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1节明确申报价格下限暂定为0元/兆瓦时、上限暂定为1500元/兆瓦时，虽未指定具体数学符号，但数值与描述均与规则文本完全一致。"
+            },
+            {
+                "description": "二级价格限值上限（暂定566元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{limit, \\max}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本11.1节中，二级价格限值上限明确记为$P_{\\mathrm{sec\\_upper}}$（暂定为566元/兆瓦时），而非$P^{limit, \\max}$，数学表达式与规则文本不一致。"
+            }
+        ]
+    }
+}

@@ -1,0 +1,354 @@
+{
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合优化目标设定。根据规则文本，目标是最小化套利收益损失，当旬度出清价格高于现货价格时，售电公司在中长期市场购买电力会产生损失；反之则为收益。数学表达式正确反映了价差乘以中标电量的计算逻辑，type设为depends也合理，因为该项可正可负。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本中的旬度集中竞价缺额回收规定。规则明确指出：旬以上中长期交易电量为60%，因此旬度交易申报电量低于实际用电量30%将被考核（90%-60%=30%），按1.5倍差价回收，差价为负时不回收。数学表达式正确使用了max函数确保差价和缺额量非负，计算方法准确。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项在考核触发条件和考核对象的理解上存在偏差。根据规则文本，超额考核的触发条件是'各时点中长期申报电量之和不得超过1.2*(1.5*该时间点实际用电量-旬度及旬度以上火电交易电量)'，由于旬以上中长期为60%，计算得到的108%应该是中长期总电量（60%+旬度申报电量）的上限，而非仅旬度申报电量的上限。数学表达式中应该用(0.6*Q^{load}_{t} + Q^{bid}_{t})与1.08*Q^{load}_{t}比较，而不是直接用Q^{bid}_{t}与1.08*Q^{load}_{t}比较。正确的超额量应为：max(0, 0.6*Q^{load}_{t} + Q^{bid}_{t} - 1.08*Q^{load}_{t}) = max(0, Q^{bid}_{t} - 0.48*Q^{load}_{t})。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本中的中长期曲线偏差回收考核规定（下限）。规则明确指出：每天各时点中长期净合约电量（旬度及旬度以上合约电量）若小于实际用电量的80%，按1.1倍中长期与现货差价回收，差价为负时不回收。数学表达式正确，Q^{net}_{t}代表中长期净合约电量（60%+旬度中标电量），计算方法准确。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本中的中长期曲线偏差回收考核规定（上限）。规则明确指出：每天各时点中长期净合约电量若大于实际用电量的115%，按0.9倍现货与中长期差价回收，差价为负时不回收。数学表达式正确，Q^{net}_{t}代表中长期净合约电量（60%+旬度中标电量），计算方法准确。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分描述的套利收益损失计算方式，与电力市场规则中结算采用旬度集中竞价出清价格、现货日前市场用户侧统一结算点加权均价的要求一致，结果可正可负，type定义为depends合理，数学表达式也匹配计算方法，符合规则。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分完全匹配电力市场规则中'旬度交易各时点申报电量低于该时点实际用电量的30%将被考核，缺额部分电量按照1.5倍的差价（中长期价格-现货价格）均价回收，差价为负时不回收，中长期价格采用旬度集中竞价出清价格'的要求，type定义为cost正确，数学表达式也准确对应计算方法，符合规则。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分完全匹配电力市场规则中'旬度交易各时点申报电量超过当旬该时点实际用电量的108%将被考核，超额部分电量按照1.2倍的差价（现货价格-中长期价格）均价回收，差价为负时不回收，中长期价格采用旬度集中竞价出清价格'的要求，type定义为cost正确，数学表达式也准确对应计算方法，符合规则。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分完全匹配电力市场规则中'每天各时点中长期净合约电量（旬度及旬度以上合约电量，旬以上为实际用电量的60%）若小于实际用电量的80%，则按照1.1倍中长期与现货差价回收，差价为负时不回收，中长期价格采用旬度集中竞价出清价格'的要求，type定义为cost正确，数学表达式也准确对应计算方法，符合规则。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分完全匹配电力市场规则中'每天各时点中长期净合约电量若大于实际用电量的115%，则按照0.9倍现货与中长期差价回收，差价为负时不回收，中长期价格采用旬度集中竞价出清价格'的要求，type定义为cost正确，数学表达式也准确对应计算方法，符合规则。"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则文本，优化目标应为‘最小化套利收益损失与考核回收成本的总和’。但‘套利收益损失’并非直接以(P^{TD}_t - P^{DA}_t) * Q^{clear}_t定义。实际上，售电公司通过中长期交易锁定价格，若中长期价格高于现货价格，则产生机会成本（即本可低价购电却高价锁定），构成‘损失’；反之则为收益。然而，规则并未将此差价乘以中标电量作为独立的‘损失项’纳入考核或目标函数，而是通过偏差考核机制间接体现。更重要的是，Q^{clear}_t（中标电量）是出清结果，依赖于市场出清机制，并非决策变量，而优化模型应在申报阶段进行决策（即基于Q^{bid}_t）。因此，该表达式混淆了申报量与成交量，且‘套利收益损失’在规则中并非显式成本项，不符合规则对优化目标的定义。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确指出：‘旬以上中长期交易电量由系统设定为60%，因此，旬度交易各时点申报电量低于该时点实际用电量的30%将被考核’，且‘缺额部分电量按照1.5倍的差价（中长期价格-现货价格）均价回收，差价为负时不回收’。此处中长期价格采用旬度出清价格P^{TD}_t，现货价格采用日前均价P^{DA}_t，缺额为0.3*Q^{load}_t - Q^{bid}_t（因60%已由系统提供，需旬度补足至90%），数学表达式正确使用max(0, ...)确保差价和缺额非负，完全符合规则描述。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则规定：‘旬度交易各时点申报电量超过当旬该时点实际用电量的108%将被考核’，且‘超额部分电量按照1.2倍的差价（现货价格-中长期价格）均价回收，差价为负时不回收’。数学表达式中使用P^{DA}_t - P^{TD}_t、1.2倍系数、超额量Q^{bid}_t - 1.08*Q^{load}_t，并通过max(0, ...)确保非负，完全符合规则文本。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则中‘中长期曲线偏差回收’针对的是‘每天各时点中长期净合约电量’，而净合约电量应包括系统提供的60%（固定）和旬度**成交**电量（Q^{clear}_t），而非申报电量Q^{bid}_t。但在优化模型中，Q^{clear}_t是市场出清结果，不可控，而决策变量应为Q^{bid}_t。然而，更关键的问题在于：规则明确说明‘中长期价格采用竞赛当旬的旬度集中竞价出清价格’，但偏差考核中的‘中长期价格’应为整个中长期组合的加权平均价格，而非仅旬度出清价格。由于系统提供的60%火电价格为310元/MWh，而旬度部分为P^{TD}_t，因此净合约的加权平均价格应为(0.6*310 + Q^{clear}_t * P^{TD}_t) / (0.6*Q^{load}_t + Q^{clear}_t)，而非直接使用P^{TD}_t。当前表达式错误地将全部中长期价格视为P^{TD}_t，忽略了系统提供的310元/MWh部分，导致差价计算错误，不符合规则。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "与下限偏差同理，该表达式错误地将中长期价格简化为P^{TD}_t，而忽略了系统提供的60%火电合约价格为310元/MWh。正确的中长期加权平均价格应综合310元/MWh和P^{TD}_t两部分。因此，差价(P^{DA}_t - P^{TD}_t)不能准确反映实际的现货与中长期价差，导致考核成本计算错误，不符合规则中关于‘中长期价格’的定义。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本中关于最小化套利收益损失的目标设定。公式计算了旬度中长期价格与日前现货价格的差值乘以中标电量，准确反映了在旬度市场买入电量相对于在日前市场买入电量的成本差异（即套利损失或收益）。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本中“旬度集中竞价缺额回收”的规定。规则明确指出由于系统设定了60%的电量，因此旬度申报电量低于实际用电量30%（即总90%要求减去60%存量）时考核，且考核系数为1.5倍的（中长期-现货）正差价。数学表达式正确使用了max函数来处理阈值判断和差价非负判断。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本中“旬度集中竞价超额回收”的规定。规则明确指出“旬度交易各时点申报电量超过当旬该时点实际用电量的108%将被考核”，且考核系数为1.2倍的（现货-中长期）正差价。数学表达式正确反映了108%的阈值限制及价格差方向。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本中“中长期曲线偏差回收”关于下限考核的规定。规则指出净合约电量小于实际用电量80%时，按1.1倍（中长期-现货）正差价回收。数学表达式准确表达了这一逻辑。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本中“中长期曲线偏差回收”关于上限考核的规定。规则指出净合约电量大于实际用电量115%时，按0.9倍（现货-中长期）正差价回收。数学表达式准确表达了这一逻辑。"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本要求最小化套利收益损失，该计算方法基于旬度出清价格与现货价格的差价乘以中标电量，符合套利收益损失的定义，数学表达式正确。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本规定当申报电量低于实际用电量的30%时，回收缺额部分电量乘以1.5倍差价，差价为负时不回收，该计算方法和数学表达式与规则一致。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本规定当申报电量超过实际用电量的108%时，回收超额部分电量乘以1.2倍差价（现货价格减中长期价格），差价为负时不回收，该计算方法和数学表达式正确。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本规定当中长期净合约电量小于实际用电量的80%时，回收为1.1倍差价（中长期价格减现货价格），差价为负时不回收；净合约电量包括系统设定的60%和旬度中标电量，该计算方法和数学表达式符合规则。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本规定当中长期净合约电量大于实际用电量的115%时，回收为0.9倍差价（现货价格减中长期价格），差价为负时不回收；净合约电量包括系统设定的60%和旬度中标电量，该计算方法和数学表达式正确。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确模型目标为“最小化套利收益损失与考核回收成本之和”，且注中规定价格口径为：中长期价取当旬旬度集中竞价出清价、现货价取对应时点日前用户侧统一结算点加权均价。该项以(P_TD - P_DA)*Q_clear 衡量时点t的套利损失/收益，方向与单位均与规则一致。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则“缺额回收”要求中长期申报电量之和≥90%负荷；本赛题已固定旬以上为60%，故旬度申报量<30%负荷即被考核，且按1.5*(中长期价-现货价)回收，差价为负不回收。表达式用max确保差价为负不回收，并按(0.3*负荷-旬度申报)计缺额，符合规则口径与阈值。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则“超额回收”上限为1.2*(1.5*负荷−火电MTL−新能源MTL)，在本赛题中旬以上为60%且为火电，故阈值化简为108%负荷；超过部分按1.2*(现货价-中长期价)回收且差价为负不回收。表达式与该阈值和价差方向一致，并用max实现“差价为负不回收”。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则“曲线偏差回收”规定：净合约电量<80%负荷时，按1.1*(中长期价-现货价)回收，差价为负不回收；净合约电量包含本赛题固定的60%及旬度合约（中标）电量。表达式按(0.8*负荷−净合约)计缺口，并以max实现差价为负不回收，符合规则。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则“曲线偏差回收”规定：净合约电量>115%负荷时，按0.9*(现货价-中长期价)回收，差价为负不回收。表达式按(净合约−1.15*负荷)计超额，并以max实现差价为负不回收，且价格口径符合注中的要求，完全一致。"
+            }
+        ]
+    },
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中模型目标包括最小化套利收益损失，该项的计算方法和数学表达式合理反映了售电公司在中长期市场与现货市场价格差下的潜在损失或收益，使用出清价格和中标电量符合套利概念，且type为depends正确捕捉可能正负性质，与规则的目标描述相符。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中旬度集中竞价缺额回收基于申报电量低于实际用电量30%（考虑旬以上60%），考核为1.5倍差价（中长期价格-现货价格）乘以缺额电量，差价负不回收；计算方法和数学表达式使用申报电量Q^{bid}、出清价格P^{TD}和现货均价P^{DA}，max函数处理负差价，完全匹配规则描述。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中旬度集中竞价超额回收基于申报电量超过实际用电量108%（考虑旬以上60%和计算公式），考核为1.2倍差价（现货价格-中长期价格）乘以超额电量，差价负不回收；计算方法和数学表达式使用申报电量Q^{bid}、现货均价P^{DA}和出清价格P^{TD}，max函数处理负差价，完全匹配规则描述。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中中长期曲线偏差下限考核基于净合约电量（旬以上60% + 旬度合约）小于实际用电量80%，回收为1.1倍差价（中长期价格-现货价格）乘以偏差电量，差价负不回收；计算方法和数学表达式使用净合约Q^{net}、出清价格P^{TD}和现货均价P^{DA}，max函数处理负差价，完全匹配规则描述。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中中长期曲线偏差上限考核基于净合约电量（旬以上60% + 旬度合约）大于实际用电量115%，回收为0.9倍差价（现货价格-中长期价格）乘以偏差电量，差价负不回收；计算方法和数学表达式使用净合约Q^{net}、现货均价P^{DA}和出清价格P^{TD}，max函数处理负差价，完全匹配规则描述。"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "套利收益损失",
+                "type": "depends",
+                "calculation_method": "（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价） * 旬度集中竞价中标电量。若结果为正，则为损失；若结果为负，则为收益（负的损失）。",
+                "math_expression": "C^{arb}_{t} = (P^{TD}_{t} - P^{DA}_{t}) \\cdot Q^{clear}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则要求最小化套利收益损失，该表达式正确反映了中长期合约价格与现货价格差异带来的损益。当旬度出清价格高于现货价格时产生正的损失，反之则为收益，符合电力市场套利损失的定义。"
+            },
+            {
+                "description": "旬度集中竞价缺额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量低于该时点实际用电量的30%时，对缺额部分电量按照1.5倍的差价（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价）均价回收。差价为负时不回收。",
+                "math_expression": "C^{short}_{t} = \\max\\left(0, 1.5 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.3 \\cdot Q^{load}_{t} - Q^{bid}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确旬度申报电量低于实际用电量30%时触发考核，系数为1.5倍，差价计算为中长期价格减现货价格，且差价为负不回收。该表达式准确实现了这些要求，使用申报电量Q^{bid}_{t}符合规则中'申报电量'的表述。"
+            },
+            {
+                "description": "旬度集中竞价超额回收考核成本",
+                "type": "cost",
+                "calculation_method": "当旬度交易申报电量超过当旬该时点实际用电量的108%时，对超额部分电量按照1.2倍的差价（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格）均价回收。差价为负时不回收。",
+                "math_expression": "C^{excess}_{t} = \\max\\left(0, 1.2 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{bid}_{t} - 1.08 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确旬度申报电量超过实际用电量108%时触发考核，系数为1.2倍，差价计算为现货价格减中长期价格，且差价为负不回收。该表达式准确实现了这些要求，阈值1.08与规则计算一致（1.2×(1.5×Q_load-0.6×Q_load)=1.08×Q_load）。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（下限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）小于实际用电量的80%时，按照1.1倍中长期与现货差价回收（1.1 *（旬度集中竞价出清价格 - 现货日前市场用户侧统一结算点加权均价））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_low}_{t} = \\max\\left(0, 1.1 \\cdot (P^{TD}_{t} - P^{DA}_{t})\\right) \\cdot \\max\\left(0, 0.8 \\cdot Q^{load}_{t} - Q^{net}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确中长期净合约电量低于实际用电量80%时触发考核，系数为1.1倍，差价为中长期价格减现货价格，且差价为负不回收。该表达式准确实现了这些要求，Q^{net}_{t}包含系统设定60%和旬度中标电量，符合规则定义。"
+            },
+            {
+                "description": "中长期曲线偏差回收考核成本（上限）",
+                "type": "cost",
+                "calculation_method": "当中长期净合约电量（系统设定的60% + 旬度中标电量）大于实际用电量的115%时，按照0.9倍现货与中长期差价回收（0.9 *（现货日前市场用户侧统一结算点加权均价 - 旬度集中竞价出清价格））。差价为负时不回收。",
+                "math_expression": "C^{dev\\_high}_{t} = \\max\\left(0, 0.9 \\cdot (P^{DA}_{t} - P^{TD}_{t})\\right) \\cdot \\max\\left(0, Q^{net}_{t} - 1.15 \\cdot Q^{load}_{t}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确中长期净合约电量高于实际用电量115%时触发考核，系数为0.9倍，差价为现货价格减中长期价格，且差价为负不回收。该表达式准确实现了这些要求，与规则描述完全一致。"
+            }
+        ]
+    }
+}

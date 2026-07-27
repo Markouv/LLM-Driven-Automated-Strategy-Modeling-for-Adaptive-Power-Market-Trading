@@ -1,0 +1,68 @@
+{
+    "optimization_objective": [
+        {
+            "description": "Total production cost of a generating unit, consisting of start-up cost, no-load cost, and incremental energy cost, used by PJM to schedule generation at the lowest possible overall system cost under cost-based offer rules for units subject to market power mitigation",
+            "type": "cost",
+            "math_expression": "\\sum_{g \\in G} \\left[ SC_g \\cdot y_g + \\sum_{t \\in T} \\left( NL_g \\cdot u_{g,t} + \\sum_{s \\in S} IC_{g,s} \\cdot Q_{g,s,t} \\right) \\right]"
+        },
+        {
+            "description": "Start-up cost incurred when a generating unit is started",
+            "type": "cost",
+            "calculation_method": "Start-up cost is calculated as: (start fuel consumed × performance factor × total fuel related cost per MMBtu) + station service cost (station service MWh × station service rate in $/MWh) + start maintenance adder ($/start). Start costs vary by unit temperature condition: hot, intermediate, or cold, based on offline time. For units with soak process, costs span from PJM notification to dispatchable level and from last breaker open to shutdown. For units without soak process, costs span from PJM notification to first breaker close and from last breaker open to shutdown.",
+            "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\sum_{k \\in K} v_{g,t} \\cdot \\delta_{g,t,k} \\cdot C^{start}_{g,k}, \\quad \\text{where } C^{start}_{g,k} = Q^{sf}_{g,k} \\cdot PF_{g,f} \\cdot TFRC_{g,f} + SS_{g,k} \\cdot r^{ss} + C^{sm}_{g}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "No-load cost incurred for each hour a unit is synchronized but producing zero net MW",
+            "type": "cost",
+            "calculation_method": "No-load cost ($/hour) = no-load fuel (MMBtu/hour) × performance factor × total fuel related cost (TFRC, $/MMBtu) + maintenance adder ($/hour) + operating cost adder ($/hour). TFRC includes fuel cost, emission allowance cost, maintenance cost, and operating cost. This cost is incurred for every hour the unit is synchronized.",
+            "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot C^{nl}_{g,t}, \\quad \\text{where } C^{nl}_{g,t} = HI^{nl}_{g} \\cdot PF_{g,f} \\cdot TFRC_{g,f} + C^{maj}_{g} + C^{op}_{g}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Incremental energy cost for each MWh of energy produced above zero MW",
+            "type": "cost",
+            "calculation_method": "Incremental energy cost ($/MWh) = incremental heat rate (MMBtu/MWh, adjusted by performance factor) × total fuel related cost (TFRC, $/MMBtu) + maintenance adder + operating cost adder + opportunity cost adder. For sloped offers: incremental heat rate is the first derivative of the heat input curve. For stepped offers: incremental heat rate = [Heat Input(i) - Heat Input(i-1)] / [MWh(i) - MWh(i-1)]. The offer curve can have up to ten points and must be monotonically increasing.",
+            "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\sum_{n \\in N} P^{bid}_{g,t,n} \\cdot Q^{bid}_{g,t,n}, \\quad \\text{where } P^{bid}_{g,t,n} = IHR_{g,n} \\cdot PF_{g,f} \\cdot TFRC_{g,f} + C^{maj}_{g} + C^{op}_{g} + C^{opp}_{g,t}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Ten percent adder applicable to start-up, no-load, and incremental energy offers. For incremental energy offers, the adder is explicitly capped: it is the lesser of 10% of the incremental cost or $100/MWh, and the sum of the incremental cost and adder shall not exceed $2,000/MWh (resulting in $0 adder when the incremental cost is at or above $2,000/MWh). The rule text permits the 10% adder for start-up and no-load offers without specifying the same numerical caps.",
+            "type": "profit",
+            "calculation_method": "For incremental energy offers: the allowable ten percent adder is min(10% of incremental cost, $100/MWh, max(0, $2000/MWh - incremental cost)). This ensures the adder is the lesser of 10% or $100/MWh and that the total (incremental cost + adder) does not exceed $2,000/MWh. When the incremental cost equals or exceeds $2,000/MWh, the adder is $0/MWh. For start-up and no-load offers, a 10% adder is permitted per Section 2.9 without explicit numerical caps specified in the rule text.",
+            "math_expression": "\\Delta^{10\\%}_{g,t,n} = \\min\\!\\left(0.10 \\cdot P^{bid}_{g,t,n},\\ 100,\\ \\max\\!\\left(0,\\ 2000 - P^{bid}_{g,t,n}\\right)\\right)"
+        },
+        {
+            "description": "Emission allowance cost included in total fuel related cost",
+            "type": "cost",
+            "calculation_method": "Emission allowance adder ($/MMBtu) is calculated based on the type of emissions (SO2, CO2, NOx), the emissions rate (tons/MMBtu or tons/MWh), and the allowance price ($/ton), as specified in the Market Seller's approved Fuel Cost Policy and Emissions Allowances/Adders section. Units with dual-fuel capability must use different emission rates for each fuel or fuel mix. The adder is included in TFRC once the Fuel Cost Policy is approved by PJM.",
+            "math_expression": "C^{emi}_{g,e} = ER_{g,e,f} \\cdot P^{emi}_{e}, \\quad \\forall g \\in G,\\ e \\in E = \\{SO_2, CO_2, NO_x\\}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Variable operating and maintenance (VOM) cost included in incremental energy, no-load, and start-up cost offers",
+            "type": "cost",
+            "calculation_method": "Variable O&M cost consists of three components: (1) Major maintenance adder: total major maintenance dollars over the maintenance period (10 or 20 years of rolling historical data) divided by total equivalent service hours (ESH), starts, or MWh, expressed as $/ESH, $/start, $/hour, $/MMBtu, or $/MWh; (2) Minor maintenance adder: either the PJM default minor maintenance adder for the unit's technology type or unit-specific minor maintenance costs approved by PJM/IMM; (3) Operating costs adder: either the PJM default operating costs adder or unit-specific operating costs (lubricants, chemicals, ash disposal, waste disposal, variable Title V fees, etc.) expressed as $/MMBtu or $/MWh. Escalation using the Handy-Whitman Index is permitted when the calculation term exceeds 12 months.",
+            "math_expression": "C^{VOM}_{g} = C^{maj}_{g} + C^{min}_{g} + C^{op}_{g}, \\quad \\text{where } C^{maj}_{g} = \\frac{\\text{TotalMaintCost}_{g}}{ESH_{g}}, \\quad C^{min}_{g} = \\text{(PJM default or unit-specific)}, \\quad C^{op}_{g} = \\text{(PJM default or unit-specific)}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Opportunity cost adder included in incremental energy cost",
+            "type": "depends",
+            "calculation_method": "Opportunity cost adder ($/MWh) reflects the energy market opportunity costs associated with providing energy, as described in Section 12 of PJM Manual 15. It is included in the incremental energy cost calculation and may be positive or negative depending on market conditions and the unit's operating constraints.",
+            "math_expression": "C^{opp}_{g,t} \\in \\mathbb{R}, \\quad \\forall g \\in G,\\ t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Cost cap for Demand Resources (DR) providing Synchronized Reserve service, expressed as the expected value of the penalty for failing to provide Synchronized Reserve. This caps the cost a DR can claim for providing Synchronized Reserve service. For generating units (Section 2.7), reimbursement is based on documented costs without a specific formula defined in the rule text.",
+            "type": "cost",
+            "math_expression": "EV^{pen}_{SR} = P^{avg}_{pen} \\cdot \\rho^{nonperf} \\cdot \\pi_{SR}, \\quad \\text{where } P^{avg}_{pen} = \\frac{\\text{TotalPenalty}(\\$)}{\\text{TotalShortfall}(\\text{MWh})},\\ \\rho^{nonperf} = 1 - \\bar{r}^{SR},\\ \\pi_{SR} = \\frac{\\text{Hours of SR Events} \\geq 10\\text{ min}}{\\text{Total Hours in Period}}"
+        },
+        {
+            "description": "Cost-Based Regulation Offer Components for Regulation Service",
+            "type": "cost",
+            "calculation_method": "The cost-based regulation offer is split into two portions: (1) Regulation Capability Portion ($/MW of Regulation): fuel cost increase and unit-specific heat rate degradation due to operating at lower loads than optimal economic dispatch level, plus cost increase due to heat rate increase during non-steady-state operation (not exceeding 0.35% of the top Regulation load MW heat rate value), plus margin/risk adder not exceeding $12.00/MWh of Regulation, plus energy storage unit losses (only applicable to energy storage devices); (2) Regulation Mileage Portion ($/ΔMW): cost increase in VOM for Regulation Only Resources plus cost increase due to heat rate increase during non-steady-state operation, converted from $/MW to $/ΔMW by dividing by the mileage ΔMW/MW for the applicable signal.",
+            "math_expression": "C^{reg\\_cap}_{g} = \\Delta C^{fuel}_{g} + C^{nss\\_cap}_{g} + C^{margin}_{g} + C^{storage\\_loss}_{g}, \\quad C^{reg\\_mile}_{g} = \\frac{\\Delta C^{VOM}_{g} + C^{nss\\_mile}_{g}}{\\text{Mileage}_{\\Delta MW/MW}}"
+        }
+    ]
+}

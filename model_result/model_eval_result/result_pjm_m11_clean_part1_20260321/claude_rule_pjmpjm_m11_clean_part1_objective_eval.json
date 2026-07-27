@@ -1,0 +1,738 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The Day-ahead Market settlement is calculated for each Day-ahead Settlement Interval based on scheduled hourly quantities from the dispatch run and Day-ahead hourly prices from the pricing run, where LMP is the sum of System Energy Price, Congestion Price, and Loss Price as defined in Section 2.2."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The balancing settlement is calculated for each Real-time Settlement Interval based on actual five-minute Revenue Data for Settlement MW quantity deviations from Day-ahead scheduled quantities and applicable Real-time prices, as stated in Section 2.1.5."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "RMCP is split into RMCCP (residual after subtracting RMMCP) and RMMCP per Section 3.7.6; credits are based on performance-adjusted Regulation megawatts provided, as described in Section 3.10 and 3.7."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "RMMCP is the maximum adjusted mileage offer; settlements use the ratio of actual five-minute mileage to historic mileage to calculate the mileage credit, as stated in Sections 3.5 and 3.7.6."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Regulation LOC is calculated using the bounded geometric area with TRLD, adjusted by performance score, and includes shoulder intervals, matching the detailed methodology in Section 3.6."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "BOR credits are awarded under the conditions described in Section 2.14, with allocation via BORCA based on whether units are for deviations or load/exports, and ineligibility for resources with market-based offers >$1,000/MWh exceeding cost-based offers."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Incremental Energy Offers form the basis for variable costs; for Eligible Fast-Start Resources, Composite Energy Offer including amortized Start-Up and No-Load is used during Minimum Run Time, as described in Section 2.7.1."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Amortized No-Load Cost is calculated as No-Load Cost divided by Economic Maximum and included in the Composite Energy Offer for pool-scheduled intervals, per Section 2.7.1; the math simplifies to total no-load cost when online."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Amortized Start-Up Cost is included in the Composite Energy Offer during Minimum Run Time (with 5-minute minimum), matching Section 2.7.1; total cost uses full Start-Up Cost upon commitment."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Cost-based Regulation capability offer includes fuel cost increase, heat rate degradation, VOM, and $12/MWh adder, validated per Manual 15, as detailed in Section 3.2.4.1."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Cost-based mileage offer reflects incremental costs from heat rate, VOM, and losses multiplied by actual mileage, consistent with the mileage definition and cost components in Sections 3.2.4 and 3.5."
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the Day-ahead Market settlement is calculated for each Day-ahead Settlement Interval (hourly interval) based on scheduled hourly quantities resulting from the dispatch run and on Day-ahead hourly prices resulting from the pricing run. The Day-ahead LMP is composed of System Energy Price, Congestion Price, and Loss Price. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the balancing settlement is calculated for each Real-time Settlement Interval (five (5) minute interval) based on actual five (5) minute Revenue Data for Settlement MW quantity deviations from Day-ahead scheduled quantities resulting from the dispatch run and on the applicable Real-time prices resulting from the pricing run. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the RMCCP is the residual between the RMCP and RMMCP, and Regulation credits are paid based on the performance-adjusted Regulation megawatts provided. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that PJM Market Settlements utilizes the dimensionless ratio of the five-minute actual mileage to the historic mileage to calculate the Regulation mileage credit, and RMMCP is calculated by finding the maximum adjusted mileage offer from the set of all regulating resources' adjusted mileage offers. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text describes the LOC calculation as the area bounded by the LMP, TRLD, marginal cost, and MW at the tracking set point, adjusted by the performance score. It also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision). The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text describes the Balancing Operating Reserve Cost Analysis (BORCA) and the conditions under which BOR credits are awarded and allocated. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that for Eligible Fast-Start Resources, the amortized Start-Up Costs and amortized No-Load Costs are added to the resource's Incremental Energy Offer to determine a Composite Energy Offer. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the amortized No-Load Cost equals the resource's applicable No-Load Cost, amortized over the resource's Economic Maximum or Emergency Maximum output, and included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the amortized Start-Up Cost equals the resource's applicable Start-Up Cost amortized over the resource's Economic Maximum or Emergency Maximum output and the resource's Minimum Run Time. The amortized Start-Up Cost is included in the Composite Energy Offer during the resource's Minimum Run Time rounded up to the nearest twelfth of an hour. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the cost-based Regulation capability offer captures the reservation cost for megawatts, which includes the fuel cost increase and unit-specific heat rate degradation due to operating at lower loads and the applicable $12/MWh Regulation margin adder. The calculation method and mathematical expression are consistent with the rule text."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the cost-based Regulation mileage offer represents the incremental cost of megawatts movement, which includes cost increase due to heat rate increase during non-steady state operation, cost increase in VOM, and energy storage unit losses. The calculation method and mathematical expression are consistent with the rule text."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text specifies that Day-ahead Market settlement is based on scheduled hourly quantities from the dispatch run and Day-ahead hourly LMPs (which include System Energy Price, Congestion Price, and Loss Price components) for hourly intervals, matching the calculation method and expression."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that real-time balancing settlement uses actual five-minute Revenue Data MW deviations from Day-ahead scheduled quantities and applicable five-minute Real-time LMPs (with the three standard components), with deviations able to be positive or negative leading to revenue or cost, which matches the description and calculation."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text specifies that RMCCP is calculated as RMCP minus RMMCP, and Regulation credits are based on performance-adjusted Regulation megawatts provided per five-minute interval, which aligns with the calculation method and expression."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text specifies RMMCP is the maximum adjusted mileage offer from all regulating resources, and Regulation mileage credit uses the ratio of actual five-minute mileage to historic mileage multiplied by awarded Regulation MW, matching the provided calculation."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines Regulation LOC as the described geometric area adjusted by the resource's performance score for Regulation intervals, and explicitly includes LOC for the two five-minute shoulder intervals before and after Regulation provision, which matches the calculation method and expression."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text specifies BOR credits apply to pool-scheduled resources dispatched out of merit for transmission constraints or quick-start reliability reserve when LMP does not meet the resource's offer, with eligibility excluding resources with market-based offers >$1,000/MWh exceeding their lowest cost-based offer, and allocation per BORCA criteria, matching the provided description."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states non-Eligible Fast-Start Resources use their standard Incremental Energy Offer curve for variable cost calculation, while Eligible Fast-Start Resources use the Composite Energy Offer (incremental cost plus amortized startup and no-load costs) during their Minimum Run Time, matching the structure of the provided calculation."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The calculation method correctly states amortized no-load cost is included in the Composite Energy Offer for pool-scheduled intervals, but the mathematical expression multiplies the per-MW amortized cost by the full Economic Maximum MW, which incorrectly implies total no-load cost is incurred for every interval regardless of actual output, when amortized no-load cost is applied per MWh of actual output as part of the composite offer. Also, Emergency Maximum is not accounted for in the expression when applicable."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The calculation method correctly describes amortization of start-up cost over Economic Maximum (or Emergency Maximum) and Minimum Run Time (rounded to nearest 1/12 hour, minimum 5 minutes), but the expression for total start-up cost treats start-up cost as an incurred cost for each interval in the Minimum Run Time, while start-up cost is a one-time cost per startup, amortized per MWh of output during the Minimum Run Time as part of the composite offer, not incurred multiple times over the run time. Also, Emergency Maximum is not accounted for in the amortization expression when applicable, and the 5-minute minimum for Minimum Run Time is not included in the math."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text specifies the cost-based Regulation capability offer includes fuel cost from heat rate degradation at lower loads, the $12/MWh margin adder, and applicable VOM for non-energy resources, validated per PJM Manual 15, multiplied by awarded Regulation MW, which matches the calculation and expression (with Δreg representing the $12 adder)."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines the cost-based Regulation mileage offer to include non-steady state heat rate increases, VOM for non-energy Regulation-only resources, and energy storage losses, multiplied by actual mileage per interval, matching the provided calculation method and expression."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the Day-ahead Market settlement is calculated for each Day-ahead Settlement Interval (hourly interval) based on scheduled hourly quantities resulting from the dispatch run and on Day-ahead hourly prices resulting from the pricing run. LMP is defined as the sum of System Energy Price, Congestion Price, and Loss Price. The math expression correctly represents revenue as the product of Day-ahead LMP and Day-ahead scheduled quantity summed over all generators and hours."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the balancing settlement is calculated for each Real-time Settlement Interval (five-minute interval) based on actual five-minute Revenue Data for Settlement MW quantity deviations from Day-ahead scheduled quantities and on the applicable Real-time prices. Real-time LMPs are calculated every five minutes and are composed of System Energy Price, Congestion Price, and Loss Price. The math expression correctly captures the deviation-based settlement at five-minute Real-time prices."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the RMCCP is calculated by subtracting the RMMCP from the RMCP. Regulation credits are paid based on performance-adjusted Regulation megawatts provided, and a resource's performance score determines eligibility for Regulation credit for each five-minute Real-time Settlement Interval. The math expression correctly represents capability revenue as RMCCP multiplied by performance score and Regulation MW awarded."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the RMMCP is calculated by finding the maximum adjusted mileage offer from the set of all regulating resources. PJM Market Settlements utilizes the dimensionless ratio of the five-minute actual mileage to the historic mileage to calculate the Regulation mileage credit. The math expression correctly represents mileage revenue as RMMCP multiplied by the actual-to-historic mileage ratio and Regulation MW awarded."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text describes the Total LOC calculation as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited, the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the performance score. The rule also states that shoulder interval LOC is calculated as the product of the deviation between the resource's set point and tracking expected ramp-rate limited output and the absolute value of the difference between the generation bus LMP and the resource's Final Offer at the MW level of the Regulation set point, for the two five-minute intervals prior to and immediately following Regulation provision. The math expression correctly captures both the main LOC and shoulder interval LOC components."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text describes Balancing Operating Reserve credits as being awarded to pool-scheduled resources dispatched out of economic merit order to control transmission constraints or to provide quick-start reserve for reliability. The BORCA process allocates credits based on whether the LMP meets or exceeds the unit's offer. Resources with market-based offers greater than $1,000/MWh that also exceed the lowest available cost-based offer are not eligible for BOR credits. The math expression represents total BOR credits summed over all generators, which is consistent with the rule text description."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text states that for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period, and after the Minimum Run Time the amortized Start-Up Cost is not included. However, the amortized No-Load Cost is included for all intervals in which the generation resource is pool-scheduled, not just during the Minimum Run Time. The math expression only applies the Composite Energy Offer during the Minimum Run Time period for Fast-Start Resources, but does not account for the fact that the amortized No-Load Cost continues beyond the Minimum Run Time for all pool-scheduled intervals. Additionally, for non-Fast-Start resources, the expression only covers the Minimum Run Time period for Fast-Start resources but does not explicitly cover all dispatched intervals for regular resources, which may lead to incomplete cost representation."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the amortized No-Load Cost equals the resource's applicable No-Load Cost amortized over the resource's Economic Maximum or Emergency Maximum output, and is included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled. The math expression correctly represents the amortized No-Load Cost as No-Load Cost divided by Economic Maximum MW, multiplied by the commitment status and Economic Maximum MW, summed over all generators and all intervals when the unit is online (pool-scheduled)."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text states that the amortized Start-Up Cost equals the Start-Up Cost amortized over the product of the Economic Maximum (or Emergency Maximum) output and the Minimum Run Time rounded up to the nearest twelfth of an hour, and is included in the Composite Energy Offer during the Minimum Run Time. The amortized Start-Up Cost expression is correct. However, the total Start-Up Cost expression sums v_{g,t} * C^{start}_{g} over all intervals in the Minimum Run Time period, which would multiply the full Start-Up Cost by the number of intervals in the Minimum Run Time rather than representing the total Start-Up Cost once per startup event. The total Start-Up Cost should be incurred once per startup (not per interval), so the math expression for C^{SU,total} is inconsistent with the rule text's amortization approach."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text states that the cost-based Regulation capability offer includes the fuel cost increase and unit-specific heat rate degradation due to operating at lower loads (non-hydro generation resources only) and the applicable $12/MWh Regulation margin adder. The VOM rate is described as part of the mileage component (incremental cost of MW movement for non-energy Regulation-only resources), not the capability component. Including VOM^{reg}_{g} in the capability cost formula is inconsistent with the rule text, which places VOM in the mileage portion of the cost-based offer."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the Regulation mileage portion represents the incremental cost of MW movement, including cost increase due to heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources). Mileage is defined as the absolute summation of movement requested by the Regulation control signal in ΔMW/MW. The math expression correctly represents the mileage cost as the cost-based mileage offer multiplied by actual mileage and Regulation MW awarded, summed over all regulating resources and intervals."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.1.4) states that Day-ahead Market settlement is calculated for each hourly interval based on scheduled hourly quantities and Day-ahead hourly prices (LMPs). LMP is defined as the sum of System Energy Price, Congestion Price, and Loss Price (Section 2.2). The calculation method and mathematical expression correctly reflect revenue from Day-ahead scheduled generation at Day-ahead LMP."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.1.5) states that balancing settlement is calculated for each five-minute Real-time Settlement Interval based on actual five-minute Revenue Data MW quantity deviations from Day-ahead scheduled quantities and on applicable Real-time prices (LMPs). Real-time LMP is similarly composed of System Energy, Congestion, and Loss Prices (Section 2.2). The calculation method and expression correctly capture revenue/cost from deviations at Real-time LMP."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 3.7.6) states that Regulation Market Capability Clearing Price (RMCCP) is the residual between RMCP and RMMCP, and Regulation credits are paid based on performance-adjusted Regulation megawatts. However, the mathematical expression uses PS_{g,t} (performance score) as a multiplier on Q^{reg}_{g,t}. The rule (Section 3.10) indicates performance score determines eligibility for credit (forfeit if below 25%), but the exact multiplicative adjustment in revenue calculation is not explicitly defined in the provided text. The expression may oversimplify the performance adjustment mechanism."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 3.7.6) states that RMMCP is the maximum adjusted mileage offer from the set of all regulating resources' adjusted mileage offers. However, the calculation method mentions 'multiplied by the ratio of actual five-minute mileage to historic mileage', which aligns with Section 3.5 and settlement use of actual/historic mileage ratio. The mathematical expression includes this ratio, but the exact formulation of mileage revenue in settlements is not detailed in the provided text. The expression may be plausible but not explicitly verified."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 3.6) describes LOC calculation conceptually as a geometric area bounded by LMP, TRLD, marginal cost, and Regulation set point, adjusted by performance score, and includes shoulder intervals. However, the mathematical expression is overly generic (LOC_{g,t} and LOC^{shoulder}_{g,t}) and does not capture the detailed geometric area calculation or the specific TRLD concept. The expression lacks the necessary detail to match the rule description."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 2.14) describes BOR credits and eligibility criteria, but the calculation method and mathematical expression are overly simplified. The expression BOR_{g} does not reflect the detailed allocation criteria (e.g., based on whether LMP meets offer, deviation vs load allocation) or the conditional eligibility. The mathematical expression lacks the necessary structure to represent the BOR credit calculation as per rules."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.7.1) describes Incremental Energy Offer curves for general resources and Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up and No-Load Costs) for Eligible Fast-Start Resources during Minimum Run Time. The calculation method and mathematical expression correctly distinguish between non-Fast-Start resources (using incremental offer) and Fast-Start resources during MRT (using composite offer), aligning with the rule."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 2.7.1) states amortized No-Load Cost equals No-Load Cost amortized over Economic Maximum (or Emergency Maximum) output and is included in Composite Energy Offer for intervals when the resource is pool-scheduled. However, the mathematical expression includes a term 'u_{g,t} ⋅ (C^{nl}_{g}/Q^{eco_max}_{g}) ⋅ Q^{eco_max}_{g}' which simplifies to u_{g,t} ⋅ C^{nl}_{g}, implying full No-Load Cost if online, not amortized per MWh. This does not correctly reflect amortization over output. The expression should involve dispatched MW, not Economic Maximum MW."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 2.7.1) describes amortized Start-Up Cost as Start-Up Cost amortized over (Economic Maximum × Minimum Run Time), included in Composite Energy Offer during Minimum Run Time. The mathematical expression for C^{start,amort}_{g} correctly shows amortization per MWh, but the total cost expression C^{SU,total} uses v_{g,t} ⋅ C^{start}_{g}, which is the full Start-Up Cost, not the amortized cost applied to energy output. This contradicts the amortization concept. The total cost should involve the amortized cost multiplied by dispatched MW during MRT."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 3.2.4.1) describes cost-based Regulation capability offer including fuel cost increase and heat rate degradation plus $12/MWh margin adder. The mathematical expression attempts to capture heat rate difference, fuel cost, VOM, and an adder, but the exact formula is not provided in the rule text. The expression is speculative and may not match the actual validation formula in PJM Manual 15. The rule does not confirm this specific mathematical form."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 3.2.4.1) describes cost-based Regulation mileage offer components, but the exact calculation method for cost is not detailed. The mathematical expression multiplies mileage offer price by actual mileage and Regulation MW, which is plausible but not explicitly defined in the rule. The rule does not provide the specific formula for mileage cost calculation in the optimization objective."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that 'The Day-ahead Market settlement is calculated for each Day-ahead Settlement Interval (hourly interval) based on scheduled hourly quantities resulting from the dispatch run and on Day-ahead hourly prices resulting from the pricing run.' It also defines LMP as composed of System Energy Price, Congestion Price, and Loss Price. The calculation method and expression correctly reflect this."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per the rule text: 'The balancing settlement is calculated for each Real-time Settlement Interval (five (5) minute interval) based on actual five (5) minute Revenue Data for Settlement MW quantity deviations from Day-ahead scheduled quantities resulting from the dispatch run and on the applicable Real-time prices resulting from the pricing run.' The description, calculation method, and math expression align with this."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.7.6 states: 'the RMMCP is subtracted from the RMCP to calculate the Regulation Market Capability Clearing Price (RMCCP)' and Section 3.10 notes that 'Regulation credits are paid to Market Participants... based on the performance-adjusted Regulation megawatts provided.' The expression correctly includes performance score adjustment and uses RMCCP."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.5 defines mileage and states: 'PJM Market Settlements utilizes the dimensionless ratio of the five-minute actual mileage to the historic mileage to calculate the Regulation mileage credit.' Section 3.7.6 defines RMMCP as 'the maximum adjusted mileage offer from the set of all regulating resources' adjusted mileage offers.' The calculation method and expression are consistent."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.6.1 describes LOC as the 'blue shaded geometric area bounded by the resource's Final Offer curve' and states it is 'multiplied by the resource's performance score.' It also explicitly mentions compensation for 'shoulder intervals' defined as 'the two five-minute Real-time Settlement Intervals prior to and immediately following the provision of service.' The description and expression match the rule text."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.14 states that BOR credits are earned by units 'called on by PJM to operate during the Operating Day for which the LMP at the unit’s bus does not meet or exceed the unit’s applicable offer' and specifies allocation rules based on BORCA. It also states: 'Generation resources with market based offers greater than $1,000/MWh... that are also greater than the resource’s lowest available and applicable cost-based offer are not eligible to receive Balancing Operating Reserve Credits.' The description accurately reflects these conditions."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While the rule text confirms that Eligible Fast-Start Resources use a Composite Energy Offer including amortized Start-Up and No-Load costs during Minimum Run Time (Section 2.7.1), the mathematical expression incorrectly applies the composite price only to bid quantities in segments. More critically, variable generation cost should be based on actual dispatched output, not bid quantities. Additionally, the expression implies that non-Fast-Start resources use segmented bid prices directly as costs, but in reality, the cost is the integral under the incremental offer curve up to dispatched quantity, not a sum over bid segments times bid quantities."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 2.7.1 states: 'The amortized No-Load Cost equals the resource’s applicable No-Load Cost, amortized over the resource’s Economic Maximum or Emergency Maximum output... and included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled.' However, the math expression simplifies to C^{NL,total} = \\sum u_{g,t} \\cdot C^{nl}_{g}, which is correct in total, but the intermediate definition C^{nl}_{g} = C^{nl}_{g}/Q^{eco_max}_{g} is circular (same symbol on both sides). Moreover, the amortized no-load cost is expressed in $/MWh and multiplied by dispatched MW, not by Economic Maximum. The current expression multiplies the $/MWh rate by Q^{eco_max}, yielding total no-load cost per interval regardless of actual output, which contradicts the rule that it is amortized per MWh and thus should scale with actual dispatched quantity during pool-scheduled intervals."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 2.7.1 states the amortized Start-Up Cost is 'included in the resource’s Composite Energy Offer during the resource’s Minimum Run Time' and is expressed in $/MWh. The first part of the math expression correctly computes the $/MWh rate. However, the total cost expression C^{SU,total} sums v_{g,t} \\cdot C^{start}_{g}, which implies the full start-up cost is incurred in each interval of the Minimum Run Time, rather than the amortized $/MWh rate multiplied by dispatched MW in each interval. This double-counts the start-up cost. The correct total should be the sum over t in T^{MRT}_g of [amortized $/MWh rate] × [dispatched MW in t], which equals the original start-up cost only once over the entire Minimum Run Time period."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 3.2.4.1 states the capability portion includes 'fuel cost increase and unit-specific heat rate degradation due to operating at lower loads (non-hydro generation resources only) and the applicable $12/MWh Regulation margin adder.' However, the math expression uses (HR^{RegLo} - HR^{EcoMax}), which is likely negative since heat rate typically increases (degrades) at lower loads, so HR^{RegLo} > HR^{EcoMax}. The correct term should be (HR^{RegLo} - HR^{EcoMax}) only if RegLo < EcoMax, but the sign and units (BTU/kWh vs MBTU) need careful handling. More importantly, VOM^{reg} is only applicable to 'non-energy Regulation-only resources,' but the expression includes it generally. Also, Δ^{reg} is not defined; it should be the $12/MWh adder. The expression lacks clarity and contains inaccuracies relative to the rule text."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 3.2.4.1 states the mileage portion represents 'incremental cost of megawatts movement' and is in $/ΔMWh. Mileage M_{g,t} is defined as 'absolute summation of movement... in ∆MW/MW' (dimensionless ratio). The cost should be P^{reg,mil,cb} ($/ΔMWh) multiplied by (M_{g,t} × Q^{reg}_{g,t}) (which gives ΔMWh), yielding $. However, the expression multiplies P ($/ΔMWh) × M (dimensionless) × Q (MW), which results in $·MW/ΔMWh — incorrect units. The correct expression should be P^{reg,mil,cb}_{g,t} × (M_{g,t} × Q^{reg}_{g,t}), without an extra Q^{reg}_{g,t}. The current formulation double-counts the MW award."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 2.1.4, which states that Day-ahead Market settlement is based on scheduled hourly quantities and Day-ahead hourly prices, and Section 2.2, which defines Day-ahead LMP as the sum of System Energy Price, Congestion Price, and Loss Price."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 2.1.5, which describes the balancing settlement based on deviations from Day-ahead schedules and applicable Real-time prices for each five-minute Real-time Settlement Interval, and Section 2.2 regarding LMP components."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 3.7.6, which defines RMCCP as the residual of RMCP minus RMMCP, and states that providers are compensated based on performance-adjusted Regulation megawatts."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 3.7.6 (calculation of RMMCP as the maximum adjusted mileage offer) and Section 3.5 (use of the dimensionless ratio of actual mileage to historic mileage for settlement)."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 3.6.1, which describes the geometric area calculation for LOC bounded by LMP, TRLD, and marginal cost, adjusted by performance score, and Section 3.6.1 which defines shoulder intervals as the two five-minute intervals prior to and following Regulation service."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 2.14, which describes BOR credits for resources dispatched out of merit order or for quick-start reserve, the exclusion of resources with market-based offers greater than $1,000/MWh exceeding cost-based offers, and the BORCA allocation methodology."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Inconsistent because (1) it omits variable energy costs for Eligible Fast-Start Resources after their Minimum Run Time (MRT) expires (after MRT, these resources still incur incremental energy costs but are excluded from the summation), and (2) it creates potential for double-counting with separate Start-Up and No-Load cost items (items 8 and 9) because the Composite Energy Offer already includes amortized Start-Up and No-Load costs during MRT per Section 2.7.1."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Inconsistent because it creates potential for double-counting with item 7 for Eligible Fast-Start Resources during their Minimum Run Time. Per Section 2.7.1, the Composite Energy Offer used in item 7 already includes amortized No-Load costs for all intervals when pool-scheduled, including during MRT. Item 8 applies to all pool-scheduled resources without excluding fast-start resources during MRT."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Inconsistent for two reasons: (1) The mathematical expression contains ambiguous notation (summing over $t \\in T^{MRT}_g$) that could imply multiplying the Start-Up Cost by the duration of the Minimum Run Time if $v_{g,t}$ is interpreted as a commitment indicator, rather than summing over startup events; and (2) it creates potential for double-counting with item 7, as the Composite Energy Offer for Eligible Fast-Start Resources in item 7 already includes amortized Start-Up Costs during the Minimum Run Time per Section 2.7.1."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 3.2.4.1, which defines the cost-based Regulation capability offer as including fuel cost increase and heat rate degradation due to operating at lower loads (for non-hydro resources) plus the $12/MWh Regulation margin adder."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Section 3.2.4.1, which describes the mileage offer components (heat rate increase, VOM, storage losses) and the conversion from $/ΔMW to $/MW using mileage ratios for settlement."
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Day-ahead Energy Market revenue from scheduled generation",
+                "type": "profit",
+                "calculation_method": "Day-ahead LMP (composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the Day-ahead scheduled MW quantity for each hour of the operating day, settled at each Day-ahead Settlement Interval (hourly interval)",
+                "math_expression": "\\text{Rev}^{DA} = \\sum_{g \\in G} \\sum_{h \\in H} P^{DA}_{g,h} \\cdot Q^{DA,clear}_{g,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that the Day-ahead Market settlement is calculated for each hourly Day-ahead Settlement Interval based on scheduled hourly quantities resulting from the dispatch run and Day-ahead hourly prices resulting from the pricing run. It also defines LMP as the sum of system energy, congestion, and loss components. Thus revenue as Day-ahead LMP times Day-ahead cleared scheduled quantity is consistent."
+            },
+            {
+                "description": "Real-time Balancing Market revenue or cost from deviations between actual output and Day-ahead scheduled quantities",
+                "type": "depends",
+                "calculation_method": "Real-time LMP (five-minute interval price composed of System Energy Price, Congestion Price, and Loss Price) multiplied by the deviation (actual five-minute Revenue Data MW minus Day-ahead scheduled MW) for each five-minute Real-time Settlement Interval; positive deviations yield additional revenue, negative deviations result in charges",
+                "math_expression": "\\text{Rev}^{RT} = \\sum_{g \\in G} \\sum_{t \\in T} P^{RT}_{g,t} \\cdot \\Delta Q_{g,t}, \\quad \\text{where } \\Delta Q_{g,t} = Q^{RT}_{g,t} - Q^{DA,clear}_{g,h(t)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that balancing settlement is calculated for each five-minute Real-time Settlement Interval based on actual five-minute Revenue Data for Settlement MW quantity deviations from Day-ahead scheduled quantities and applicable Real-time prices from the pricing run. Using Real-time LMP multiplied by the deviation from Day-ahead schedule is therefore consistent."
+            },
+            {
+                "description": "Regulation Market capability revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Capability Clearing Price (RMCCP, derived as RMCP minus RMMCP) multiplied by the performance-score-adjusted Regulation MW awarded for each five-minute Real-time Settlement Interval in which the resource is providing Regulation service",
+                "math_expression": "\\text{Rev}^{reg,cap} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMCCP}_{t} \\cdot PS_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text states that RMCCP is derived as RMCP minus RMMCP, and that Regulation credits are based on performance-adjusted Regulation megawatts provided. However, the text does not explicitly define capability revenue as simply RMCCP times performance score times awarded MW for every interval; complete settlement details are in Manual 28. The item is directionally aligned but not fully grounded in the settlement formulation provided in the rule text."
+            },
+            {
+                "description": "Regulation Market mileage revenue",
+                "type": "profit",
+                "calculation_method": "Regulation Market Mileage Clearing Price (RMMCP, the maximum adjusted mileage offer among all regulating resources) multiplied by the ratio of actual five-minute mileage to historic mileage, multiplied by the Regulation MW awarded, for each five-minute Real-time Settlement Interval",
+                "math_expression": "\\text{Rev}^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{RMMCP}_{t} \\cdot \\frac{M_{g,t}}{\\bar{M}_{g}} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text states that PJM settlements use the ratio of five-minute actual mileage to historic mileage to calculate the Regulation mileage credit, and that RMMCP is calculated from the maximum adjusted mileage offer. However, the text also emphasizes performance-adjusted Regulation MW for Regulation credits, and this expression omits an explicit performance-score adjustment. Therefore the item is only partially consistent with the rule text."
+            },
+            {
+                "description": "Regulation Lost Opportunity Cost (LOC) credit",
+                "type": "profit",
+                "calculation_method": "Compensation for foregone above-cost energy revenue when providing Regulation instead of energy; calculated as the geometric area bounded by the LMP at the generation bus, the Tracking Desired MW at LMP Ramp Limited (TRLD), the resource's marginal cost at its tracking Regulation set point, and the MW at the tracking Regulation set point, adjusted by the resource's performance score for each five-minute interval; also includes LOC for shoulder intervals (two five-minute intervals prior to and immediately following Regulation provision)",
+                "math_expression": "\\text{Rev}^{LOC} = \\sum_{g \\in R} \\sum_{t \\in T} PS_{g,t} \\cdot LOC_{g,t} + \\sum_{g \\in R} \\sum_{t \\in T^{shoulder}} LOC^{shoulder}_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.6.1 states that Regulation LOC compensates for foregone above-cost revenue or increased costs from providing Regulation instead of energy, describes the bounded-area method using LMP, TRLD, marginal cost, and regulation setpoint, specifies performance-score adjustment for the interval, and includes shoulder interval LOC for the two five-minute intervals before and after Regulation service. The item matches these rule provisions."
+            },
+            {
+                "description": "Balancing Operating Reserve (BOR) credit",
+                "type": "profit",
+                "calculation_method": "Credits awarded to pool-scheduled resources that are dispatched out of economic merit order to control transmission constraints or provide quick-start reserve for reliability, where the resource's LMP does not meet or exceed its applicable offer; credits are allocated either to Real-time deviations from Day-ahead schedules or to Real-time load plus exports based on BORCA criteria; resources with market-based offers greater than $1,000/MWh that exceed the lowest available cost-based offer are not eligible",
+                "math_expression": "\\text{Rev}^{BOR} = \\sum_{g \\in G} BOR_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does discuss Balancing Operating Reserve credits and their allocation under BORCA, and notes ineligibility for certain high market-based offers. However, the statement that credits are awarded where the resource's LMP does not meet or exceed its applicable offer is only one BORCA allocation criterion for certain units called on during the Operating Day, not the general condition defining BOR credits. The expression is also purely symbolic and does not represent the rule-based calculation. Hence only partial consistency."
+            },
+            {
+                "description": "Variable generation (fuel and heat rate) cost",
+                "type": "cost",
+                "calculation_method": "Incremental energy offer cost based on the resource's Incremental Energy Offer curve (segmented cost curve) applied to the dispatched MW output in each interval; for Eligible Fast-Start Resources, the Composite Energy Offer (Incremental Energy Offer plus amortized Start-Up Cost plus amortized No-Load Cost) is used during the Minimum Run Time period",
+                "math_expression": "C^{var} = \\sum_{g \\in G \\setminus F} \\sum_{t \\in T} \\sum_{k \\in K_g} P^{bid}_{g,t,k} \\cdot Q^{bid}_{g,t,k} + \\sum_{g \\in F} \\sum_{t \\in T^{MRT}_g} \\sum_{k \\in K_g} P^{comp}_{g,t,k} \\cdot Q^{bid}_{g,t,k}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text describes Incremental Energy Offers and, for Eligible Fast-Start Resources in pricing, Composite Energy Offers that include amortized Start-Up and No-Load costs. However, the rule text presents these constructs primarily for dispatch/pricing/LMP determination, not as the market participant's optimization objective cost term. Moreover, using Composite Energy Offer only during Minimum Run Time is incomplete because amortized No-Load Cost is included for all intervals in which the generation resource is pool-scheduled. Therefore the item is only partially consistent."
+            },
+            {
+                "description": "No-Load cost",
+                "type": "cost",
+                "calculation_method": "No-Load Cost amortized over the resource's Economic Maximum (or Emergency Maximum when applicable) output, included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled; amortized No-Load Cost = No-Load Cost / Economic Maximum MW",
+                "math_expression": "C^{nl}_{g} = \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}}, \\quad C^{NL,total} = \\sum_{g \\in G} \\sum_{t \\in T} u_{g,t} \\cdot \\frac{C^{nl}_{g}}{Q^{eco\\_max}_{g}} \\cdot Q^{eco\\_max}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text states that amortized No-Load Cost equals applicable No-Load Cost amortized over Economic Maximum or Emergency Maximum output and is included in the Composite Energy Offer for all intervals in which the generation resource is pool-scheduled. But the provided total expression algebraically collapses to summing the full No-Load Cost in every interval with u=1, which would overcount relative to the amortized-offer treatment described in the rule text. Thus the formulation is not fully correct."
+            },
+            {
+                "description": "Start-Up cost",
+                "type": "cost",
+                "calculation_method": "Start-Up Cost amortized over the product of the resource's Economic Maximum (or Emergency Maximum) output and the Minimum Run Time (rounded up to the nearest twelfth of an hour), included in the Composite Energy Offer during the resource's Minimum Run Time; if Minimum Run Time is less than five minutes, amortized over five minutes; amortized Start-Up Cost = Start-Up Cost / (Economic Maximum MW × Minimum Run Time)",
+                "math_expression": "C^{start,amort}_{g} = \\frac{C^{start}_{g}}{Q^{eco\\_max}_{g} \\cdot \\lceil MRT_{g} \\cdot 12 \\rceil / 12}, \\quad C^{SU,total} = \\sum_{g \\in G} \\sum_{t \\in T^{MRT}_g} v_{g,t} \\cdot C^{start}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does specify amortized Start-Up Cost over Economic Maximum or Emergency Maximum and Minimum Run Time, rounded up to the nearest twelfth of an hour, with a five-minute floor. However, the total-cost expression sums the full startup cost across all intervals in minimum run time, which does not reflect the amortized inclusion in the Composite Energy Offer and would overcount if v is active in multiple intervals. Therefore this item is only partially consistent."
+            },
+            {
+                "description": "Regulation cost-based offer cost (capability component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation capability offer ($/MWh) reflecting fuel cost increase and unit-specific heat rate degradation due to operating at lower loads plus the applicable $12/MWh Regulation margin adder, multiplied by the Regulation MW awarded; validated against PJM Manual 15 cost calculations",
+                "math_expression": "C^{reg,cap} = \\sum_{g \\in R} \\sum_{s \\in S} P^{reg,cb}_{g,s} \\cdot Q^{reg}_{g,s}, \\quad P^{reg,cb}_{g,s} = \\left(HR^{RegLo}_{g} - HR^{EcoMax}_{g}\\right) \\cdot FC_{g} / 1000 + VOM^{reg}_{g} + \\Delta^{reg}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text confirms that the cost-based Regulation capability portion includes fuel cost increase, unit-specific heat rate degradation due to lower-load operation, and the $12/MWh margin adder, and is validated under Manual 15. But the text does not provide the exact simplified formula shown, and VOM for the capability component is not stated generally in the same way here. Also actual clearing uses adjusted offers and performance treatment. Hence the item is only partially consistent."
+            },
+            {
+                "description": "Regulation cost-based offer cost (mileage component)",
+                "type": "cost",
+                "calculation_method": "Cost-based Regulation mileage offer ($/ΔMWh) reflecting incremental cost of MW movement including heat rate increase during non-steady-state operation, VOM cost increase (for non-energy Regulation-only resources), and energy storage unit losses (for energy storage resources), multiplied by actual mileage (absolute summation of movement requested by Regulation control signal in ΔMW/MW) for each interval",
+                "math_expression": "C^{reg,mil} = \\sum_{g \\in R} \\sum_{t \\in T} P^{reg,mil,cb}_{g,s(t)} \\cdot M_{g,t} \\cdot Q^{reg}_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text is consistent with the listed mileage cost drivers and defines mileage as the absolute summation of requested movement, with historical mileage used for clearing and pricing. However, the exact multiplication structure in the expression is not directly specified in the rule text, and the item omits the adjusted-offer/performance framework used in Regulation clearing and pricing. Therefore it is only partially consistent."
+            }
+        ]
+    }
+}

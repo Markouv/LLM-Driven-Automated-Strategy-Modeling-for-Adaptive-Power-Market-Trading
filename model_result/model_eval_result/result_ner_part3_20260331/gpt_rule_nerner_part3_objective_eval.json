@@ -1,0 +1,994 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in clause 3.13.4 requires AEMO to publish regional reference prices, spot prices, dispatched quantities, and settlement data. Settlement is performed using these published prices and dispatched quantities as described, with sign depending on participant type (revenue for generators/suppliers, payment for loads)."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m), 3.13.4(p) and 3.13.4A require AEMO to publish ancillary service prices and quantities. Settlement uses these published prices multiplied by enabled quantities, which can be revenue or cost depending on the participant's role."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.5A requires AEMO to report auction clearing prices, proceeds, and payments per SRD unit on account of settlements residue. The described financial outcomes (payments received and costs of acquiring units) match the reported components."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A exactly defines compensation as C = CO - RD with CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), sets negative values to zero, specifies treatment of overlapping generation and demand response quantities, and requires inclusion of interest per 3.14.5A(c)."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) precisely defines the additional compensation as the excess of direct costs over the sum of 3.14.5A compensation, relevant revenue/settlement amounts, and other compensation, with the max{0,...} structure matching the rule's intent to compensate only excess costs."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) and (c) state that eligible participants may claim compensation when total costs exceed total revenue from the spot market during a price limit event, with compensation based on direct and opportunity costs per the AEMC compensation guidelines."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(c) explicitly requires that the compensation amount include interest at the average bank bill rate from the original payment due date under 3.15.16/3.15.17 to the actual payment date under 3.15.10C."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5A(e) and 3.14.5B(d) explicitly identify fuel costs (FC) as a component of benchmark costs and direct costs for compensation during market suspension periods."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) explicitly includes variable operating cost (VOC) in the benchmark cost formula BC = (FC × E) + VOC used for market suspension compensation."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d) and (d1) explicitly list incremental maintenance costs as compensable direct costs incurred to supply energy, ancillary services or wholesale demand response during market suspension."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d) and (d1) explicitly list incremental manning costs as compensable direct costs incurred to supply energy, ancillary services or wholesale demand response during market suspension."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d)(4) and (d1)(4) explicitly include any other direct costs reasonably incurred to enable supply during market suspension as compensable direct costs."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) explicitly allows AEMO to recover an administrative fee from a claimant under the market suspension compensation methodology."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out their functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) explicitly states that the AEMC may recover from a claimant any costs incurred in carrying out its functions under the compensation claim process."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c) and 3.13.8(b) explicitly permit AEMO to charge a fee reflecting the cost of providing information or reports to participants."
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the spot market energy revenue/cost calculation based on dispatched quantities and spot prices as described in the rules."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the market ancillary service revenue calculation based on enabled quantities and ancillary service prices as described in the rules."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the financial outcomes related to SRD units as described in clause 3.13.5A."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the compensation calculation for market suspension pricing schedule periods as explicitly defined in clause 3.14.5A(d)."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the additional compensation claims calculation as described in clause 3.14.5B(a)."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the compensation eligibility and calculation basis for administered price cap/floor events as described in clause 3.14.6."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the interest calculation on compensation amounts as described in clause 3.14.5A(c)."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the fuel cost component as described in clauses 3.14.5A(e) and 3.14.5B(d)."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the variable operating cost component as described in clause 3.14.5A(e)."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the incremental maintenance costs as described in clauses 3.14.5B(d) and 3.14.5B(d1)."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the incremental manning costs as described in clauses 3.14.5B(d) and 3.14.5B(d1)."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the other direct operating costs as described in clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4)."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the administrative fees charged by AEMO as described in clause 3.14.5B(e)."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the fees charged by AEMC as described in clause 3.14.6(8)."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly reflect the fees charged by AEMO for providing information as described in the relevant clauses."
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in clauses 3.13.4, 3.14.2 and 3.14.5 establishes that AEMO publishes spot prices, regional reference prices and prices during administered price periods or market suspension, so the objective item is directionally aligned in recognising spot-market-based financial outcomes. However, the cited rule text here is largely about publication and price setting, not a complete settlement formula, and the expression mixes spot price and regional reference price concepts without rule support in this excerpt for exactly which quantity-settlement pair applies to each asset type. The inclusion of dispatched quantities for generators, loads, scheduled network service and wholesale demand response is plausible but not fully derived from the provided rule text alone, so full consistency cannot be established."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.13.4(m), 3.13.4(p) and 3.13.4A clearly provide for publication of ancillary service prices and forecast requirements, so it is consistent to identify ancillary service price-based financial outcomes. But the provided rule text does not set out the ancillary service settlement formula, nor does it state that participant charges and provider payments can simply be represented by enabled quantity times price in the exact form shown. In addition, the description says the component may be negative for participants exposed to ancillary service charges, whereas the mathematical expression only models a positive provider-side revenue term and omits any charge term. Therefore the item is not fully consistent."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.5A requires AEMO to report auction clearing prices, proceeds, number of SRD units sold, and payment per unit on account of settlements residue, so the item correctly identifies that SRD-related receipts and payments exist. However, the rule text provided is only a reporting obligation and does not specify the participant-level calculation formula used in the objective. The expression assumes a simple payment-per-unit less auction purchase cost structure, which may be reasonable but is not explicitly derived from the cited text. Hence it is only partially supported by the rule text."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) explicitly states the compensation formula C = CO - RD, with negative C deemed zero, and defines CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). The clause also states that if a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Clause 3.14.5A(c) further requires interest to be included. The item accurately reflects the rule text's structure and formula, aside from using indexing notation not specified in the rule, which does not change the substantive consistency."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5B(a) does state that a claimant may claim the amount by which direct costs exceed the sum of compensation under clause 3.14.5A, the relevant amount under clause 3.14.5B(a)(2), and other compensation received or receivable. However, the rule text does not itself provide a compact mathematical formula or require a max{0,...} truncation. More importantly, clause 3.14.5B is a claims process subject to AEMO or independent expert determination, and entitlement is not automatic from the arithmetic expression alone. The item captures the general logic but overstates formulaic certainty."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.6(b) sets an eligibility condition that total costs exceed total revenue from the spot market, and clauses 3.14.6(c)-(e) state that compensation is based on direct costs and opportunity costs under compensation guidelines. But the rule text does not specify that the compensation amount is exactly equal to max{0, total costs minus spot market revenue}. Instead, the amount must be determined under the compensation guidelines and through the AEMC process. Therefore the item is directionally aligned with the eligibility test but the mathematical expression is not fully supported by the rule text."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(c) clearly requires that compensation include interest computed at the average bank bill rate over the specified period, so the existence of an interest term is consistent. However, the rule text does not provide the simple linear formula shown, nor does it define interest as compensation times rate times elapsed time. Since the exact compounding or accrual convention is not specified in the item and not stated in the provided rule text, the mathematical expression is only partially supported."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does recognise fuel costs as direct costs for additional compensation claims under clause 3.14.5B(d) and uses FC × E within the benchmark cost BC formula in clause 3.14.5A(e). However, the rules do not state a participant optimization cost term equal to FC × E × Q over all operating intervals as an objective component. The item extrapolates from compensation and benchmark formulas to a generic operating cost representation, which is plausible but not directly prescribed by the rule text."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) includes VOC in the benchmark cost BC = (FC × E) + VOC, so the rule text supports VOC as a cost concept. But the provided rules do not define a standalone optimization objective term summing VOC times output across intervals. This is an inferred operational cost model rather than an explicit rule-based financial formula. Therefore it is only partially consistent."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.14.5B(d) and (d1) explicitly identify incremental maintenance costs as direct costs for additional compensation claims during market suspension pricing schedule periods. That supports recognising such costs as economically relevant. However, the rule text does not define them as a general optimization objective item outside the claims context, nor does it prescribe the exact summation formula shown. Thus the cost category is supported, but the objective formulation is only partially grounded in the text."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text explicitly lists incremental manning costs as direct costs under clauses 3.14.5B(d) and (d1), so the category itself is supported. But the rules do not provide a participant optimization objective term or exact mathematical expression for these costs. The item therefore captures a valid cost concept, but not one fully specified by the provided rule text."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)(4) and (d1)(4) do support the existence of other direct costs reasonably incurred during market suspension pricing schedule periods. However, this is within a compensation claim framework, not a direct statement of the participant's optimization objective. The mathematical expression is generic and not given in the rule text. Hence the item is only partially consistent."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) expressly states that AEMO may recover from a Market Suspension Compensation Claimant an administrative fee, with fees determined in accordance with the market suspension compensation methodology. Representing this as a cost item in the participant objective is consistent with the rule text, and the mathematical expression is a straightforward aggregation of such fees."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) explicitly allows the AEMC to recover from a claimant the costs incurred in carrying out its functions in respect of a compensation claim and to require advance payment of all or part of those costs. Therefore treating these fees as a participant cost item is fully consistent with the rule text."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text expressly provides in clause 3.13.1(a) that AEMO may charge a fee reflecting the cost of providing information, in clause 3.13.3(l)(11) that AEMO may charge a fee to recover reasonable costs of providing information under clause 3.13.3, and in clause 3.13.5A(c) that AEMO may charge a fee for providing reports to non-Registered Participants. Clause 3.13.8(b) also refers to market information being made available on a fee basis. Therefore this cost item is consistent with the rule text."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text specifies that AEMO publishes spot prices and regional reference prices under clauses 3.13.4(m), 3.13.4(o), 3.13.4(p), as well as administered price adjustments under clause 3.14.2 and market suspension pricing under clause 3.14.5. Settlement is based on dispatched quantities for generation, load, network services and demand response, with revenue for suppliers and costs for load, making the component sign dependent on participant type, which matches the calculation method and expression."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) requires AEMO to publish ancillary service prices per market ancillary service per regional reference node within 5 minutes of running the dispatch algorithm, and clause 3.13.4(p) includes ancillary service prices in daily publication. Settlement for ancillary services is based on enabled quantities, with revenue for providers and potential costs for participants paying charges, which aligns with the described calculation and expression."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.5A(a) specifies auction clearing prices for SRD unit auctions, and clause 3.13.5A(b) specifies the payment per SRD unit on account of settlements residue. The financial outcome for a participant is the total payments received for held SRD units minus costs to purchase SRD units at auction, which matches the calculation method and expression, and the sign can be positive (net receipt) or negative (net cost) depending on holdings and purchases."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the compensation formula as C = CO - RD with negative C deemed zero, specifies the CO calculation components, and requires that quantities that are both sent out generation and wholesale demand response are included in MWDR. Clause 3.14.5A(c) requires interest to be added to the compensation amount, which is reflected in the calculation method and expression, and the component is always non-negative, consistent with the 'profit' type."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) allows claimants to claim the amount by which direct costs exceed the sum of 3.14.5A compensation, relevant market revenue, and other related compensation. The compensation is only payable if the excess is positive, matching the max(0, ...) formulation, and Directed Participants are excluded from eligibility per clause 3.14.5B(b), aligning with the description. The component is non-negative, consistent with the 'profit' type."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) states eligible participants can claim compensation if total costs exceed total spot market revenue during the eligibility period, with compensation based on direct and opportunity costs per clause 3.14.6(d). The compensation is only payable when costs exceed revenue, matching the max(0, ...) formulation, and the component is non-negative, consistent with the 'profit' type."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(c) explicitly requires that compensation under 3.14.5A includes interest computed at the average bank bill rate over the period from the final statement payment due date to the actual payment date. The simple interest formula in the expression aligns with this requirement, and the interest amount is always non-negative, consistent with the 'profit' type."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) includes FC × E as a component of the benchmark cost BC for compensation calculation, and clause 3.14.5B(d) lists fuel costs as a direct compensable cost for market suspension additional claims. Fuel costs are variable operating costs incurred per unit of generation, matching the calculation method and expression, and are always costs (negative in the objective), consistent with the 'cost' type."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) includes VOC as a component of the benchmark cost BC, and variable operating costs are standard per-unit operating costs for generation and resource operation. The calculation as total cost per unit generated matches the expression, and these are always costs, consistent with the 'cost' type."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)(2) and 3.14.5B(d1)(2) explicitly list incremental maintenance costs as direct costs incurred during market suspension pricing schedule periods. These are costs incurred by the participant, consistent with the 'cost' type, and the calculation as total incremental maintenance cost per market suspension period matches the expression."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)(3) and 3.14.5B(d1)(3) explicitly list incremental manning costs as direct costs incurred during market suspension pricing schedule periods. These are costs incurred by the participant, consistent with the 'cost' type, and the calculation as total incremental manning cost per market suspension period matches the expression."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4) explicitly list other reasonably incurred direct costs as compensable direct costs during market suspension pricing schedule periods. These are costs incurred by the participant, consistent with the 'cost' type, and the calculation as total other direct costs per market suspension period matches the expression."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) explicitly states that AEMO may recover administrative fees from claimants for processing additional market suspension compensation claims, with fees determined per the market suspension compensation methodology. These are costs incurred by the claimant participant, consistent with the 'cost' type, and the calculation as total fees per market suspension period matches the expression."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) explicitly allows the AEMC to recover costs from claimants for administered price compensation claims, including requiring payment prior to claim assessment. These are costs incurred by the claimant participant, consistent with the 'cost' type, and the calculation as total fees per eligibility period matches the expression."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.1(a) allows AEMO to charge fees for providing information, clause 3.13.3(l)(11) allows fees for providing information to Registered Participants under 3.13.3(l), clause 3.13.5A(c) allows fees for providing settlement residue reports to non-Registered Participants, and clause 3.13.8(b) allows fees for providing market information to non-Registered Participants. These are costs for participants requesting information, consistent with the 'cost' type, and the calculation as total fees per information request matches the expression."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in clauses 3.13.4(m), (o), (p), and (aa) confirms that AEMO publishes spot prices and regional reference prices used for settlement based on dispatched quantities. The treatment of revenue vs. cost depending on participant role (generator vs. load) aligns with market settlement logic implied by the rules."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(m) and 3.13.4A(a) confirm AEMO calculates and publishes ancillary service prices per regional reference node, and clause 3.13.4(p) includes ancillary service prices in daily publications. The expression correctly reflects revenue from provision and potential cost exposure."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.5A(a)(4) and (b)(4) describe payments per SRD unit and auction clearing prices. Although the rule focuses on reporting, the financial mechanism described (receipts from holding SRD units and costs from purchasing them) is consistent with the settlement residue framework."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and formula match exactly with clause 3.14.5A(d), including the max{0, ·} treatment and the components of CO. The inclusion of interest aligns with clause 3.14.5A(c)."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The description and mathematical expression accurately reflect clause 3.14.5B(a), which defines the claim as excess of direct costs over prior compensation, relevant revenue, and other compensation. The max{0, ·} ensures non-negative claims, consistent with compensation logic."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) states eligibility requires total costs > total spot market revenue during the eligibility period. The expression TC - TR^{spot} with a non-negativity constraint matches this condition. Clause 3.14.6(d) confirms compensation is based on direct and opportunity costs (i.e., total costs)."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While clause 3.14.5A(c) does require interest to be added to compensation, the mathematical expression assumes simple interest proportional to C^{MSC}, whereas the rule specifies interest is computed on the compensation amount over a specific time period at the average bank bill rate. However, the expression uses Δτ_m and r^{BBR}_m, which could represent the correct accrual period and rate. The inconsistency lies in potentially oversimplifying compound vs. simple interest or misrepresenting the base—interest should be on the delayed payment amount, not necessarily scaled by C^{MSC} in this multiplicative form without clarifying that r·Δτ approximates the accrued interest factor. Given ambiguity in financial convention, this is a minor inconsistency."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines BC = (FC × E) + VOC, and clause 3.14.5B(d)(1) lists fuel costs as a direct cost. The expression FC_u * E_u * Q_{u,t} correctly yields $/MWh * MWh = $, consistent with cost calculation."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "VOC is explicitly included in BC under clause 3.14.5A(e) and is a standard operating cost. The expression correctly aggregates VOC_u * Q_{u,t} over time and units."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d)(2) and (d1)(2) explicitly list incremental maintenance costs as compensable direct costs. The expression treats them as costs in the objective, which is appropriate."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d)(3) and (d1)(3) include incremental manning costs as direct costs. The formulation is consistent."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule explicitly allows 'other direct costs reasonably incurred' as compensable, so including them as costs in the objective is consistent."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) explicitly permits AEMO to recover administrative fees from claimants. Including this as a cost is consistent."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) (note: labeled as (8) but likely a typo for (v) or similar) clearly allows AEMC to recover costs from claimants. The treatment as a cost is consistent."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Multiple clauses (3.13.1(a), 3.13.3(l)(11), etc.) explicitly state AEMO may charge fees to recover costs of providing information. Including this as a participant cost is consistent with the rules."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clauses 3.13.4, 3.14.2, 3.14.5) describes spot price determination and publication, and settlement based on dispatched quantities and spot prices. The calculation method correctly references these clauses and correctly describes revenue/payment obligations depending on participant type. The mathematical expression appropriately sums over trading intervals and distinguishes between different participant types (generators, loads, network services, demand response)."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clauses 3.13.4(m), 3.13.4(p), 3.13.4A) describes ancillary service price calculation and publication. The calculation method correctly references these clauses and describes settlement based on enabled/provided quantities and ancillary service prices. The mathematical expression appropriately sums over trading intervals, ancillary service types, and ancillary service units."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.13.5A) describes reporting on auction clearing prices, bids, proceeds, and payments per SRD unit. The calculation method correctly identifies the financial components (payment per SRD unit and purchase cost) relevant to a participant. The mathematical expression appropriately represents receipts from holding SRD units and costs from buying SRD units."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression accurately reflect the compensation formula in clause 3.14.5A(d), including the definitions of CO, RD, and the max operator for negative C. The treatment of quantities that are both sent out generation and wholesale demand response is correctly described. The inclusion of interest as per clause 3.14.5A(c) is also correct."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly describes the additional compensation claim under clause 3.14.5B(a), where the claim is the excess of direct costs over the sum of compensation under 3.14.5A, relevant market revenue (RD), and other compensation. The mathematical expression uses a max operator to ensure non-negative claims, which aligns with the rule's intent that claims are for amounts exceeding those sums."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly summarizes clause 3.14.6(b): compensation is payable if total costs exceed total spot market revenue during the eligibility period. The mathematical expression uses a max operator to represent that compensation is the excess of total costs over total revenue (or zero if negative), which aligns with the rule's condition."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references clause 3.14.5A(c) for interest calculation. The mathematical expression represents interest as a product of the compensation amount, an interest rate, and a time period, which is a reasonable representation of the interest computation described in the rule."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references fuel costs as part of benchmark cost calculation in clause 3.14.5A(e) and as direct costs in clause 3.14.5B(d). The mathematical expression represents fuel cost as fuel cost rate times efficiency times quantity, which aligns with the BC formula in the rule."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references VOC as part of benchmark cost in clause 3.14.5A(e). The mathematical expression represents variable operating cost as a per-MWh cost times quantity, which is consistent with the rule's treatment of VOC."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references incremental maintenance costs as direct costs under clauses 3.14.5B(d) and 3.14.5B(d1). The mathematical expression sums these costs over market suspension pricing schedule periods, which is a reasonable representation."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references incremental manning costs as direct costs under clauses 3.14.5B(d) and 3.14.5B(d1). The mathematical expression sums these costs over market suspension pricing schedule periods, which is appropriate."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references other direct costs under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4). The mathematical expression sums these costs over market suspension pricing schedule periods, which is consistent with the rule."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references administrative fees under clause 3.14.5B(e). The mathematical expression sums these fees over market suspension pricing schedule periods, which is appropriate."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references fee recovery by the AEMC under clause 3.14.6(8). The mathematical expression sums these fees over eligibility periods, which is reasonable."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references multiple clauses (3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), 3.13.8(b)) where AEMO may charge fees for providing information. The mathematical expression sums these fees over information requests, which is appropriate."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) and (o) require AEMO to publish spot prices and regional reference prices for each trading interval. Clause 3.13.4(t) requires publication of dispatched generation, load and network service quantities. Settlement amounts payable or receivable are determined by these prices and quantities, consistent with the calculation method described. The classification as 'depends' correctly reflects that scheduled load represents a payment obligation (cost) while generation represents revenue."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) requires AEMO to publish the ancillary service price for each market ancillary service. Clause 3.13.4A(a) requires publication of forecast requirements, and clause 3.13.4(s) requires publication of market ancillary service bids and actual availabilities. The settlement relies on these published prices and enabled/provided quantities, making this description consistent with the Rules."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.5A requires AEMO to report auction clearing prices, proceeds of the auction, and payments per SRD unit (clause 3.13.5A(a) and (b)). While the rule focuses on AEMO's reporting obligations, it implicitly establishes the financial flows (receipts from residue distribution and payments for acquiring units) that form part of a participant's optimization objective."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) prescribes the exact formula for compensation (C = CO - RD) and defines CO using SOG, BVG, MWE, BVAS, MWDR and BVDR. It also specifies that if C is negative it is deemed zero, matching the max{0, ...} formulation. The clause also specifies that quantities counted as both generation and demand response are included in MWDR not SOG."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) allows claimants to claim the excess of direct costs over the sum of compensation under 3.14.5A, relevant revenue (RD), and other compensation. Clause 3.14.5B(b) excludes Directed Participants from making claims under this clause. The mathematical expression correctly captures this net claim amount (non-negative)."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) establishes eligibility for compensation when total costs exceed total revenue during an eligibility period. Clause 3.14.6(d) states compensation is based on direct costs and opportunity costs. The math expression reflects the net compensation amount (positive only when costs exceed revenue)."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(c) explicitly requires interest to be computed at the average bank bill rate on the compensation amount from the original payment due date (under clauses 3.15.16 and 3.15.17) until the payment date under clause 3.15.10C."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines benchmark cost BC using FC (fuel cost) and E (efficiency). Clause 3.14.5B(d)(1) identifies fuel costs as a component of direct costs. The mathematical expression correctly formulates fuel costs as the product of fuel cost per GJ, efficiency (GJ/MWh), and quantity (MWh)."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) explicitly includes VOC (variable operating cost) in the benchmark cost formula BC = (FC × E) + VOC. This is consistent with the description of variable operating costs as a cost component."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d)(2) and (d1)(2) specifically list 'incremental maintenance costs' as direct costs incurred in connection with generating units, bidirectional units, or wholesale demand response units during market suspension pricing schedule periods."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d)(3) and (d1)(3) specifically list 'incremental manning costs' as direct costs incurred in connection with generating units, bidirectional units, or wholesale demand response units during market suspension pricing schedule periods."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d)(4) and (d1)(4) specifically include 'other direct costs reasonably incurred' in connection with the relevant units to enable supply during market suspension pricing schedule periods."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) explicitly permits AEMO to recover administrative fees from claimants under this clause to assist in recouping costs incurred in carrying out its functions."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) explicitly states that the AEMC may recover from a claimant any costs incurred by the AEMC in carrying out their functions under that clause."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.1(a) permits AEMO to charge a fee reflecting the cost of providing information. Clause 3.13.3(l)(11) allows AEMO to charge a fee to recover costs of providing information under clause 3.13.3(l). Clause 3.13.8(b) refers to fees for making market information available to non-Registered Participants. These provisions support the inclusion of information fees as a cost component."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval and region or regional reference node applicable to the participant, spot market settlement is based on dispatched generation, dispatched load, dispatched network service or wholesale demand response quantities and the applicable spot price or regional reference price determined and published by AEMO under clauses 3.13.4 and 3.14.2/3.14.5 where relevant. For generators and other suppliers this is ordinarily revenue; for scheduled load it is ordinarily a payment obligation and therefore can enter the participant objective with either sign depending on participant type and portfolio composition.",
+                "math_expression": "R^{spot}_{p}=\\sum_{t\\in\\mathcal{T}}\\left(\\sum_{u\\in\\mathcal{SR}(p)} P^{spot,app}_{u,t}Q^{gen,disp}_{u,t}-\\sum_{u\\in\\mathcal{L}^{SL}(p)\\cup\\mathcal{B}^{SBDU}(p)} P^{spot,app}_{u,t}Q^{load,disp}_{u,t}+\\sum_{u\\in\\mathcal{N}^{SNS}(p)} P^{spot,app}_{u,t}Q^{net,disp}_{u,t}+\\sum_{u\\in\\mathcal{W}^{DR}(p)} P^{spot,app}_{u,t}Q^{wdr,disp}_{u,t}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clauses 3.13.4(m), 3.13.4(o), 3.13.4(p), 3.14.2, 3.14.5) describes spot prices and regional reference prices published by AEMO for each trading interval and regional reference node, with settlement based on dispatched quantities for generators, scheduled loads, network services, and wholesale demand response. The calculation method and mathematical expression correctly reflect the sign convention (positive for generation/supply, negative for load consumption) and the relevant participant categories."
+            },
+            {
+                "description": "Market ancillary service revenue during normal market operation",
+                "type": "depends",
+                "calculation_method": "For each trading interval, settlement is based on enabled or provided market ancillary service quantities and the ancillary service price for each market ancillary service for each regional reference node as calculated and published by AEMO under clauses 3.13.4(m), 3.13.4(p), and 3.13.4A. For an ancillary service provider this is typically positive revenue; for a participant exposed to ancillary service charges it may be negative.",
+                "math_expression": "R^{AS}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{s\\in\\mathcal{S}^{AS}}\\sum_{u\\in\\mathcal{A}^{U}(p)} P^{AS}_{s,n(u),t}Q^{AS,en}_{u,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(m) and 3.13.4A confirm that AEMO calculates and publishes ancillary service prices for each market ancillary service for each regional reference node each trading interval, and clause 3.13.4A(a) describes forecast requirements per region per trading interval. The expression correctly captures the product of ancillary service price and enabled quantity summed over services, units, and trading intervals, consistent with the rule text's description of ancillary service price determination and publication."
+            },
+            {
+                "description": "Settlement residue distribution auction related receipts or payments",
+                "type": "depends",
+                "calculation_method": "If the participant is eligible and holds or trades SRD units, financial outcomes arise from auction clearing prices, auction proceeds, and payments per SRD unit on account of settlements residue as reported by AEMO under clause 3.13.5A. The rule text describes reporting rather than bidding mechanics, but the financial component relevant to a participant is the payment received per SRD unit and any purchase cost associated with acquiring SRD units.",
+                "math_expression": "R^{SRD}_{p}=\\sum_{c\\in\\mathcal{S}^{SRD}}\\left(P^{SRD,pay}_{c}N^{SRD,hold}_{p,c}-P^{SRD,auc}_{c}N^{SRD,buy}_{p,c}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.5A describes AEMO's reporting obligations regarding SRD auctions and settlements residue, including auction clearing prices, proceeds, and payments per SRD unit. However, the rule text in section 3.13.5A is purely a reporting/information provision clause and does not define the financial settlement mechanics or optimization objective for participants. The calculation method acknowledges this limitation but the mathematical expression presents a specific formula (payment per unit times units held minus auction price times units bought) that goes beyond what is specified in the cited rule text, making it partially inconsistent with the cited provisions."
+            },
+            {
+                "description": "Compensation due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For a Market Suspension Compensation Claimant, compensation payable under clause 3.14.5A is C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period under clauses 3.15.6 and 3.15.6A, and negative C is deemed zero. If a quantity is both sent out generation and wholesale demand response, it is included in MWDR and not SOG. Interest is added under clause 3.14.5A(c).",
+                "math_expression": "R^{MSC}_{p,m}=C^{MSC}_{p,m}+I^{MSC}_{p,m},\\quad C^{MSC}_{p,m}=\\max\\left\\{0,\\,CO_{p,m}-RD_{p,m}\\right\\},\\quad CO_{p,m}=SOG_{p,m}BVG_{k,g}+MWE_{p,m}BVAS_{k,g}+MWDR_{p,m}BVDR_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) explicitly defines C = CO - RD with CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), and states that where C is negative it is deemed zero, matching the max{0, CO - RD} formulation. Clause 3.14.5A(c) adds interest at the average bank bill rate. The rule also specifies that quantities that are both sent out generation and wholesale demand response are included in MWDR not SOG. The mathematical expression correctly captures all these elements."
+            },
+            {
+                "description": "Additional compensation claims due to market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.5B, a Market Suspension Compensation Claimant may claim the amount by which its direct costs of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of compensation under clause 3.14.5A, the claimant's relevant market revenue or settlement amount referred to in clause 3.14.5B(a)(2), and any other compensation received or receivable in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit during that period. Such claims are subject to eligibility exclusions for Directed Participants and to AEMO or independent expert determination.",
+                "math_expression": "R^{MSC,add}_{p,m}=C^{MSC,add}_{p,m},\\quad C^{MSC,add}_{p,m}=\\max\\left\\{0,\\,DC^{en}_{p,m}+DC^{AS}_{p,m}+DC^{WDR}_{p,m}-C^{MSC}_{p,m}-Rev^{rel}_{p,m}-Comp^{other}_{p,m}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) states that a claimant may claim the amount by which direct costs exceed the sum of: (1) compensation under clause 3.14.5A, (2) the claimant's RE as calculated under clause 3.14.5A(d), and (3) any other compensation received or receivable. The mathematical expression correctly represents this as max{0, direct costs - C_MSC - Rev_rel - Comp_other}, with direct costs decomposed into energy, ancillary service, and wholesale demand response components per clauses 3.14.5B(d) and (d1). The eligibility exclusion for Directed Participants per clause 3.14.5B(b) is noted in the calculation method."
+            },
+            {
+                "description": "Compensation due to application of an administered price cap or administered floor price",
+                "type": "profit",
+                "calculation_method": "Under clause 3.14.6, an eligible Registered Participant may claim compensation for an eligibility period if it incurred total costs during that period that exceed total revenue received from the spot market. Compensation is based on direct costs and opportunity costs, determined in accordance with compensation guidelines developed by the AEMC. Eligibility depends on the occurrence of a price limit event and participant category.",
+                "math_expression": "R^{APC}_{p,e}=C^{APC}_{p,e},\\quad C^{APC}_{p,e}=\\max\\left\\{0,\\,TC_{p,e}-TR^{spot}_{p,e}\\right\\}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) states eligibility requires that total costs during the eligibility period exceed total revenue received from the spot market. Clause 3.14.6(d) states compensation must be based on direct costs and opportunity costs. The expression max{0, TC - TR_spot} correctly captures the condition that compensation is only payable when total costs exceed spot market revenue, and is zero otherwise, consistent with the rule text. The calculation method correctly references the AEMC compensation guidelines and price limit event eligibility criteria per clause 3.14.6."
+            },
+            {
+                "description": "Interest on compensation amounts for market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "For compensation under clause 3.14.5A, the compensation amount must include interest computed at the average bank bill rate beginning on the day on which payment was required to be made under clauses 3.15.16 and 3.15.17 for the final statement for the billing period in which the market suspension pricing schedule period occurred and ending on the day on which payment is required under clause 3.15.10C.",
+                "math_expression": "I^{MSC}_{p,m}=C^{MSC}_{p,m}\\cdot r^{BBR}_{m}\\cdot \\Delta \\tau_{m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(c) specifies that interest is computed at the average bank bill rate over the period from the day payment was required under clauses 3.15.16 and 3.15.17 to the day payment is required under clause 3.15.10C. However, the mathematical expression I = C × r × Δτ applies a simple interest formula to the base compensation amount C, whereas the rule text implies interest accrues on the total compensation amount due (which itself includes the interest per clause 3.14.5A(c) stating the amount 'must include interest'). Additionally, the interest item is already included in R^{MSC}_{p,m} in the previous compensation item, making this a duplicate entry that is inconsistent with a clean objective formulation. The simple linear approximation also does not fully capture the compounding nature that may be implied."
+            },
+            {
+                "description": "Generation fuel costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs are direct costs relevant to market suspension additional compensation under clause 3.14.5B(d) and benchmark cost calculations under clause 3.14.5A(e), where benchmark cost BC = (FC × E) + VOC, with FC as fuel cost in $/GJ and E as efficiency in GJ/MWh. For participant optimization these are operating costs incurred in supplying energy or ancillary services.",
+                "math_expression": "Cost^{fuel}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} FC_{u}\\,E_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines benchmark cost BC = (FC × E) + VOC where FC is fuel cost in $/GJ and E is efficiency in GJ/MWh, and clause 3.14.5B(d)(1) identifies fuel costs as compensable direct costs. The expression FC_u × E_u × Q_{u,t} correctly represents the fuel cost component (fuel cost per GJ times heat rate in GJ/MWh times generation in MWh) consistent with the rule text's definition of benchmark cost components."
+            },
+            {
+                "description": "Variable operating costs",
+                "type": "cost",
+                "calculation_method": "Variable operating cost VOC enters benchmark cost under clause 3.14.5A(e) as BC = (FC × E) + VOC and also forms part of direct or incremental costs incurred in operation. These are costs in $/MWh associated with generating unit or integrated resource operation.",
+                "math_expression": "Cost^{VOC}_{p}=\\sum_{t\\in\\mathcal{T}}\\sum_{u\\in\\mathcal{U}(p)} VOC_{u}\\,Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) explicitly includes VOC (variable operating cost in $/MWh) as a component of benchmark cost BC = (FC × E) + VOC. The mathematical expression VOC_u × Q_{u,t} correctly represents variable operating cost as a per-MWh cost multiplied by generation quantity, consistent with the rule text's definition."
+            },
+            {
+                "description": "Incremental maintenance costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental maintenance costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are compensable direct costs and therefore are cost components in the participant objective.",
+                "math_expression": "Cost^{maint}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{maint}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)(2) and 3.14.5B(d1)(2) explicitly identify incremental maintenance costs in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit as direct costs for the purposes of additional compensation claims. The mathematical expression correctly sums these costs over market suspension pricing schedule periods."
+            },
+            {
+                "description": "Incremental manning costs",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d) and 3.14.5B(d1), incremental manning costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit to enable supply during a market suspension pricing schedule period are direct operating costs.",
+                "math_expression": "Cost^{man}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{man}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)(3) and 3.14.5B(d1)(3) explicitly identify incremental manning costs in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit as direct costs for the purposes of additional compensation claims. The mathematical expression correctly sums these costs over market suspension pricing schedule periods."
+            },
+            {
+                "description": "Other direct operating costs reasonably incurred to supply energy, market ancillary services, or wholesale demand response",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4), any other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where incurred to enable supply during the market suspension pricing schedule period, are cost components.",
+                "math_expression": "Cost^{other,dir}_{p}=\\sum_{m\\in\\mathcal{MSSP}} C^{other,dir}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)(4) and 3.14.5B(d1)(4) explicitly include 'other direct costs reasonably incurred in connection with the relevant generating unit, bidirectional unit, or wholesale demand response unit, where such costs are incurred to enable supply during the market suspension pricing schedule period' as compensable direct costs. The mathematical expression correctly captures these as a summation over market suspension pricing schedule periods."
+            },
+            {
+                "description": "Administrative fees charged by AEMO in relation to additional compensation claims for market suspension",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.5B(e), AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to recoup some costs incurred in carrying out its functions under clause 3.14.5B, with such fees determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "Cost^{fee,AEMO}_{p}=\\sum_{m\\in\\mathcal{MSSP}} Fee^{AEMO}_{p,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) explicitly states that AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, with fees determined in accordance with the market suspension compensation methodology under clause 3.14.5A(h). The mathematical expression correctly represents this as a sum of fees over market suspension pricing schedule periods."
+            },
+            {
+                "description": "Fees charged by AEMC for compensation claims under administered price cap or floor price events",
+                "type": "cost",
+                "calculation_method": "Under clause 3.14.6(8), the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions for a compensation claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination.",
+                "math_expression": "Cost^{fee,AEMC}_{p}=\\sum_{e\\in\\mathcal{E}^{elig}} Fee^{AEMC}_{p,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) explicitly states that the AEMC may recover from a claimant the costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim, and may require the claimant to pay all or a proportion of those costs prior to claim consideration or determination. The mathematical expression correctly represents this as a sum of AEMC fees over eligibility periods."
+            },
+            {
+                "description": "Fees charged by AEMO for providing requested information",
+                "type": "cost",
+                "calculation_method": "Under clauses 3.13.1(a), 3.13.3(l)(11), 3.13.5A(c), and 3.13.8(b), AEMO may charge fees reflecting the cost of providing information or reports. For a participant seeking information, these are costs of market participation and information acquisition.",
+                "math_expression": "Cost^{info}_{p}=\\sum_{\\omega\\in\\Omega^{info}(p)} Fee^{info}_{p,\\omega}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly provides for fee charging in multiple clauses: clause 3.13.1(a) allows AEMO to charge a fee reflecting the cost of providing information; clause 3.13.3(l)(11) allows AEMO to charge a fee to recover reasonable costs of providing information to Registered Participants; clause 3.13.5A(c) allows AEMO to charge a fee for providing copies of reports; and clause 3.13.8(b) describes a fee basis for making market information available to non-Registered Participants. The mathematical expression correctly represents these as a sum of information fees over information requests."
+            }
+        ]
+    }
+}

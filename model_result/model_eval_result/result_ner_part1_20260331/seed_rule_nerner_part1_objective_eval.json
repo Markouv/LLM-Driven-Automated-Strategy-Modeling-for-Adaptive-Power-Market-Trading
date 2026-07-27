@@ -1,0 +1,354 @@
+{
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rules support settlement at the connection point price using loss factors: intra-regional loss factors are applied as a price multiplier to regional reference price under clause 3.6.2(c), and distribution loss factors are used in settlements as a notional adjustment under clause 3.6.3(b)(3). However, the rule text provided does not explicitly define a participant revenue formula as objective-function revenue, and the expression is not fully correct: it applies a common distribution loss factor outside the whole generator summation instead of unit-specific application, and it nets bidirectional unit generation and consumption into a single revenue term although the rule text distinguishes generation and consumption participation/bids separately. Therefore consistency is only partial."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.4.1 and 3.4.1(b) state that the spot market acquires market ancillary services and sets ancillary service prices at each regional reference node, and clause 3.8.1(e1)-(e2) states that AEMO determines enabled quantities of market ancillary services. So the general idea of price times enabled quantity is directionally supported. However, the rule text provided does not explicitly specify the settlement revenue formula for ancillary services, and the expression sums over both region and ancillary service provider without an explicit mapping of each ancillary service unit to its relevant region/service requirement, which could overcount. Hence it is only partially consistent."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.1(b) states the central dispatch process should aim to maximise the value of spot market trading, namely value of electricity consumption less the combined cost of electricity production, wholesale demand response, market network services and market ancillary services based on bids. This supports inclusion of production-related costs in principle. However, the rule text frames these as bid-based dispatch costs, not as internal engineering cost components such as no-load, start-up, and shut-down costs. Those specific cost terms are not provided in the cited rules, and the expression omits explicit costs for market network services, wholesale demand response, and ancillary services referenced in clause 3.8.1(b). Therefore the item is only partially consistent."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does address non-conformance in clauses 3.8.23 and 3.8.23A, including that certain non-conforming scheduled resources cannot be used as the basis for setting spot prices and that AEMO may impose directions or constraints. However, the provided rules do not define any explicit penalty cost formula, compensation term, or market settlement charge proportional to absolute dispatch deviation as given in the expression. 'Lost revenue from being disqualified as a price-setting resource' is also not a direct settlement item in the rules; it is an operational consequence, not a prescribed objective-function term. Therefore this objective item is not fully aligned with the rule text."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.6.5 and 3.6.6 provide detailed rules for settlement residue allocation. Positive allocations may be used to recover auction expense fees and then distributed to eligible persons holding SRD units; unsold residue goes to the Co-ordinating Network Service Provider. Negative allocations are recovered from Co-ordinating Network Service Providers for the importing region or, for looped configurations, from Co-ordinating Network Service Providers according to regional shares. The rule text does not state that eligible SRD holders are allocated negative settlement residue amounts to be recovered from them. Therefore the calculation method and expression are only partially consistent: the positive SRD-holder revenue concept is supported, but the negative recovery from the same participant class is inconsistent with the cited rules."
+            }
+        ]
+    },
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.6.2(c) and 3.8.6(h)(3) specify that intra-regional loss factors (and distribution loss factors per 3.6.3 for distribution points) act as multipliers to determine the spot price at connection points from the regional reference price, with settlement based on this adjusted price times energy; however, the mathematical expression incorrectly places the distribution loss factor outside the summation over generating units, making the expression incorrect."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.4.1(a)(2) and 3.4.1(b)(2) require AEMO to acquire market ancillary services and set ancillary service prices at regional reference nodes for each trading interval, while clause 3.8.1(e1) and 3.8.11 determine the enabled quantities of each market ancillary service, with providers compensated based on enabled volume and the corresponding price."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.1(b) requires central dispatch to maximise the value of spot market trading based on dispatch bids less the combined cost of electricity production based on dispatch bids, but the rules do not define or use actual variable, no-load, start-up or shut-down costs in any participant objective; instead, clause 3.8.6 specifies that bids reflect offered prices, with self-commitment under clause 3.8.16 for slow start units."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.23 requires that non-conforming scheduled resources or ancillary service units be declared non-conforming, cannot be used as the basis for setting spot prices, and may result in AEMO issuing directions or fixed constraints, but the rules do not specify or require penalty costs proportional to absolute deviations from dispatch targets in any optimization objective."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.6.5(a)-(f) and 3.6.6 require AEMO to determine and distribute or recover settlements residue assigned to directional interconnectors (including via net trade amounts for looped interconnectors), with distribution to eligible persons holding SRD units in accordance with rule 3.18 to the extent of unit entitlement."
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (3.6.2(c), 3.6.3(b)(3), and 3.8.6(h)(3)) specifies that spot prices at connection points are determined by applying intra-regional loss factors and distribution loss factors to the regional reference price, which is consistent with the calculation method and mathematical expression provided."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (3.4.1(b) and 3.8.1(e1)) states that AEMO determines ancillary service prices for each regional reference node and trading interval, and determines the enabled quantity of each market ancillary service, which aligns with the revenue calculation."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (3.8.1(b)) states that the central dispatch process aims to maximize the value of spot market trading based on dispatch bids (which include price bands and MW quantities), rather than actual generation costs such as variable, no-load, start-up, and shut-down costs."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (3.8.23) describes the consequences of non-conformance, such as being declared non-conforming, being unable to set spot prices, and being directed to follow a specified profile. However, it does not specify a direct financial penalty proportional to the absolute deviation volume as formulated in the mathematical expression."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (3.6.6(b)(2) and (d)(2)) states that positive allocations are distributed to eligible persons holding SRD units. However, 3.6.6(c) and (e) specify that negative allocations are recovered from the Co-ordinating Network Service Provider, not from SRD unit holders."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "According to rule 3.6.2(c), the spot price at a transmission network connection point is the regional reference price multiplied by the intra-regional loss factor, and for distribution connection points, the adjustment also includes the distribution loss factor per rule 3.6.3(b)(3). However, the mathematical expression incorrectly applies the distribution loss factor to all units, and the note reverses the correct application: $LF^{dist}_g$ should be 1 for transmission-connected units and the applicable distribution loss factor for distribution-connected units. The calculation method description is correct but the math expression has an error in the distribution loss factor application note."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Pursuant to rule 3.4.1(b)(2) and rule 3.9, AEMO determines ancillary service prices per region per trading interval, and ancillary service providers receive revenue equal to the enabled volume multiplied by the relevant ancillary service price, which matches the described calculation method and mathematical expression."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method accurately reflects standard generation cost components for scheduled, semi-scheduled and bidirectional units, including variable operational costs, no-load costs for committed units, and start-up/shut-down costs associated with unit commitment decisions, which are valid cost components for market participants, and the mathematical expression correctly represents these components."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While rule 3.8.23 specifies that non-conforming resources are disqualified from setting spot prices and may be subject to AEMO remedial directions, the provided rule text does not specify the existence of volume-based penalty costs calculated as a coefficient multiplied by the absolute difference between actual and dispatched volume. The calculation method includes unspecified penalty costs not defined in the rule text, making the description and expression partially inconsistent."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Pursuant to rule 3.6.6(b) and (d), eligible holders of SRD units receive distributions of positive settlement residue from directional interconnectors, and negative settlement residue amounts are recovered from relevant participants, which matches the described calculation method and the mathematical expression representing the net of positive and negative settlement residue amounts."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "According to rule 3.8.6(h)(3) and 3.8.7(f), the spot price at a connection point is derived from the regional reference price (RRP) multiplied by the relevant loss factor(s): P = RRP × LF. Therefore, revenue should be calculated as RRP × Q × LF, not RRP × Q × LF × LF_dist as implied in the expression. The current math_expression incorrectly applies both intra-regional and distribution loss factors multiplicatively to the regional reference price, whereas the correct formulation is that the dispatch bid price is referred to the RRP via division by LF, and settlement uses the connection point price = RRP × LF. Additionally, the expression uses P_{r,t} (which appears to be RRP) but then multiplies by LF again, which double-counts the loss adjustment. The calculation method description is mostly correct, but the mathematical expression misrepresents the relationship defined in clauses 3.8.6(h)(3) and 3.8.7(f)."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.4.1(a)(2) states that AEMO sets ancillary service prices at each regional reference node for each trading interval, and rule 3.8.1(e1)-(e2) confirms that AEMO determines the quantity of each market ancillary service to be enabled. Revenue for ancillary service provision is therefore the product of the enabled quantity and the applicable ancillary service price, consistent with standard market settlement practice and the stated rules. The mathematical expression correctly captures this relationship."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "While the electricity market rules do not explicitly define internal generation cost structures (as these are private to participants), rule 3.8.1(b) states that central dispatch aims to 'maximise the value of electricity consumption based on dispatch bids less the combined cost of electricity production... based on dispatch bids'. This implies that participants' dispatch bids reflect their underlying cost structures, including variable, no-load, and start-up/shutdown costs. The described cost components and mathematical expression align with standard industry practice and are consistent with the economic principles underlying the dispatch process described in the rules."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Rules 3.8.23 and 3.8.23A describe consequences of non-conformance, including disqualification as a price-setting resource and potential remedial directions, but do not specify monetary penalties proportional to deviation magnitude as implied by the math_expression. The rules mention reporting to AER and possible operational constraints, but not explicit penalty costs C^{pen}. While lost revenue from not setting prices is a real consequence, it is not a direct 'cost' in the objective function but rather an opportunity cost already captured in the spot market revenue term when the unit is excluded from price-setting. The calculation method overstates the direct cost implications; the rules do not establish a formulaic penalty based on |Q - Q_dispatch|. Thus, the mathematical expression introduces assumptions not supported by the rule text."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Rule 3.6.6(b)-(e) states that positive settlement residue from directional interconnectors is first used to recover auction expense fees, then distributed to eligible persons holding SRD units, and any remainder goes to Co-ordinating Network Service Providers. Negative allocations are recovered from Co-ordinating Network Service Providers (or shared among regions for looped interconnectors), not directly from SRD unit holders. The calculation method incorrectly implies that SRD unit holders can be charged for negative settlement residue. According to the rules, SRD unit holders only receive positive allocations (after fee recovery), and are not liable for negative amounts. Therefore, the 'depends' type and the subtraction of R^{SRD,negative}_y are inconsistent with the rule text, which does not allocate negative settlement residue to SRD unit holders."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text specifies that spot prices are set at regional reference nodes and market connection points (3.4.1(a)(3)), and intra-regional loss factors are used as price multipliers to determine spot prices at transmission network connection points (3.6.2(c)). For distribution-connected units, the spot price should incorporate both intra-regional and distribution loss factors (3.6.3(b)(3), 3.6.3(h)). However, the mathematical expression incorrectly applies loss factors multiplicatively to both price and quantity, and the notation is ambiguous. The correct approach should compute revenue as: (spot price at regional reference node) × (loss factor) × (dispatched volume) for transmission-connected units, and (spot price at regional reference node) × (intra-regional loss factor) × (distribution loss factor) × (dispatched volume) for distribution-connected units, with appropriate adjustments for bidirectional units."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that AEMO sets ancillary service prices at each regional reference node (3.4.1(a)(3)) and determines the quantity of each market ancillary service which will be enabled (3.8.1(e1)). Market ancillary service bids are submitted and used in central dispatch (3.8.2(c1), 3.8.7A). Revenue from providing market ancillary services is logically the enabled volume multiplied by the ancillary service price, which aligns with the calculation method and mathematical expression provided."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text describes that central dispatch aims to maximise the value of electricity consumption less the combined cost of electricity production based on dispatch bids (3.8.1(b)). Dispatch bids include prices for generation (3.8.6), and costs such as variable, no-load, start-up, and shut-down costs are typical components of generation costs in unit commitment and dispatch optimization. The calculation method and mathematical expression appropriately capture these cost elements for scheduled generating units, semi-scheduled generating units, and bidirectional units."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text describes consequences for non-conformance, such as being declared non-conforming and not being used as the basis for setting spot prices (3.8.23(a)(2), (b)), and AEMO may issue directions or apply constraints (3.8.23(c)). However, the rule text does not specify explicit monetary penalties or a mathematical formula for calculating costs of non-conformance. The mathematical expression assumes a penalty proportional to deviation, which is not detailed in the provided rules. The calculation method includes elements (e.g., penalties, lost revenue) that are not explicitly quantified in the rule text, making the representation partially inconsistent with the specific provisions."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text details the distribution and recovery of settlements residue, including allocation to directional interconnectors and distribution to eligible persons holding SRD units (3.6.5, 3.6.6). Specifically, positive allocations are distributed to SRD unit holders (3.6.6(b)(2), (d)(2)), and negative allocations are recovered from Co-ordinating Network Service Providers (3.6.6(c), (e)). For eligible participants, the net revenue/cost from settlements residue allocation can be positive or negative, which aligns with the 'depends' type and the described calculation method. The mathematical expression appropriately represents the net amount."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly describes spot market settlement based on spot prices at connection points (clause 3.4.1), which are determined by applying intra-regional loss factors (clause 3.6.2(c)) and distribution loss factors (clause 3.6.3) to regional reference prices. The mathematical expression appropriately adjusts the regional reference price by the relevant loss factors for scheduled, semi-scheduled, and bidirectional units to calculate revenue."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.7A, which specifies that market ancillary service bids include enabling prices ($/MW/hour) and enabled quantities, where providers receive payment equal to the enabled quantity multiplied by the enabling price. This represents a revenue component for ancillary service providers."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The cost components align with the dispatch bid framework for scheduled generating units (clause 3.8.6), semi-scheduled generating units (clause 3.8.6(g)), and scheduled bidirectional units (clause 3.8.6(g1)). The inclusion of no-load and start-up/shut-down costs for scheduled units, variable costs for semi-scheduled units, and separate generation/consumption costs for bidirectional units is consistent with the market rules."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While clauses 3.8.23 and 3.8.23A describe the consequences of non-conformance—including disqualification from price-setting, remedial directions from AEMO, and potential regulatory penalties—the rules do not specify a mathematical penalty cost proportional to the absolute deviation from dispatch instructions as formulated in the math expression. The linear penalty formulation is a modeling construct not defined in the market rules, which instead focus on operational remedies and compliance monitoring."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.6.6, which establishes the methodology for determining and distributing settlements residue assigned to directional interconnectors. Eligible holders of SRD units are entitled to receive allocations of positive settlements residue, while negative allocations (to be recovered) apply to Co-ordinating Network Service Providers, representing a potential cost component depending on the participant's role."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Spot market energy settlement revenue",
+                "type": "depends",
+                "calculation_method": "Spot price at the unit's connection point multiplied by the dispatched generation volume of the unit in each trading interval, adjusted for applicable loss factors (intra-regional loss factor for transmission connection points, product of intra-regional and distribution loss factors for distribution connection points)",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g_s \\in G_s} P_{r,t} \\cdot Q_{g_s,t} \\cdot LF^{intra}_{g_s} + \\sum_{g_{ss} \\in G_{ss}} P_{r,t} \\cdot Q_{g_{ss},t} \\cdot LF^{intra}_{g_{ss}} + \\sum_{g_{bd} \\in G_{bd}} P_{r,t} \\cdot \\left( Q^{gen}_{g_{bd},t} - Q^{con}_{g_{bd},t} \\right) \\cdot LF^{intra}_{g_{bd}} \\right) \\cdot LF^{dist}_g \\quad (\\text{for distribution-connected units, } LF^{dist}_g=1 \\text{ for transmission-connected units})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (clause 3.6.2(c)) states that the intra-regional loss factor is used as a price multiplier applied to the regional reference price to determine the spot price at each transmission network connection point. For distribution-connected units, clause 3.6.3(b)(3) states that distribution loss factors are used as a notional adjustment to electrical energy (MWh) flowing at a distribution network connection point. The calculation method description is broadly correct, but the mathematical expression is inconsistent: it applies LF^dist_g as a single multiplier outside the entire bracket (across all unit types including transmission-connected units where it equals 1), which is structurally awkward and potentially misleading. More critically, the expression uses the regional reference price P_{r,t} multiplied by loss factors to derive connection-point revenue, but the rule specifies that the spot price at the connection point equals the regional reference price multiplied by the intra-regional loss factor (clause 3.6.2(c)), and for distribution-connected units the distribution loss factor adjusts the energy quantity (clause 3.6.3(b)(3)), not the price directly in the same multiplicative fashion shown. The expression conflates price adjustment and energy adjustment in a way not fully consistent with the rule's framework, and the placement of LF^dist_g outside the summation over unit types is mathematically incorrect for transmission-connected units."
+            },
+            {
+                "description": "Market ancillary service provision revenue",
+                "type": "profit",
+                "calculation_method": "Enabled ancillary service volume in each trading interval multiplied by the corresponding ancillary service price for the service type and region",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{r \\in R} \\sum_{as \\in AS} \\sum_{ast \\in AST} P^{AS}_{r,ast,t} \\cdot Q^{AS}_{as,ast,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clauses 3.4.1(b)(2) and 3.8.1) establishes that ancillary service prices are set per trading interval at each regional reference node, and that the central dispatch process determines the quantity of each market ancillary service enabled for each ancillary service unit (clause 3.8.1(e1)). The calculation method of multiplying the enabled ancillary service volume by the ancillary service price per service type and region per trading interval is consistent with the rule. The enabling price in market ancillary service bids (clause 3.8.7A(d)) is expressed in dollars per MW per hour, and revenue is earned based on enabled quantities, which aligns with the mathematical expression shown."
+            },
+            {
+                "description": "Generation cost",
+                "type": "cost",
+                "calculation_method": "Sum of variable generation costs proportional to the unit's dispatched output volume, no-load costs for operating units, and start-up/shut-down costs incurred for unit commitment/decommitment events",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\Bigg( \\sum_{g_s \\in G_s} \\left( C^{var}_{g_s} Q_{g_s,t} + C^{nl}_{g_s} u_{g_s,t} + C^{start}_{g_s} v_{g_s,t} + C^{shut}_{g_s} w_{g_s,t} \\right) + \\sum_{g_{ss} \\in G_{ss}} C^{var}_{g_{ss}} Q_{g_{ss},t} + \\sum_{g_{bd} \\in G_{bd}} \\left( C^{var,gen}_{g_{bd}} Q^{gen}_{g_{bd},t} + C^{var,con}_{g_{bd}} Q^{con}_{g_{bd},t} \\right) \\Bigg)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does not explicitly define or prescribe the internal cost structure of generators (variable costs, no-load costs, start-up/shut-down costs). The rules govern dispatch bids, prices, and market operations rather than the internal cost accounting of participants. While it is reasonable for a generator's optimization problem to include such cost components, the rule text references dispatch bids containing price bands and self-dispatch levels (clause 3.8.6) but does not specify or validate the decomposition of costs into variable, no-load, start-up, and shut-down components. Furthermore, the rule distinguishes between scheduled generating units (which have self-commitment and self-decommitment provisions under clauses 3.8.17 and 3.8.18), semi-scheduled generating units, and scheduled bidirectional units, but does not prescribe start-up/shut-down cost structures for semi-scheduled units or bidirectional units as included in the expression. The inclusion of start-up/shut-down costs only for scheduled generating units but not for bidirectional units may be a reasonable modelling choice, but it is not directly grounded in the rule text, making this partially inconsistent with what the rules specify."
+            },
+            {
+                "description": "Costs associated with non-conformance to dispatch instructions",
+                "type": "cost",
+                "calculation_method": "Potential penalties, lost revenue from being disqualified as a price-setting resource, and costs of complying with AEMO remedial directions for non-conforming scheduled resources or ancillary service units",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\left( \\sum_{g \\in G_s \\cup G_{ss} \\cup G_{bd}} C^{pen,energy}_g \\cdot |Q_{g,t} - Q^{dispatch}_{g,t}| + \\sum_{as \\in AS} \\sum_{ast \\in AST} C^{pen,AS}_{as,ast} \\cdot |Q^{AS}_{as,ast,t} - Q^{AS,dispatch}_{as,ast,t}| \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (clause 3.8.23) specifies that non-conforming scheduled resources cannot be used as the basis for setting spot prices, and AEMO may direct non-conforming units to follow specified output profiles. However, the rule does not prescribe explicit financial penalties (C^pen) proportional to the deviation from dispatch instructions. The rule text does not define a penalty cost structure of the form C^pen * |deviation|. The consequences described in the rules are operational (being declared non-conforming, losing price-setting ability, being directed by AEMO) rather than direct financial penalties proportional to deviation magnitude. Additionally, clause 3.8.23A for wholesale demand response units explicitly states that non-conforming wholesale demand response units may still set spot prices, which is a different treatment not reflected in the expression. The mathematical expression oversimplifies and misrepresents the actual consequences described in the rule text."
+            },
+            {
+                "description": "Settlement residue allocation revenue/cost",
+                "type": "depends",
+                "calculation_method": "For eligible holders of SRD units, allocated positive settlement residue from directional interconnectors, less any allocated negative settlement residue amounts to be recovered from the participant",
+                "math_expression": "\\sum_{y \\in Y} \\left( R^{SRD,positive}_y - R^{SRD,negative}_y \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clauses 3.6.5 and 3.6.6) establishes that settlements residue assigned to directional interconnectors is distributed to eligible persons holding SRD units (to the extent of their unit entitlement) for positive allocations, and that negative allocations are recovered from Co-ordinating Network Service Providers. Clause 3.6.6(b)(2) and (d)(2) confirm that positive net trade amounts or positive allocations are distributed to eligible SRD unit holders. The calculation method correctly identifies that eligible SRD unit holders receive positive settlement residue and may face recovery of negative amounts. The mathematical expression capturing the net of positive received and negative recovered settlement residue amounts is consistent with the framework described in clauses 3.6.5 and 3.6.6 of the rule text."
+            }
+        ]
+    }
+}

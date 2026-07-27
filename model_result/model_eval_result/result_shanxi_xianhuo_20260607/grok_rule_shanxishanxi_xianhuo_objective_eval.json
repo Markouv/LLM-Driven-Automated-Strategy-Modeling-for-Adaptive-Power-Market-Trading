@@ -1,0 +1,610 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.1节明确中长期交易结果仅作为结算依据管理市场风险，现货采用全电量集中竞价，中长期合约分解至各时段的曲线与现货节点电价的差价用于结算，计算方法和表达式与规则一致。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.5、7.6.3、7.6.4及7.7节规定日前市场以节点电价结算，特殊机组（如必开、热电联产、调试机组）按特殊出清机制处理，计算方法和数学表达式符合规则描述。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.3、8.7、8.8节明确实时市场按节点电价结算实际出力与日前计划的偏差电量，正负偏差按规则分别处理，火电机组晚高峰受阻容量申报执行价格替代结算，计算方法与规则一致。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本3(17)、7.3.1、7.6.1及7.7.1节规定启动费用包括冷温热态，由申报值和实际启停状态（调度自动化记录）决定，必开机组和供热机组有特殊补偿机制，计算方法和表达式符合规则。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1和7.6.1节明确空载费用是与出力无关的固定成本，按申报值乘以在线小时数（u_{i,t}=1时计入），计算方法和数学表达式与规则完全一致。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1、7.6.1和7.6.2节规定电能量报价为最多10段单调递增的分段曲线，运行费用C_{i,t}(P_{i,t})为多段线性函数，按各段边际价格乘以对应出力计算，表达式正确。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.7.1节规定必开机组补偿为最小必开出力高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记0），且仅限电网安全原因必开。但数学表达式中max(min(C1-P,0),0)逻辑错误，应为max( min(C1,P) - P , 0 )才能正确表达正差价补偿，表达式不正确。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.3.1节详细规定了调频量价补偿机制，包括基于K^p实际与K^p排序、K^l实际与K^l排序的四档补偿比例（全额、70%、50%、不补偿），以及储能按充电费用×效率-放电费用的差值补偿。所提供calculation_method和math_expression仅为简化形式，未准确体现性能分档调整和储能特定公式，计算方法不完全符合规则。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.9.3节明确新型储能应急调用补偿公式为max(Q应急下网-Q应急上网, Q日下网-Q日上网, 0)×(P补偿价差 - P价格接受者)，与所提供calculation_method和math_expression完全一致。"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则6.1，中长期合约仅作为结算依据，不作为调度执行依据，其结算方式为合约价格与现货（日前/实时）节点电价之差乘以分解电量，与描述一致。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.5和7.6明确日前市场以节点电价结算中标电量，且7.7节对必开、热电联产、调试等特殊机组规定了特殊结算机制，该描述准确涵盖了一般与特殊情况。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则8.3和8.7规定实时市场偏差按实时节点电价结算，且8.8节明确火电机组在晚高峰因申报受阻容量需进行价格替代结算，该描述与规则一致。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.17和7.3.1(1)明确定义启动费用类型及认定方式，7.7.1指出必开机组成本补偿不含供热必开，且启动费用由调度系统记录认定，数学表达式合理反映启动次数与费用关系。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1(1)明确定义空载费用为维持同步转速所需燃料费用，单位元/小时，与出力无关，仅在开机状态发生，数学表达式正确体现该特性。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1(1)规定电能量报价为最多10段的递增量价曲线，7.6.1节SCUC模型中运行费用即为各段价格与中标电量乘积之和，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则7.7.1规定补偿价格为“核定发电成本与机组第一段报价中较小者”与节点电价的正差价，但数学表达式中使用了\\min(C^1_i - P_{k,t}, 0)，逻辑错误：应先取\\min(核定成本, C^1_i)，再减P_{k,t}，然后取\\max(..., 0)。当前表达式无法正确体现该计算逻辑。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则6.3.1规定调频补偿基于性能指标比较按比例（100%、70%、50%、0%）调整，而非直接用K_{i,t}作为乘数；且储能补偿公式为“充电电费×效率 - 放电电费”，与火电补偿机制不同，但数学表达式未区分主体类型，也未体现比例调整机制，表达不准确。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则8.9.3定义的公式为max(Q_应急下网 - Q_应急上网, Q_日下网 - Q_日上网, 0) × (P_补偿价差 - P_价格接受者)，但变量命名存在混淆：Q^{em,dis}应为下网（充电）电量，Q^{em,ch}应为上网（放电）电量，符号相反；且P^{acc}应为“价格接受者的结算价差”（即下网电价-上网电价），而非单一价格。数学表达式未准确反映电量方向和价差定义。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”，且中长期电量需分解为交割日分时电量结算曲线，因此中长期合约采用与现货价格之间的差价结算是符合规则方向的。该项作为结算项、收益可正可负，类型depends合理。虽规则文本未在本段给出完整结算公式，但所述‘合约价格与节点电价差值乘以分解电量’与差价合约机制一致。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确日前电能量市场出清得到分时电价和节点电价，发电侧按节点电价结算；特殊机组如必开机组、热电联产机组、调试机组、开停机过程机组等确有特殊出清和价格接受者机制。因此该项将日前节点电价与日前中标电量相乘，作为日前电能量收入，符合规则。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确实时市场是在日前基础上形成实时发电计划和实时节点电价，实际发电曲线与日前计划的偏差按照实时现货市场价格进行结算；同时火电机组晚高峰存在价格替代结算机制。因此该项将实时节点电价与偏差电量相乘，方向上符合规则，且收益可正可负，type为depends合理。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则明确启动费用应区分热态、温态、冷态，且实际启动状态根据调度自动化系统记录的启停机时间认定；SCUC中表达为启动状态变量乘以相应单次启动费用。该式仅使用单一的C^{start}_i，未体现冷/温/热启动费用差异及状态识别逻辑，因此数学表达不完整。虽然作为成本项方向正确，但计算方法和公式未完全覆盖规则要求。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则明确空载费用单位为元/小时，仅在机组开机状态计入；SCUC目标函数也包含空载费用项C^K_{i,t}。但现货出清时段为15分钟，若按时段求和，应体现时段长度折算，否则直接以元/小时乘以状态变量u_{i,t}会造成量纲不一致。故该项方向正确，但数学表达式缺少时间尺度换算，属于不完全符合。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则明确电能量报价为最多10段的递增量价曲线，SCUC/SCED运行费用表达式为各报价段价格乘以对应中标电量之和，即多段线性成本函数。因此该项的计算逻辑和数学形式与规则中的C_{i,t}(P_{i,t})=\\sum_m C_{i,m}P_{i,t,m}一致，符合规则。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则明确补偿价格为“核定的发电成本与机组第一段报价中较小者”与节点电价之差价，且差价为负时记0；补偿电量范围为最小必开出力曲线高于中长期分解曲线部分。该式存在两处问题：一是未体现“核定成本与首段报价取较小者”，仅用了C^1_i；二是\\max(\\min(C^1_i-P_{k,t},0),0)恒不大于0，实际上不能表示正差价，应为\\max(\\min(C^{核定}_i,C^1_i)-P_{k,t},0)。因此该项不完全符合。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则中调频补偿并非简单统一为“性能系数×容量补偿+里程补偿”。对于火电机组，规则强调的是对调频量价补偿费用按性能筛查结果进行全额、a%、b%或不补偿的调整；对于储能，则明确补偿公式为“调频时段充电电费×能量转换效率-放电电费”的差值，且差值为负不补偿。该式混合了容量、里程收益与量价补偿，未准确体现规则中的分情形补偿逻辑，因此不完全符合。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则明确应急调用补偿适用于“报量不报价”方式参与现货市场的新型储能，公式为max(Q应急下网-Q应急上网, Q日下网-Q日上网, 0)×(P补偿价差-P价格接受者)。该项文字和结构基本接近规则，但符号含义与规则不一致：规则中‘下网’对应充电电量、‘上网’对应放电电量，而表达式使用dis/ch命名容易与上下网方向相反；同时规则按‘当日’补偿计算，非逐时段t。故该式存在变量定义和时间尺度不严谨的问题，不完全符合。"
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第6.1节明确'中长期合约仅作为结算依据管理市场风险'，中长期合约与现货价格的差价结算方式符合规则精神。合约价格高于现货价格时为正收益，低于时为负，type为depends正确。数学表达式用合约价格减节点电价再乘以合约分解电量，方向正确。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.6.3-7.6.4节及第8.8节规定，日前节点电价在火电机组晚高峰受阻容量申报时会进行价格替代（替代后电价=出清节点电价×申报运行上限/装机容量），且第11.1节规定二级价格限值触发时发电侧节点电价按折算比例折算。因此日前结算不能简单以原始出清节点电价P_{k,t}乘以中标电量，存在价格替代和折算两种情形未被数学表达式体现。type标注为profit也不完全准确，因为节点电价在阻塞情况下可能为负。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第8.7节规定，实时运行中人工调整机组出力偏离实时市场出清结果时，节点电价需进行特殊处理：实际出力高于日前计划时，节点电价取报价与1.2倍统一结算点电价的较小值；实际出力低于日前计划时，节点电价取出力所在容量段的报价。此外第8.8节对晚高峰时段正现货电量采用价格替代后的节点电价，负现货电量用原出清价格。数学表达式用统一的P^{RT}_{k,t}无法体现上述分情况的价格处理规则，表达不完整。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.3.1节和术语定义第(17)条明确，启动费用分为热态、温态、冷态三种，三者大小不同（冷态>温态>热态），实际启动状态根据调度自动化系统记录的启停机时间认定。数学表达式中C^{start}_{i}使用单一启动费用参数，未区分冷/温/热态，与规则描述不符。正确应为C^{start}_{i,state}·v_{i,t}，其中state表示冷/温/热态启动类型。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.3.1节明确：'空载费用是指发电机维持同步转速、输出电功率为零需要消耗的燃料费用，单位为元/小时，与出力水平无关，机组在开机状态每个小时需要付出的成本。'数学表达式以u_{i,t}表示开机状态（0/1变量），乘以空载费用，与规则描述完全一致，计算方法正确。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.6.1和7.6.2节明确机组运行费用为多段线性函数：C_{i,t}(P_{i,t})=∑C_{i,m}·P_{i,t,m}，其中C_{i,m}为第m段报价，P_{i,t,m}为第m段中标电力，报价段最多不超过10段且单调递增。数学表达式结构与规则完全一致。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.7.1节规定：必开机组成本补偿价格按照'核定的发电成本与机组3-10段式报价的第一段报价中较小者'与'该15分钟时点日前现货节点电价'的差价（差价为负时记为0）执行。数学表达式中min(C^{1}_{i} - P_{k,t}, 0)计算结果为负数或零，再取max(..., 0)恒为0，逻辑错误。正确应为max(min(C^{core}_{i}, C^{1}_{i}) - P_{k,t}, 0)，即先取核定成本与首段报价的较小值，再减去节点电价，差价为负时记为0。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第6.3.1节规定调频量价补偿按照性能筛查机制对补偿费用进行调整，分全额补偿、补偿a%（70%）、补偿b%（50%）、不补偿四档，K_{i,t}表示补偿比例系数，这部分与数学表达式结构基本一致。但规则同时规定新型储能的调频量价补偿计算方式完全不同：'新型储能电站调频量价补偿费用=储能电站调频时段充电电费×能量转换效率-新型储能电站调频时段放电电费'，数学表达式未区分火电机组与储能电站的不同补偿计算方式，表达不完整。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第8.9.3节明确规定：'C_应急调用补偿=max(Q_应急下网-Q_应急上网, Q_日下网-Q_日上网, 0)×(P_补偿价差-P_价格接受者)'，其中P_补偿价差采用当月月度中长期分时段交易的上下限价差值，P_价格接受者为应急调用当日储能作为价格接受者的结算价差。数学表达式与规则公式完全一致，变量对应关系正确。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本6.1节，市场采用“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”的交易模式，中长期合约差价结算的计算方法和数学表达式符合全电量竞价下的差价合约结算逻辑。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本7.5节和7.6.4节，日前电能量市场出清得到机组发电计划曲线和节点电价，日前市场按节点电价与中标电量进行结算的描述和表达式完全符合规则。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本8.1节和8.8节，实时现货市场在日前电能量市场出清的基础上形成实时发电计划与实时节点电价，实际出力与日前计划出力的偏差部分按照实时现货市场价格进行结算，且包含火电机组晚高峰价格替代机制，描述与表达式符合规则。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本7.6.1节SCUC模型，机组启动费用表达式为单次启动费用乘以启动状态切换变量，描述与数学表达式符合规则文本中的定义。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本7.3.1节，空载费用是机组在开机状态每个小时需要付出的成本，与出力水平无关。7.6.1节SCUC模型中也包含了空载费用项，描述与表达式符合规则。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本7.6.1节SCUC模型，机组运行费用是与机组申报的各段出力区间和对应能量价格有关的多段线性函数，表达式与规则文本中的公式一致。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.7.1节规定，补偿价格按照“核定的发电成本与机组3-10段式报价的第一段报价中较小者与该15分钟时点日前现货节点电价之差价（差价为负时记为0）”执行。数学表达式中 \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) 逻辑错误，该式结果恒为0，且未体现“核定成本”与“首段报价”取较小值的逻辑，正确的表达式应类似于 \\max(\\min(C_{核定}, C_{首段}) - P_{k,t}, 0)。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则文本6.3.1节，调频火电机组的调频量价补偿是基于实际发电出力与日前计划的偏差电量，结合报价、节点电价、基准价等计算的正差价补偿，而不是直接对调频容量和里程进行补偿。数学表达式未能准确反映规则文本中基于电量偏差和价格差的计算方法。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本8.9.3节，新型储能应急调用成本补偿费用的计算公式与给定的数学表达式及计算方法描述完全一致。"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（6.1节）明确中长期合约仅作为结算依据管理市场风险，现货交易采用全电量集中竞价。差价结算的数学表达式符号应为（现货价格 - 中长期合约价格）乘以中长期合约电量，表示现货价格高于合约价格时发电企业获得额外收益（正差价），反之则需向用户支付补偿（负差价）。原表达式(P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}的符号相反，不符合常规的差价合约结算逻辑。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（7.6.3节、7.6.4节）明确日前电能量市场出清形成分时节点电价，并作为结算依据。对于一般机组，其日前中标电量按节点电价结算。特殊机组（如必开、调试机组）作为价格接受者，其结算价格有特殊规定（7.7节），但基本结算原理（价格×电量）一致。数学表达式正确反映了这一收益项。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（8.3.1节）描述了实时市场对日前计划偏差的调整原则，但偏差结算的具体规则（如正负偏差是否均按实时电价结算）在提供的文本中未明确详细公式。更重要的是，8.8节规定了火电机组晚高峰期间（16:00-21:00）的正现货电量（可视为正偏差）结算价格需进行替代（按申报运行上限/装机容量比例折算），并非直接使用实时节点电价P^{RT}_{k,t}。数学表达式未体现这一关键的价格替代机制，因此不完全符合规则。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（3.(17)、7.3.1.(1)节）明确定义了机组启动费用，并在7.6.1节SCUC目标函数中包含启动费用C_{i,t}^U。启动费用是机组从不同状态启动时所需要的费用，在优化中作为成本项。数学表达式正确反映了按启动次数计费的成本项。对于必开、供热机组，规则（7.7.1、7.7.2节）提及了特殊处理（如必开机组成本补偿），但启动费用本身作为一项成本是成立的。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（7.3.1.(1)节）定义了空载费用，并在7.6.1节SCUC目标函数中包含空载费用C_{i,t}^K。空载费用是机组维持同步转速、输出电功率为零需要消耗的燃料费用，按小时计费，在优化中作为成本项。数学表达式正确反映了按在线时段计费的成本项。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（7.3.1.(1)、7.6.1、7.6.2节）详细描述了机组电能量报价为多段线性曲线（3-10段），并在SCUC和SCED目标函数中明确将运行费用C_{i,t}(P_{i,t})定义为分段线性函数∑C_{i,m}P_{i,t,m}。这对应发电的变动成本。数学表达式与规则中的定义一致。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（7.7.1节）规定：必开机组成本补偿范围为‘必开机组日前最小必开出力曲线高于中长期电量分解曲线部分的电量’，补偿价格为‘核定的发电成本与机组3-10段式报价的第一段报价中较小者与该15分钟时点日前现货节点电价之差价（差价为负时记为0）’。数学表达式\\min(C^{1}_{i} - P_{k,t}, 0)计算的是（首段报价-节点电价）的负值（即差价），然后取max(..., 0)确保非负。这等价于计算max(节点电价 - min(核定成本, 首段报价), 0)。表达式逻辑与规则描述基本一致，但符号和min/max的组合顺序与常规理解略有差异，更清晰的表达应为：max(P_{k,t} - min(核定成本, C^{1}_{i}), 0)。原表达式在数学上等价，但可读性稍差。考虑到其核心逻辑（取较小成本与节点电价的正差价）与规则一致，且补偿范围(Q^{must}_{i,t} - Q^{LT}_{i,t})正确，故评价为不完全符合（因表达式可优化）。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（6.3.1节）详细描述了调频量价补偿机制，包括火电机组基于性能指标K的补偿比例（全额、70%、50%、不补偿）和储能电站的补偿公式（调频时段充电电费×能量转换效率-放电电费）。提供的数学表达式K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})是一个通用的补偿公式，但未具体体现规则中火电机组分档补偿比例和储能电站的特定补偿公式。计算方法描述提到了表格规则和储能公式，但数学表达式未能精确对应这些具体规则。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（8.9.3节）明确给出了新型储能应急调用成本补偿费用的计算公式：C_应急调用补偿 = max(Q_应急下网 - Q_应急上网, Q_日下网 - Q_日上网, 0) × (P_补偿价差 - P_价格接受者)。提供的计算方法和数学表达式与规则中的公式完全一致。"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.1节主要规定了中长期交易电量需分解至日和时段作为结算依据，但并未明确描述采用差价结算（CFD）的数学表达式，也未明确给出中长期合约价格与现货节点电价差额结算的具体计算公式。规则强调的是'中长期合约仅作为结算依据管理市场风险'，但未在提供的文本中展示具体的差价结算数学模型。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.4节定义了节点电价计算模型，7.5节明确日前市场出清得到节点电价，8.8节提到火电机组按节点电价结算。虽然7.7节规定必开机组、调试机组等特殊机组按特殊机制结算（作为价格接受者或成本补偿），但描述中已注明对特殊机组按特殊机制结算，且数学表达式反映了一般机组的节点电价结算方式，与规则一致。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则8.3.1节明确实时市场根据正偏差（用电增量或发电缺额）和负偏差（用电减少或发电富余）进行出清调整，8.8节规定火电机组晚高峰期间（16:00-21:00）实施结算价格替代机制。数学表达式中的偏差电量ΔQ符合实际出力与日前计划出力的偏差概念，与规则中实时市场偏差结算机制一致。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1(1)节明确规定火电机组需申报启动费用（热态、温态、冷态），7.6.1节SCUC模型中明确包含启动费用项C_{i,t}^U = η_{i,t} C_i^U，其中η为启停状态变量。7.7.1节明确必开机组和供热机组的启动费用补偿机制。数学表达式与规则中的定义一致。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1(1)节明确火电机组需申报空载费用（元/小时），定义为'机组在开机状态每个小时需要付出的成本'。7.6.1节SCUC模型中明确包含空载费用项C_{i,t}^K。数学表达式与规则定义一致，u_{i,t}表示机组启停状态符合规则中'开机状态'的要求。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1(1)节规定火电机组电能量报价为'全天一条递增的发电量价曲线，最多不超过十段'，7.6.1节SCUC模型中明确机组运行费用C_{i,t}(P_{i,t}) = Σ C_{i,m} P_{i,t,m}，其中C_{i,m}为第m段能量价格，P_{i,t,m}为第m段中标电力。数学表达式与规则中的多段线性成本函数定义完全一致。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则7.7.1节规定必开机组成本补偿价格为'核定的发电成本与机组3-10段式报价的第一段报价中较小者与该15分钟时点日前现货节点电价的差价（差价为负时记为0）'。但给定的数学表达式\\max(\\min(C^{1}_{i} - P_{k,t}, 0), 0)逻辑有误：当C^{1}_{i} < P_{k,t}时，内层\\min为负值，外层\\max与0比较后结果为0；当C^{1}_{i} ≥ P_{k,t}时，内层\\min为0，外层\\max结果也为0。该表达式恒等于0，与规则描述的差价补偿机制不符。正确的表达式应为\\max(\\min(C^{cost}, C^{1}_{i}) - P_{k,t}, 0)。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则6.3.1节对调频量价补偿有具体规定：对于火电机组，是根据实际出力与日前计划的偏差、报价与实时节点电价的差价进行补偿，并根据性能指标调整补偿比例；对于新型储能，明确按'充电费用×能量转换效率 - 放电费用'计算。给定的数学表达式为通用的调频容量和里程收益公式，与规则中具体描述的调频量价补偿计算方式（特别是火电机组的报价差价补偿和储能的充放电费用差补偿）不一致。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则8.9.3节明确规定了新型储能应急调用成本补偿费用的计算公式：C_{应急调用补偿} = max(Q_{应急下网} - Q_{应急上网}, Q_{日下网} - Q_{日上网}, 0) × (P_{补偿价差} - P_{价格接受者})。给定的描述和数学表达式与规则完全一致。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约价格与日前/实时节点电价的差值乘以中长期合约分解至各时段的电量",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} (P^{LT}_{i,t} - P_{k,t}) Q^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则6.1中中长期合约仅作为结算依据的相关规定，中长期差价结算逻辑、计算方法及数学表达式正确，价差可正可负，type设置为depends合理。"
+            },
+            {
+                "description": "日前电能量市场按节点电价结算",
+                "type": "profit",
+                "calculation_method": "日前市场出清形成的节点电价乘以机组日前中标电量（对于特殊机组如必开、热电联产、调试机组等按特殊机制结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P_{k,t} Q^{DA,clear}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.6.3、7.7节中日前电能量市场节点电价结算的相关规定，已考虑特殊机组的特殊结算机制，该部分为发电企业正向收益，type设置为profit合理，计算方法及表达式正确。"
+            },
+            {
+                "description": "实时电能量市场偏差结算",
+                "type": "depends",
+                "calculation_method": "实时节点电价乘以（实际出力-日前计划出力）的偏差电量（正偏差或负偏差按规则分别处理，对于火电机组晚高峰受阻容量申报进行价格替代结算）",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} P^{RT}_{k,t} \\cdot \\Delta Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则8.1、8.8节中实时偏差电量结算的相关规定，已考虑晚高峰火电机组价格替代特殊规则，偏差电量可正可负导致收益可正可负，type设置为depends合理，计算方法及表达式正确。"
+            },
+            {
+                "description": "启动费用",
+                "type": "cost",
+                "calculation_method": "机组申报的启动费用（冷态、温态、热态）乘以启动次数，由机组启停决策和实际启停状态（调度自动化系统记录）决定，对于必开机组、供热机组有特殊补偿机制",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{start}_{i} \\cdot v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.3.1中机组启动费用的定义及特殊机组启动补偿的相关规定，启动费用为发电企业成本项，type设置为cost合理，计算方法及表达式正确。"
+            },
+            {
+                "description": "空载费用",
+                "type": "cost",
+                "calculation_method": "机组申报的空载费用（元/小时）乘以机组在线小时数，与出力水平无关，仅在机组处于开机状态时计入",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} C^{nl}_{i} \\cdot u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.3.1中空载费用的定义，空载费用仅在机组开机状态下产生、与出力水平无关，属于发电企业成本项，type设置为cost合理，计算方法及表达式正确。"
+            },
+            {
+                "description": "电能量变动成本",
+                "type": "cost",
+                "calculation_method": "基于机组申报的分段电能量报价曲线（最多10段，单调递增）与实际/计划出力所在段的边际成本计算的多段线性成本",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\sum_{m \\in M} C^{mar}_{i,m} \\cdot Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.6.1中机组运行费用为多段线性成本的规定，基于申报的分段量价曲线计算，属于发电企业成本项，type设置为cost合理，计算方法及表达式正确。"
+            },
+            {
+                "description": "必开机组成本补偿",
+                "type": "profit",
+                "calculation_method": "必开机组最小必开出力曲线高于中长期分解曲线部分的电量，按（核定成本或首段报价与节点电价的较小者-节点电价）的正差价补偿（差价为负记为0），仅限电网安全原因必开",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} \\max( \\min(C^{1}_{i} - P_{k,t}, 0), 0 ) \\cdot (Q^{must}_{i,t} - Q^{LT}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则7.7.1，必开机组补偿差价应为（核定发电成本与机组首段报价的较小值 减去 节点电价）的正差值，当前数学表达式将差价计算逻辑写反，min(C¹ᵢ - Pₖ,ₜ, 0)会导致无论差价正负结果最多为0，无法正确计算补偿金额，数学表达式错误。"
+            },
+            {
+                "description": "调频量价补偿",
+                "type": "profit",
+                "calculation_method": "根据调频性能指标K排序与实际性能比较，按表格规则（全额、a%、b%、不补偿）对调频容量和里程进行补偿，对于储能按充电放电费用差值补偿",
+                "math_expression": "\\sum_{d \\in D} \\sum_{t \\in T} K_{i,t} \\cdot (P^{reg}_{cap} Q^{reg}_{i,t} + P^{reg}_{mile} M_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则6.3.1，调频量价补偿需根据实际性能指标与排序指标的比值按全额、70%、50%、不补偿四档比例计算，储能调频补偿另有单独计算公式，当前数学表达式直接乘以K值，不符合规则要求。"
+            },
+            {
+                "description": "应急调用补偿（储能）",
+                "type": "profit",
+                "calculation_method": "新型储能应急调用时，按充放电价差不低于补偿价差的原则计算，公式为max(应急下网-应急上网, 日下网-日上网, 0)×(补偿价差-价格接受者价差)",
+                "math_expression": "\\max( Q^{em,dis}_{i,t} - Q^{em,ch}_{i,t}, Q^{day,dis}_{i,t} - Q^{day,ch}_{i,t}, 0 ) \\times (P^{comp} - P^{acc})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则8.9.3，储能应急调用补偿计算公式中应为（应急下网/充电电量 - 应急上网/放电电量）、（日下网/充电电量 - 日上网/放电电量）与0取最大值，当前数学表达式将放电、充电电量顺序写反，不符合规则要求。"
+            }
+        ]
+    }
+}

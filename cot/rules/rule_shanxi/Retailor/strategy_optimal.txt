@@ -1,0 +1,175 @@
+## 1. 符号定义
+
+### 1.1 集合与下标
+
+| 符号                | 含义                                           |
+| ------------------- | ---------------------------------------------- |
+| $h \in \mathcal{H}$ | 时段集合，$\mathcal{H} = \{1, 2, \ldots, 24\}$ |
+| $s \in \mathcal{S}$ | 申报分段集合，$\mathcal{S} = \{1, 2\}$         |
+
+---
+
+### 1.2 已知参数（输入数据）
+
+| 符号                         | 含义                                                         | 单位   |
+| ---------------------------- | ------------------------------------------------------------ | ------ |
+| $\hat{P}^{LT}_{h}$           | 时段 $h$ 旬度集中竞价**预测出清价**                          | 元/MWh |
+| $\hat{P}^{DA}_{h}$           | 时段 $h$ 日前现货**预测均价**                                | 元/MWh |
+| $\hat{Q}_{h}$                | 时段 $h$ 旬内每日**预测用电量**（点预测，无方差）            | MWh    |
+| $\alpha_0$                   | $0.60$，旬以上合约已锁定仓位比例                             | —      |
+| $\theta^{-}_{申}$            | $0.30$，缺额触发线，$= 0.90 - \alpha_0$                      | —      |
+| $\theta^{+}_{申}$            | $1.08$，超额触发线，$= 1.2\times(1.5-\alpha_0)$              | —      |
+| $\gamma^{-}$                 | $0.20$，曲线负偏差触发线（旬申报部分），$= 0.80 - \alpha_0$  | —      |
+| $\gamma^{+}$                 | $0.55$，曲线正偏差触发线（旬申报部分），$= 1.15 - \alpha_0$  | —      |
+| $\kappa_1$                   | $1.50$，缺额回收倍数                                         | —      |
+| $\kappa_2$                   | $1.20$，超额回收倍数                                         | —      |
+| $\kappa_3$                   | $1.10$，曲线负偏差回收倍数                                   | —      |
+| $\kappa_4$                   | $0.90$，曲线正偏差回收倍数                                   | —      |
+| $N$                          | 标的旬日历天数                                               | 天     |
+| $P^{max}_{h}$，$P^{min}_{h}$ | 时段 $h$ 申报价格上、下限                                    | 元/MWh |
+| $Q^{max}_{h}$                | 时段 $h$ 申报电量上限                                        | MWh    |
+| $\hat{\Delta}_{h}$           | 预测价差（参数，申报前计算），$\hat{\Delta}_{h} = \hat{P}^{LT}_{h} - \hat{P}^{DA}_{h}$ | 元/MWh |
+| $\hat{\Delta}^{+}_{h}$       | $\max(\hat{\Delta}_{h}, 0)$，参数                            | 元/MWh |
+| $\hat{\Delta}^{-}_{h}$       | $\max(-\hat{\Delta}_{h}, 0)$，参数                           | 元/MWh |
+
+---
+
+### 1.3 优化变量（决策变量）
+
+| 符号               | 含义                                                         | 类型           | 单位   |
+| ------------------ | ------------------------------------------------------------ | -------------- | ------ |
+| $Q^{bid}_{h}$      | 时段 $h$ 每段**申报电量**（两段相等，$Q^{bid,s1}_h = Q^{bid,s2}_h = Q^{bid}_h$） | 连续，$\geq 0$ | MWh    |
+| $P^{bid,s}_{h}$    | 时段 $h$ 第 $s$ 段**申报价格**                               | 连续           | 元/MWh |
+| $Q^{LT,clear}_{h}$ | 时段 $h$ 旬度**出清电量**                                    | 连续，$\geq 0$ | MWh    |
+| $x_{h}$            | 时段 $h$ 是否成交的**二进制决策**（$1$=成交，$0$=不成交）    | 二值           | —      |
+
+> **关键修正**：$Q^{LT,clear}_{h}$ 不等于 $Q^{bid}_{h}$，两者通过出清逻辑约束关联，且在考核中分别承担不同角色。
+
+---
+
+### 1.4 中间变量（辅助表达）
+
+| 符号            | 计算定义                                                     | 含义                                 |
+| --------------- | ------------------------------------------------------------ | ------------------------------------ |
+| $Q^{above}_{h}$ | $\alpha_0 \cdot \hat{Q}_{h}$                                 | 旬以上合约分解电量                   |
+| $Q^{net}_{h}$   | $Q^{above}_{h} + Q^{LT,clear}_{h}$                           | 中长期净合约电量（偏差考核基准）     |
+| $Q^{def}_{h}$   | $\max\!\left(0,\ \theta^{-}_{申}\hat{Q}_{h} - Q^{bid}_{h}\right)$ | **申报缺额电量**（考核基于申报量）   |
+| $Q^{exc}_{h}$   | $\max\!\left(0,\ Q^{bid}_{h} - \theta^{+}_{申}\hat{Q}_{h}\right)$ | **申报超额电量**（考核基于申报量）   |
+| $Q^{dev-}_{h}$  | $\max\!\left(0,\ \gamma^{-}\hat{Q}_{h} - Q^{LT,clear}_{h}\right)$ | **曲线负偏差电量**（考核基于出清量） |
+| $Q^{dev+}_{h}$  | $\max\!\left(0,\ Q^{LT,clear}_{h} - \gamma^{+}\hat{Q}_{h}\right)$ | **曲线正偏差电量**（考核基于出清量） |
+
+---
+
+## 2. 约束条件
+
+### 2.1 申报格式约束
+
+**两段电量相等：**
+$$Q^{bid,s1}_{h} = Q^{bid,s2}_{h} = Q^{bid}_{h}, \quad \forall h \in \mathcal{H} \tag{C1}$$
+
+**申报电量范围：**
+$$0 \leq Q^{bid}_{h} \leq Q^{max}_{h}, \quad \forall h \in \mathcal{H} \tag{C2}$$
+
+**申报价格限价：**
+$$P^{min}_{h} \leq P^{bid,s}_{h} \leq P^{max}_{h}, \quad \forall h \in \mathcal{H},\ s \in \mathcal{S} \tag{C3}$$
+
+---
+
+### 2.2 出清逻辑约束
+
+出清量由申报量与二进制成交变量共同确定（大M法线性化）：
+
+$$Q^{LT,clear}_{h} \leq Q^{bid}_{h}, \quad \forall h \tag{C4}$$
+
+$$Q^{LT,clear}_{h} \leq x_{h} \cdot Q^{max}_{h}, \quad \forall h \tag{C5}$$
+
+$$Q^{LT,clear}_{h} \geq Q^{bid}_{h} - (1 - x_{h}) \cdot Q^{max}_{h}, \quad \forall h \tag{C6}$$
+
+$$Q^{LT,clear}_{h} \geq 0, \quad x_{h} \in \{0, 1\}, \quad \forall h \tag{C7}$$
+
+> C4~C7 等价于：$x_h=1 \Rightarrow Q^{LT,clear}_h = Q^{bid}_h$；$x_h=0 \Rightarrow Q^{LT,clear}_h = 0$。
+
+**价格与成交一致性（确保报价逻辑正确）：**
+$$P^{bid,s}_{h} = P^{max}_{h}, \quad \forall h,s \tag{C8}$$
+
+> 由于预测出清价已知，报顶价为确保成交的支配策略，$x_h$ 退化为优化量；实践中直接令 $x_h=1$，$Q^{LT,clear}_h = Q^{bid}_h$，模型降为纯LP。
+
+---
+
+### 2.3 缺额/超额考核松弛变量约束（基于申报量）
+
+$$Q^{def}_{h} \geq \theta^{-}_{申} \cdot \hat{Q}_{h} - Q^{bid}_{h}, \quad Q^{def}_{h} \geq 0, \quad \forall h \tag{C9}$$
+
+$$Q^{exc}_{h} \geq Q^{bid}_{h} - \theta^{+}_{申} \cdot \hat{Q}_{h}, \quad Q^{exc}_{h} \geq 0, \quad \forall h \tag{C10}$$
+
+---
+
+### 2.4 曲线偏差考核松弛变量约束（基于出清量）
+
+$$Q^{dev-}_{h} \geq \gamma^{-} \cdot \hat{Q}_{h} - Q^{LT,clear}_{h}, \quad Q^{dev-}_{h} \geq 0, \quad \forall h \tag{C11}$$
+
+$$Q^{dev+}_{h} \geq Q^{LT,clear}_{h} - \gamma^{+} \cdot \hat{Q}_{h}, \quad Q^{dev+}_{h} \geq 0, \quad \forall h \tag{C12}$$
+
+---
+
+## 3. 目标函数分析
+
+### 3.1 各项构成
+
+**① 套利成本 $C^{spread}_{h}$**（基于出清量）
+
+$$C^{spread}_{h} = \hat{\Delta}_{h} \cdot Q^{LT,clear}_{h}$$
+
+成交后相比日前市场多付（$\hat{\Delta}_h>0$）或少付（$\hat{\Delta}_h<0$）的费用，是买入中长期的直接经济损益。
+
+---
+
+**② 申报缺额罚款 $C^{def}_{h}$**（基于申报量 $Q^{bid}_h$）
+
+$$C^{def}_{h} = \kappa_1 \cdot \hat{\Delta}^{+}_{h} \cdot Q^{def}_{h}$$
+
+当 $Q^{bid}_h < \theta^{-}_{申}\hat{Q}_h$ 且 $\hat{\Delta}_h>0$ 时触发，按1.5倍差价回收缺额量对应收益。
+
+---
+
+**③ 申报超额罚款 $C^{exc}_{h}$**（基于申报量 $Q^{bid}_h$）
+
+$$C^{exc}_{h} = \kappa_2 \cdot \hat{\Delta}^{-}_{h} \cdot Q^{exc}_{h}$$
+
+当 $Q^{bid}_h > \theta^{+}_{申}\hat{Q}_h$ 且 $\hat{\Delta}_h<0$ 时触发，按1.2倍差价回收超额量对应收益。
+
+---
+
+**④ 曲线负偏差罚款 $C^{dev-}_{h}$**（基于出清量 $Q^{LT,clear}_h$）
+
+$$C^{dev-}_{h} = \kappa_3 \cdot \hat{\Delta}^{+}_{h} \cdot Q^{dev-}_{h}$$
+
+当 $Q^{net}_h < 0.80\hat{Q}_h$（即 $Q^{LT,clear}_h < \gamma^{-}\hat{Q}_h$）且 $\hat{\Delta}_h>0$ 时触发。
+
+---
+
+**⑤ 曲线正偏差罚款 $C^{dev+}_{h}$**（基于出清量 $Q^{LT,clear}_h$）
+
+$$C^{dev+}_{h} = \kappa_4 \cdot \hat{\Delta}^{-}_{h} \cdot Q^{dev+}_{h}$$
+
+当 $Q^{net}_h > 1.15\hat{Q}_h$（即 $Q^{LT,clear}_h > \gamma^{+}\hat{Q}_h$）且 $\hat{\Delta}_h<0$ 时触发。
+
+---
+
+### 3.2 完整目标函数
+
+$$\boxed{
+\min_{Q^{bid}_{h},\ Q^{LT,clear}_{h},\ x_h,\ Q^{def}_{h},\ Q^{exc}_{h},\ Q^{dev\pm}_{h}} \quad Z = N \cdot \sum_{h \in \mathcal{H}} \Big[\ \hat{\Delta}_{h} Q^{LT,clear}_{h} + \kappa_1\hat{\Delta}^{+}_{h}Q^{def}_{h} + \kappa_2\hat{\Delta}^{-}_{h}Q^{exc}_{h} + \kappa_3\hat{\Delta}^{+}_{h}Q^{dev-}_{h} + \kappa_4\hat{\Delta}^{-}_{h}Q^{dev+}_{h}\ \Big]
+}$$
+
+---
+
+### 3.3 申报量与出清量的分离作用总结
+
+| 考核类型      | 依据变量                       | 含义                                 |
+| ------------- | ------------------------------ | ------------------------------------ |
+| 缺额/超额     | $Q^{bid}_h$（**申报量**）      | 规则约束申报行为，防止报量虚高或虚低 |
+| 曲线负/正偏差 | $Q^{LT,clear}_h$（**出清量**） | 结算后净合约与实际用电的匹配程度     |
+| 套利成本      | $Q^{LT,clear}_h$（**出清量**） | 实际支付的中长期购电成本             |
+
+> 两者之差 $Q^{bid}_h - Q^{LT,clear}_h$ 代表"申报但未成交"的部分，当 $x_h=1$ 时该差值为零，两个变量合一；当模型允许部分不成交时，两者分离，体现为申报量可用于规避缺额考核而出清量决定实际购电成本与偏差罚款。

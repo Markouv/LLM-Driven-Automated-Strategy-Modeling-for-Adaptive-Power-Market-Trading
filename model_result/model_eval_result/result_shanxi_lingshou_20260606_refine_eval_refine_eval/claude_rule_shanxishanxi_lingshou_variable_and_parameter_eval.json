@@ -1,0 +1,2383 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）",
+                "type": "0-1变量",
+                "math_expression": "x^{type}_{k} \\in \\{0, 1\\},\\quad type \\in TYPE",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.1-7.4.3明确定义了基础价格套餐与组合价格套餐、分时与非分时、约定电量与不约定电量等类型，7.1.5和7.4.2规定了不同电压等级用户对分时套餐的选择要求，0-1变量可准确表示离散类型选择，符合规则描述。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电价（价格值）P_i,约定",
+                "type": "连续变量",
+                "math_expression": "P^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.2和9.7明确了基础价格套餐和组合价格套餐中分时/非分时的约定电价参数（价格值），9.7.1和9.7.2的计算公式直接使用P_{i约定}，非负约束符合电价物理意义，与规则完全一致。"
+            },
+            {
+                "description": "零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）",
+                "type": "连续变量",
+                "math_expression": "P^{spread}_{k,m,i} \\in \\left[-0.12\\, P^{coal},\\ 0.12\\, P^{coal}\\right]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.4明确规定零售套餐中价格值均为浮动值并配置固定价差值，价差上下限为燃煤基准电价×(±12%)且无需分时设置，数学表达式中的区间约束与规则完全一致。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）",
+                "type": "连续变量",
+                "math_expression": "Q^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1明确约定零售电量套餐需填写分月/分时段约定电量，分时套餐需约定24个时段对应电量，非分时暂不允许约定电量；7.1.3规定电量单位为兆瓦时保留3位小数，变量非负且分时段索引符合规则。"
+            },
+            {
+                "description": "各月各时段正偏差免除比例λ_正偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{+}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3和9.7.1(3)明确定义了正偏差免除比例λ_正偏差免除比例，用于计算Q_{i约定上限}=Q_{i约定}×(1+λ_正偏差免除比例)，比例取值范围[0,1]与规则完全一致。"
+            },
+            {
+                "description": "各月各时段负偏差免除比例λ_负偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{-}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3和9.7.1(3)明确定义了负偏差免除比例λ_负偏差免除比例，用于计算Q_{i约定下限}=Q_{i约定}×(1-λ_负偏差免除比例)，比例取值范围[0,1]与规则完全一致。"
+            },
+            {
+                "description": "各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{dev}_{k,m,i} \\in [0,\\ 5]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确规定偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，由售电公司与零售用户自行配置，数学表达式区间约束与规则描述完全一致。"
+            },
+            {
+                "description": "组合价格套餐中用户向上承担比例系数K_向上",
+                "type": "连续变量",
+                "math_expression": "K^{up}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3(2)和9.7.2明确定义了组合价格套餐的浮动系数，包括用户向上承担比例系数K_向上，当浮动套餐电价高于基准时用于计算差价，[0,1]范围符合规则。"
+            },
+            {
+                "description": "组合价格套餐中用户向下分成比例系数K_向下",
+                "type": "连续变量",
+                "math_expression": "K^{down}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3(2)和9.7.2明确定义了组合价格套餐的浮动系数，包括用户向下分成比例系数K_向下，当浮动套餐电价低于基准时用于计算差价，[0,1]范围符合规则。"
+            },
+            {
+                "description": "零售套餐标的周期（交割起始月和交割终止月）",
+                "type": "离散变量",
+                "math_expression": "[m^{start}_{k},\\ m^{end}_{k}],\\quad m^{start}_{k},\\ m^{end}_{k} \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.5和7.1.2明确零售套餐标的周期为交割起始月至终止月，最短1个月，最长不超过1年且为整数倍，离散月份变量完全符合规则定义。"
+            },
+            {
+                "description": "零售套餐最大可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{max}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6明确定义了最大购买月份数约束，零售用户购买周期需小于等于该数值，规则7.1.2要求签约周期不低于1个月不超过1年，正整数离散变量符合规则。"
+            },
+            {
+                "description": "零售套餐最小可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{min}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6明确定义了最小购买月份数约束，零售用户购买周期需大于等于该数值，规则7.1.2要求签约周期不低于1个月，正整数离散变量符合规则。"
+            },
+            {
+                "description": "零售套餐最大总计可售电量（套餐最大销量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.11明确规定零售套餐最大销量为售电公司针对该套餐最大总计可售电量的限制，按用户上年度月均电量或上月电量计算，变量非负约束符合规则。"
+            },
+            {
+                "description": "用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,max}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7明确用户月均电量最大约束为套餐对购买用户上一年度月均电量的上限要求，变量非负且作为约束条件符合规则7.5.4下单校验要求。"
+            },
+            {
+                "description": "用户月均电量最小约束（套餐限制购买用户上年度月均用电量下限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,min}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7明确用户月均电量最小约束为套餐对购买用户上一年度月均电量的下限要求，变量非负且作为约束条件符合规则7.5.4下单校验要求。"
+            },
+            {
+                "description": "用户电压等级范围约束（套餐限制购买用户的电压等级范围）",
+                "type": "离散变量",
+                "math_expression": "V^{level}_{k} \\subseteq \\mathcal{V},\\quad \\mathcal{V} \\text{ 为电压等级离散集合}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.8和7.1.5明确套餐需设置用户电压等级范围（按最高电压等级判断），7.2中不同板块（如中小用户板块为10kV及以下）有对应约束，离散集合子集表示方式符合规则。"
+            },
+            {
+                "description": "零售套餐是否允许执行中变更（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{chg}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.9和8.2明确定义了是否允许执行中变更参数，零售用户可在交割月前申请变更，经售电公司确认后生效，0-1变量可准确表示该二元属性。"
+            },
+            {
+                "description": "零售套餐是否允许发起双边协商（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{nego}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.10和7.3.2明确定义了是否允许发起双边协商参数，允许时零售用户可发起议价邀约，0-1变量可准确表示该二元标识，与规则完全一致。"
+            },
+            {
+                "description": "解约方式选择（违约金解约/限时无理由解约/双方协商解约）",
+                "type": "0-1变量",
+                "math_expression": "y^{exit}_{j} \\in \\{0, 1\\},\\quad j \\in \\{1,2,3\\},\\quad \\sum_{j} y^{exit}_{j} = 1",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12明确提供了违约金解约、限时无理由解约、双方协商解约三种模式，互斥0-1变量加和为1的数学表达式准确表示了规则定义的解约方式选择。"
+            },
+            {
+                "description": "违约度电价格P_解约价格（上限不超30元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{exit} \\in [0,\\ 30]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12(1)和9.6.3.1明确违约金按违约度电价格计算，上限不超30元/兆瓦时，可由双方协商变更，区间约束与规则完全一致。"
+            },
+            {
+                "description": "限时无理由解约时限（暂不超过3天）",
+                "type": "离散变量",
+                "math_expression": "D^{exit} \\in \\{1, 2, 3\\}\\ (\\text{天})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12(2)明确限时无理由解约的时限暂不超过3天，零售用户可在购买后规定时限内无条件解除，离散集合{1,2,3}与规则描述完全一致。"
+            },
+            {
+                "description": "解约月数N_未履约",
+                "type": "离散变量",
+                "math_expression": "N^{unful} \\in \\mathbb{Z}_{\\geq 0}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.1和7.4.12中用户解约费用计算公式明确使用N_未履约（解约月数），非负整数变量符合合同提前解除的规则描述。"
+            },
+            {
+                "description": "综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{IES} \\in [0,\\ 50]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.4明确当存在综合能源服务合同时可提交凭证约定综合能源溢价，上限暂定50元/兆瓦时，经核验后零售综合价格不受市场价格上限约束，区间约束符合规则。"
+            },
+            {
+                "description": "虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）",
+                "type": "连续变量",
+                "math_expression": "K^{bonus} \\in \\{0.1, 0.2, \\ldots, 0.9\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确虚拟电厂与聚合资源按“分时价格+红利分享”方式约定零售套餐，红利分享系数K_红利满足0<K<1且为0.1整数倍，离散集合表示方式与规则完全一致。"
+            },
+            {
+                "description": "零售用户各月各时段实际市场化用电量Q_i,实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m,i} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4、9.5和9.7明确以零售用户月度市场化实际用电量（分时段）作为结算电量基础，9.6.3中Q_{i实际}直接用于电费计算公式，非负变量符合规则。"
+            },
+            {
+                "description": "零售用户月度市场化实际用电量Q_实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m} = \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确零售用户以月度市场化实际用电量作为市场化结算电量，9.7中Q_实际由各时段实际用电量加和得到，数学表达式与规则定义完全一致。"
+            },
+            {
+                "description": "零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.7.1(2)(3)和9.6.3.2明确定义了调平电量为月度市场化实际用电量（含线变损）与累计分时实际用电量之差，并在调平电费计算中使用，表达式符合规则。"
+            },
+            {
+                "description": "售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{s,m} = \\sum_{u \\in U_s} Q^{act,loss}_{u,m} - \\sum_{u \\in U_s} \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2明确售电公司月度调平电量为代理所有零售用户市场化实际用电量（含线变损）之和与累计分时实际用电量之差，聚合求和表达式与规则完全一致。"
+            },
+            {
+                "description": "中长期合约曲线分解电量（各时段）",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1和9.6.3.2中售电公司结算明确使用中长期合约曲线分解电量，按中长期合同约定价格结算，变量非负且按时段索引符合规则。"
+            },
+            {
+                "description": "中长期合同约定价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确中长期合约曲线分解电量按照中长期合同约定价格结算，9.5中批发市场涉及中长期市场成交电价，非负变量符合规则。"
+            },
+            {
+                "description": "售电公司日前市场申报电量",
+                "type": "连续变量",
+                "math_expression": "Q^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确售电公司日前市场申报电量与中长期合约分解电量的偏差部分按日前市场统一结算点电价结算，非负变量符合规则描述。"
+            },
+            {
+                "description": "省内现货日前市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4、9.2.1和9.5明确定义了省内现货日前市场统一结算点电价，用于偏差电量结算和价格浮动值计算，非负变量符合规则。"
+            },
+            {
+                "description": "省内现货实时市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4、9.2.1和9.5明确定义了省内现货实时市场统一结算点电价，用于售电公司与用户偏差结算，非负变量符合规则。"
+            },
+            {
+                "description": "省内现货月度实时市场加权平均价",
+                "type": "连续变量",
+                "math_expression": "P^{RT,avg}_{m} = \\frac{\\sum_{t \\in T_m} P^{RT}_{t} \\cdot Q^{RT}_{t}}{\\sum_{t \\in T_m} Q^{RT}_{t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4和9.2.1明确定义了月度实时市场加权平均价，用于售电公司调平电量结算，数学表达式为规则中“所有时点节点电价加权均价”的精确实现。"
+            },
+            {
+                "description": "拟合后年度交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{annual,fit}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3价格浮动值计算公式1和2明确使用“拟合后的年度交易按日历天数和电量分时段加权出清电价”，变量定义与规则中价格浮动值计算依据完全一致。"
+            },
+            {
+                "description": "月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{monthly,clr}_{m,i} \\geq 0,\\quad m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3价格浮动值计算公式1和2明确使用月度及各旬分时段集中竞价交易加权出清电价，变量定义与规则中用于计算价格浮动值的输入完全一致。"
+            },
+            {
+                "description": "上月日前市场用户侧统一结算点电价各时段加权均价",
+                "type": "连续变量",
+                "math_expression": "P^{DA,prev}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3价格浮动值公式1明确使用“上月日前市场用户侧统一结算点电价各时段加权均价”，变量定义与规则中价格浮动值计算依据完全一致。"
+            },
+            {
+                "description": "中长期价格参考权重α（暂定为0.9）",
+                "type": "连续变量",
+                "math_expression": "\\alpha = 0.9",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3价格浮动值公式1和2中明确α为中长期价格参考权重，暂定为0.9，固定值设定与规则描述完全一致。"
+            },
+            {
+                "description": "零售用户上一年度月均用电量（套餐资质审核及销量核算依据）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg}_{u} \\geq 0,\\quad u \\in U",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7、7.4.11和9.6.3.1多次提及上一年度月均电量用于套餐购买约束、最大销量计算及解约金计算（无数据时用上月结算电量替代），非负变量符合规则。"
+            },
+            {
+                "description": "零售用户变压器合同容量",
+                "type": "连续变量",
+                "math_expression": "C^{transformer}_{u} \\geq 0,\\quad u \\in U\\ (\\text{MVA 或 MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1明确约定零售电量的套餐需满足标的月约定总电量不得超过变压器合同容量×24×标的月日历天数，变量定义与规则中容量约束完全一致。"
+            },
+            {
+                "description": "标的月日历天数D_m",
+                "type": "离散变量",
+                "math_expression": "D_m \\in \\{28, 29, 30, 31\\},\\quad m \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1和7.4.2.3的价格浮动值计算中均使用“标的月日历天数”进行电量和价格加权，离散集合{28,29,30,31}准确反映自然月天数，符合规则。"
+            },
+            {
+                "description": "月度定量扣减电量（现货模式下定量关系）",
+                "type": "连续变量",
+                "math_expression": "Q^{fixed\\_deduct}_{m} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确现货模式下存在定量、定比扣减关系，各时段扣减定量电量=月度定量电量/(核算周期实际天数×96)，非负变量符合规则。"
+            },
+            {
+                "description": "月度定比扣减比例（现货模式下定比关系）",
+                "type": "连续变量",
+                "math_expression": "\\rho^{deduct}_{m} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确现货模式下各时段扣减定比电量=各时段抄见电量×月度定比值，比例取值范围[0,1]与规则完全一致。"
+            },
+            {
+                "description": "售电公司资产总额对应的年售电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{asset\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4明确售电公司可售电量需同时满足资产总额年售电量限额和履约保障凭证电量限额，非负变量符合规则对售电公司交易限额的要求。"
+            },
+            {
+                "description": "售电公司履约保障凭证对应的电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{perf\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4和5.2明确售电公司需按规定提供履约保障凭证并计算对应的电量限额，可售电量需同时满足该限额，非负变量符合规则。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,LT}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确虚拟电厂红利分享计算中使用P_虚拟电厂中长期净合约,月,h，非负变量定义与规则中红利计算公式完全一致。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,E}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确虚拟电厂红利分享计算中使用P_虚拟电厂电能量,月,h，非负变量定义与规则中红利计算公式完全一致。"
+            },
+            {
+                "description": "当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h",
+                "type": "连续变量",
+                "math_expression": "Q^{VPP}_{u,m,h} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2红利分享公式中使用Q_零售用户,月,h表示虚拟电厂调节时段零售用户实际用电量，非负变量定义与规则完全一致。"
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）",
+                "type": "0-1变量",
+                "math_expression": "x^{type}_{k} \\in \\{0, 1\\},\\quad type \\in TYPE",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.1指出“分月零售套餐分为基础价格套餐、组合价格套餐两类”，7.4.2指出“电量参数分为约定零售电量与不约定零售电量两个类型”以及“按照24个小时划分的分时段电价参数，或不分时电价参数”，使用0-1变量表示套餐类型的选择完全符合规则描述。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电价（价格值）P_i,约定",
+                "type": "连续变量",
+                "math_expression": "P^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.2指出“电价参数由价格值与价差值组成”，且9.7.1中明确了约定电价 $P_{i_{约定}}$ 的使用，数学表达式符合规则。"
+            },
+            {
+                "description": "零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）",
+                "type": "连续变量",
+                "math_expression": "P^{spread}_{k,m,i} \\in \\left[-0.12\\, P^{coal},\\ 0.12\\, P^{coal}\\right]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.4明确规定“价差值为固定值，上下限为燃煤基准电价×(±12%)”，数学表达式准确反映了该上下限约束。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）",
+                "type": "连续变量",
+                "math_expression": "Q^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.1指出“分时段套餐类型按月需约定24个时段对应电量”，数学表达式符合规则要求。"
+            },
+            {
+                "description": "各月各时段正偏差免除比例λ_正偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{+}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.3 (3)指出“售电公司与零售用户自行配置正负偏差免除比例”，且9.7.1中给出了正偏差免除比例的计算公式，变量定义及取值范围符合规则。"
+            },
+            {
+                "description": "各月各时段负偏差免除比例λ_负偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{-}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.3 (3)指出“售电公司与零售用户自行配置正负偏差免除比例”，且9.7.1中给出了负偏差免除比例的计算公式，变量定义及取值范围符合规则。"
+            },
+            {
+                "description": "各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{dev}_{k,m,i} \\in [0,\\ 5]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.3 (3)明确规定“偏差电量价格参考范围为0-5元/兆瓦时”，数学表达式准确反映了该范围约束。"
+            },
+            {
+                "description": "组合价格套餐中用户向上承担比例系数K_向上",
+                "type": "连续变量",
+                "math_expression": "K^{up}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.3 (2)指出“浮动系数包括用户向上承担比例系数与用户向下分成比例系数”，且9.7.2中给出了其在结算中的应用，变量定义符合规则。"
+            },
+            {
+                "description": "组合价格套餐中用户向下分成比例系数K_向下",
+                "type": "连续变量",
+                "math_expression": "K^{down}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.3 (2)指出“浮动系数包括用户向上承担比例系数与用户向下分成比例系数”，且9.7.2中给出了其在结算中的应用，变量定义符合规则。"
+            },
+            {
+                "description": "零售套餐标的周期（交割起始月和交割终止月）",
+                "type": "离散变量",
+                "math_expression": "[m^{start}_{k},\\ m^{end}_{k}],\\quad m^{start}_{k},\\ m^{end}_{k} \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.5指出零售套餐标的周期“包括交割起始月和交割终止月”，使用离散月份区间表示符合规则。"
+            },
+            {
+                "description": "零售套餐最大可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{max}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.6明确提到了“最大/小购买月份数”的约束，变量定义符合规则。"
+            },
+            {
+                "description": "零售套餐最小可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{min}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.6明确提到了“最大/小购买月份数”的约束，变量定义符合规则。"
+            },
+            {
+                "description": "零售套餐最大总计可售电量（套餐最大销量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.11指出“售电公司针对零售套餐最大总计可售电量的限制”，变量定义符合规则。"
+            },
+            {
+                "description": "用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,max}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.7指出“要求用户上一年度月均电量……应介于月均电量最大/小约束之间”，变量定义符合规则。"
+            },
+            {
+                "description": "用户月均电量最小约束（套餐限制购买用户上年度月均用电量下限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,min}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.7指出“要求用户上一年度月均电量……应介于月均电量最大/小约束之间”，变量定义符合规则。"
+            },
+            {
+                "description": "用户电压等级范围约束（套餐限制购买用户的电压等级范围）",
+                "type": "离散变量",
+                "math_expression": "V^{level}_{k} \\subseteq \\mathcal{V},\\quad \\mathcal{V} \\text{ 为电压等级离散集合}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.8指出“指零售套餐中针对购买该套餐的零售用户的电压等级限制”，使用离散集合表示符合规则。"
+            },
+            {
+                "description": "零售套餐是否允许执行中变更（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{chg}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.9指出“指零售套餐中，针对零售套餐价格（含量、价、费等参数）是否可变更的约定”，使用0-1变量表示符合规则。"
+            },
+            {
+                "description": "零售套餐是否允许发起双边协商（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{nego}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.10指出“指零售套餐中，售电公司针对零售用户是否可发起议价下单的行为进行标识”，使用0-1变量表示符合规则。"
+            },
+            {
+                "description": "解约方式选择（违约金解约/限时无理由解约/双方协商解约）",
+                "type": "0-1变量",
+                "math_expression": "y^{exit}_{j} \\in \\{0, 1\\},\\quad j \\in \\{1,2,3\\},\\quad \\sum_{j} y^{exit}_{j} = 1",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.12指出“零售套餐中提供违约金解约、限时无理由解约、双方协商解约3种解约模式”，使用0-1变量进行单选符合规则。"
+            },
+            {
+                "description": "违约度电价格P_解约价格（上限不超30元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{exit} \\in [0,\\ 30]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.12 1)明确规定“双方可在零售套餐中约定违约金标准，上限不超30元/兆瓦时”，数学表达式准确反映了该约束。"
+            },
+            {
+                "description": "限时无理由解约时限（暂不超过3天）",
+                "type": "离散变量",
+                "math_expression": "D^{exit} \\in \\{1, 2, 3\\}\\ (\\text{天})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.12 2)明确规定“无理由解约的时限暂不超过3天”，数学表达式准确反映了该约束。"
+            },
+            {
+                "description": "解约月数N_未履约",
+                "type": "离散变量",
+                "math_expression": "N^{unful} \\in \\mathbb{Z}_{\\geq 0}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.6.3.1中解约费用计算公式明确包含了“N_未履约 为解约月数”，变量定义符合规则。"
+            },
+            {
+                "description": "综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{IES} \\in [0,\\ 50]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.4指出“存在综合能源服务合同的……标准上限暂定为50元/兆瓦时”，数学表达式准确反映了该约束。"
+            },
+            {
+                "description": "虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）",
+                "type": "连续变量",
+                "math_expression": "K^{bonus} \\in \\{0.1, 0.2, \\ldots, 0.9\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本12.3.2明确规定“0 < K_红利分享系数 < 1 且为0.1的整数倍”，数学表达式准确反映了该离散取值范围。"
+            },
+            {
+                "description": "零售用户各月各时段实际市场化用电量Q_i,实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m,i} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.7.1中明确定义了“Q_i,实际 为零售用户全月i时段市场化用电量”，变量定义符合规则。"
+            },
+            {
+                "description": "零售用户月度市场化实际用电量Q_实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m} = \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.7.1中明确定义了“Q_实际 为零售用户月度市场化用电量”，变量定义符合规则。"
+            },
+            {
+                "description": "零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.7.1指出“调平电量为零售用户月度市场化用电量（包括线、变损电量）与累计分时实际用电量之差”，数学表达式准确反映了该计算逻辑。"
+            },
+            {
+                "description": "售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{s,m} = \\sum_{u \\in U_s} Q^{act,loss}_{u,m} - \\sum_{u \\in U_s} \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.6.3.2指出“售电公司月度调平电量 = Σ代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差”，数学表达式准确反映了该计算逻辑。"
+            },
+            {
+                "description": "中长期合约曲线分解电量（各时段）",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.2.1在售电公司批发市场购电费计算中提到了“中长期合约曲线分解电量”，变量定义符合规则。"
+            },
+            {
+                "description": "中长期合同约定价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.2.1在售电公司批发市场购电费计算中提到了“中长期合同约定价格”，变量定义符合规则。"
+            },
+            {
+                "description": "售电公司日前市场申报电量",
+                "type": "连续变量",
+                "math_expression": "Q^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.2.1在售电公司批发市场购电费计算中提到了“日前市场申报电量”，变量定义符合规则。"
+            },
+            {
+                "description": "省内现货日前市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.2.1和9.5在结算电价中提到了“省内现货日前市场统一结算点电价”，变量定义符合规则。"
+            },
+            {
+                "description": "省内现货实时市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.2.1和9.5在结算电价中提到了“省内现货实时市场统一结算点电价”，变量定义符合规则。"
+            },
+            {
+                "description": "省内现货月度实时市场加权平均价",
+                "type": "连续变量",
+                "math_expression": "P^{RT,avg}_{m} = \\frac{\\sum_{t \\in T_m} P^{RT}_{t} \\cdot Q^{RT}_{t}}{\\sum_{t \\in T_m} Q^{RT}_{t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本4.术语定义中明确“月度实时市场加权平均价：省内现货实时市场的月度所有时点的节点电价加权均价”，数学表达式准确反映了该加权平均逻辑。"
+            },
+            {
+                "description": "拟合后年度交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{annual,fit}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.3在价格浮动值计算公式中提到了“拟合后的年度交易按日历天数和电量分时段加权出清电价”，变量定义符合规则。"
+            },
+            {
+                "description": "月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{monthly,clr}_{m,i} \\geq 0,\\quad m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.3在价格浮动值计算公式中提到了“月度及各旬分时段集中交易（含集中竞价、滚动撮合）按日历天数和电量分时段加权出清电价”，变量定义符合规则。"
+            },
+            {
+                "description": "上月日前市场用户侧统一结算点电价各时段加权均价",
+                "type": "连续变量",
+                "math_expression": "P^{DA,prev}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.3在价格浮动值计算公式中提到了“上月日前市场用户侧统一结算点电价各时段加权均价”，变量定义符合规则。"
+            },
+            {
+                "description": "中长期价格参考权重α（暂定为0.9）",
+                "type": "连续变量",
+                "math_expression": "\\alpha = 0.9",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.3明确规定“α为中长期价格参考权重，暂定为0.9”，参数定义符合规则。"
+            },
+            {
+                "description": "零售用户上一年度月均用电量（套餐资质审核及销量核算依据）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg}_{u} \\geq 0,\\quad u \\in U",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.7和7.4.11中多次提到使用“上一年度月均用电量”作为约束和核算依据，变量定义符合规则。"
+            },
+            {
+                "description": "零售用户变压器合同容量",
+                "type": "连续变量",
+                "math_expression": "C^{transformer}_{u} \\geq 0,\\quad u \\in U\\ (\\text{MVA 或 MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.1在约定零售电量上限计算中提到了“零售用户变压器合同容量”，变量定义符合规则。"
+            },
+            {
+                "description": "标的月日历天数D_m",
+                "type": "离散变量",
+                "math_expression": "D_m \\in \\{28, 29, 30, 31\\},\\quad m \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.4.2.1在约定零售电量上限计算中提到了“标的月日历天数”，变量定义符合规则。"
+            },
+            {
+                "description": "月度定量扣减电量（现货模式下定量关系）",
+                "type": "连续变量",
+                "math_expression": "Q^{fixed\\_deduct}_{m} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.4在结算电量计算中提到了“月度定量电量”，变量定义符合规则。"
+            },
+            {
+                "description": "月度定比扣减比例（现货模式下定比关系）",
+                "type": "连续变量",
+                "math_expression": "\\rho^{deduct}_{m} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本9.4在结算电量计算中提到了“月度定比值”，变量定义符合规则。"
+            },
+            {
+                "description": "售电公司资产总额对应的年售电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{asset\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.1.4指出“售电公司可售电量应同时满足资产总额年售电量……限额”，变量定义符合规则。"
+            },
+            {
+                "description": "售电公司履约保障凭证对应的电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{perf\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.1.4指出“售电公司可售电量应同时满足……履约保障凭证计算的电量限额”，变量定义符合规则。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,LT}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本12.3.2在红利分享计算公式中明确定义了“P_虚拟电厂中长期净合约，月，h 为当月虚拟电厂运营商调节时段中长期合约结算均价”，变量定义符合规则。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,E}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本12.3.2在红利分享计算公式中明确定义了“P_虚拟电厂电能量，月，h 为当月虚拟电厂运营商调节时段批发市场电能量结算均价”，变量定义符合规则。"
+            },
+            {
+                "description": "当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h",
+                "type": "连续变量",
+                "math_expression": "Q^{VPP}_{u,m,h} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本12.3.2在红利分享计算公式中明确定义了“Q_零售用户，月，h 为当月虚拟电厂调节时段零售用户实际用电量”，变量定义符合规则。"
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）",
+                "type": "0-1变量",
+                "math_expression": "x^{type}_{k} \\in \\{0, 1\\},\\quad type \\in TYPE",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4条明确零售套餐分为基础价格套餐、组合价格套餐，并区分分时/非分时、约定电量/不约定电量等类型。用0-1变量表示套餐类型选择与规则一致。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电价（价格值）P_i,约定",
+                "type": "连续变量",
+                "math_expression": "P^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.2.2条规定电价参数可按24小时分时段设置，且价格值为零售套餐电价参数组成部分。该变量按月、时段定义约定电价，符合规则要求。"
+            },
+            {
+                "description": "零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）",
+                "type": "连续变量",
+                "math_expression": "P^{spread}_{k,m,i} \\in \\left[-0.12\\, P^{coal},\\ 0.12\\, P^{coal}\\right]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.4.4条规定价差值为固定值，且“无需分时设置”。该表达式按月各时段定义了价差值P^{spread}_{k,m,i}，与规则中不分时设置的要求不一致，因此不完全符合。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）",
+                "type": "连续变量",
+                "math_expression": "Q^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.4.2.1条规定仅分时段且约定电量套餐需要按月约定24个时段电量，非分时套餐暂不允许约定电量，且标的月约定总电量不得超过变压器合同容量×24×日历天数。该表达式只给出非负约束，未体现仅适用于分时约定电量套餐，也未体现总量上限约束。"
+            },
+            {
+                "description": "各月各时段正偏差免除比例λ_正偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{+}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.4.2.3和9.7.1规定正偏差免除比例为套餐约定参数，用于计算Q_{i约定上限}=Q_{i约定}(1+\\lambda_{正偏差免除比例})，并未要求按月各时段分别设置。该表达式设为各月各时段参数，粒度超出规则明示内容。"
+            },
+            {
+                "description": "各月各时段负偏差免除比例λ_负偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{-}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.4.2.3和9.7.1规定负偏差免除比例为套餐约定参数，用于计算Q_{i约定下限}=Q_{i约定}(1-\\lambda_{负偏差免除比例})，但未要求按月各时段单独设置。该表达式的索引维度比规则要求更细，缺少依据。"
+            },
+            {
+                "description": "各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{dev}_{k,m,i} \\in [0,\\ 5]\\ (\\text{元/MWh})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.4.2.3明确偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时。该表达式虽然满足范围要求，但按月各时段设置，未体现“固定价格值”属性，因此不完全符合。"
+            },
+            {
+                "description": "组合价格套餐中用户向上承担比例系数K_向上",
+                "type": "连续变量",
+                "math_expression": "K^{up}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.3和9.7.2规定组合价格套餐包含用户向上承担比例系数，用于浮动套餐高于基准套餐时的价差分配。取值设为[0,1]符合比例系数的数学含义。"
+            },
+            {
+                "description": "组合价格套餐中用户向下分成比例系数K_向下",
+                "type": "连续变量",
+                "math_expression": "K^{down}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.3和9.7.2规定组合价格套餐包含用户向下分成比例系数，用于浮动套餐低于基准套餐时的价差分享。取值设为[0,1]符合规则逻辑。"
+            },
+            {
+                "description": "零售套餐标的周期（交割起始月和交割终止月）",
+                "type": "离散变量",
+                "math_expression": "[m^{start}_{k},\\ m^{end}_{k}],\\quad m^{start}_{k},\\ m^{end}_{k} \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.5条明确零售套餐标的周期包括交割起始月和交割终止月，该离散变量表达与规则一致。"
+            },
+            {
+                "description": "零售套餐最大可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{max}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.6条明确套餐可设置最大购买月份数，用正整数表示符合规则要求。"
+            },
+            {
+                "description": "零售套餐最小可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{min}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.6条明确套餐可设置最小购买月份数，用正整数表示符合规则要求。"
+            },
+            {
+                "description": "零售套餐最大总计可售电量（套餐最大销量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.11条规定售电公司可设置零售套餐最大销量，即最大总计可售电量。以非负连续变量表示符合规则。"
+            },
+            {
+                "description": "用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,max}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.7条规定可设置用户上一年度月均电量最大约束。该参数定义与规则一致。"
+            },
+            {
+                "description": "用户月均电量最小约束（套餐限制购买用户上年度月均用电量下限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,min}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.7条规定可设置用户上一年度月均电量最小约束。该参数定义与规则一致。"
+            },
+            {
+                "description": "用户电压等级范围约束（套餐限制购买用户的电压等级范围）",
+                "type": "离散变量",
+                "math_expression": "V^{level}_{k} \\subseteq \\mathcal{V},\\quad \\mathcal{V} \\text{ 为电压等级离散集合}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.8条明确零售套餐可限制用户电压等级范围，电压等级本身属于离散集合，该表达合理。"
+            },
+            {
+                "description": "零售套餐是否允许执行中变更（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{chg}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.9条明确套餐可约定是否允许执行中变更，用0-1变量表示允许/不允许符合规则。"
+            },
+            {
+                "description": "零售套餐是否允许发起双边协商（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{nego}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.10条明确套餐可标识是否允许发起双边协商，用0-1变量表示符合规则。"
+            },
+            {
+                "description": "解约方式选择（违约金解约/限时无理由解约/双方协商解约）",
+                "type": "0-1变量",
+                "math_expression": "y^{exit}_{j} \\in \\{0, 1\\},\\quad j \\in \\{1,2,3\\},\\quad \\sum_{j} y^{exit}_{j} = 1",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.4.12条规定零售套餐中提供3种解约模式，但并未要求三者必须互斥且唯一选择；同时规则明确售电公司“可配置含限时无理由解约模式的套餐”，并允许合同未签订前两类条款时走双方协商解约。将三种方式设为必须且只能选一种，过于严格，不完全符合。"
+            },
+            {
+                "description": "违约度电价格P_解约价格（上限不超30元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{exit} \\in [0,\\ 30]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.12条及9.6.3条明确违约度电价格可由双方约定，且上限不超过30元/兆瓦时。该参数范围设置正确。"
+            },
+            {
+                "description": "限时无理由解约时限（暂不超过3天）",
+                "type": "离散变量",
+                "math_expression": "D^{exit} \\in \\{1, 2, 3\\}\\ (\\text{天})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.12条规定无理由解约时限暂不超过3天。用1至3天的离散变量表示符合规则。"
+            },
+            {
+                "description": "解约月数N_未履约",
+                "type": "离散变量",
+                "math_expression": "N^{unful} \\in \\mathbb{Z}_{\\geq 0}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.6.3条用户和售电公司解约费用公式均包含未履约月数N_{未履约}。用非负整数表示符合规则。"
+            },
+            {
+                "description": "综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{IES} \\in [0,\\ 50]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.4条规定存在综合能源服务合同时，可约定综合能源溢价，标准上限暂定50元/兆瓦时。该参数符合规则。"
+            },
+            {
+                "description": "虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）",
+                "type": "连续变量",
+                "math_expression": "K^{bonus} \\in \\{0.1, 0.2, \\ldots, 0.9\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第12.3.2条规定红利分享系数满足0<K<1且为0.1的整数倍。该离散取值集合与规则一致。"
+            },
+            {
+                "description": "零售用户各月各时段实际市场化用电量Q_i,实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m,i} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.7.1和9.7.2多处使用零售用户各时段市场化用电量Q_{i实际}进行结算计算。该变量定义符合规则。"
+            },
+            {
+                "description": "零售用户月度市场化实际用电量Q_实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m} = \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第9.6.3.2明确零售用户月度市场化实际用电量为“月度抄见电量按月扣减非市场化电量部分，加线、变损电量”；而该表达式仅简单等于各时段市场化用电量求和，未体现线损、变损以及按月扣减非市场化电量的规则，因此不完全符合。"
+            },
+            {
+                "description": "零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.7.1和9.7.2明确调平电量为零售用户月度市场化用电量（包括线、变损电量）与累计分时实际用电量之差。该表达式与规则一致。"
+            },
+            {
+                "description": "售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{s,m} = \\sum_{u \\in U_s} Q^{act,loss}_{u,m} - \\sum_{u \\in U_s} \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.6.3.2规定售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）之和与累计分时实际用电量之差。该表达式符合规则。"
+            },
+            {
+                "description": "中长期合约曲线分解电量（各时段）",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1条明确中长期合约曲线分解电量用于售电公司批发市场购电费结算。该变量设置符合规则。"
+            },
+            {
+                "description": "中长期合同约定价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1条明确中长期合约曲线分解电量按中长期合同约定价格结算。该参数定义符合规则。"
+            },
+            {
+                "description": "售电公司日前市场申报电量",
+                "type": "连续变量",
+                "math_expression": "Q^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第6.1.2和9.2.1要求售电公司具备日前负荷预测、报送分时需求曲线和报价信息能力，并在结算中使用日前市场申报电量。该变量符合规则。"
+            },
+            {
+                "description": "省内现货日前市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1和9.5明确日前市场统一结算点电价为售电公司结算电价之一。该参数定义符合规则。"
+            },
+            {
+                "description": "省内现货实时市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1和9.5明确实时市场统一结算点电价为售电公司结算电价之一。该参数定义符合规则。"
+            },
+            {
+                "description": "省内现货月度实时市场加权平均价",
+                "type": "连续变量",
+                "math_expression": "P^{RT,avg}_{m} = \\frac{\\sum_{t \\in T_m} P^{RT}_{t} \\cdot Q^{RT}_{t}}{\\sum_{t \\in T_m} Q^{RT}_{t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4条定义月度实时市场加权平均价为省内现货实时市场月度所有时点节点电价加权均价。该表达式使用电量加权平均，符合定义。"
+            },
+            {
+                "description": "拟合后年度交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{annual,fit}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.2.3给出了价格浮动值计算中“拟合后的年度交易分时段加权出清电价”。该参数设置符合规则。"
+            },
+            {
+                "description": "月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{monthly,clr}_{m,i} \\geq 0,\\quad m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.2.3明确价格浮动值计算涉及月度及各旬分时段集中交易按日历天数和电量分时段加权出清电价。该参数符合规则。"
+            },
+            {
+                "description": "上月日前市场用户侧统一结算点电价各时段加权均价",
+                "type": "连续变量",
+                "math_expression": "P^{DA,prev}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.2.3价格浮动值公式1中明确使用“上月日前市场用户侧统一结算点电价各时段加权均价”。该参数定义符合规则。"
+            },
+            {
+                "description": "中长期价格参考权重α（暂定为0.9）",
+                "type": "连续变量",
+                "math_expression": "\\alpha = 0.9",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.2.3价格浮动值公式中明确规定中长期价格参考权重α暂定为0.9。该参数表达完全一致。"
+            },
+            {
+                "description": "零售用户上一年度月均用电量（套餐资质审核及销量核算依据）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg}_{u} \\geq 0,\\quad u \\in U",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.7和7.4.11明确上一年度月均用电量用于套餐购买资格限制及套餐最大销量测算依据。该参数符合规则。"
+            },
+            {
+                "description": "零售用户变压器合同容量",
+                "type": "连续变量",
+                "math_expression": "C^{transformer}_{u} \\geq 0,\\quad u \\in U\\ (\\text{MVA 或 MW})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第7.4.2.1规定约定总电量上限为“变压器合同容量×24×标的月日历天数”，说明变压器合同容量是明确的容量口径。该表达式写为“MVA或MW”存在单位口径不确定性，可能影响电量上限计算，因此不完全符合。"
+            },
+            {
+                "description": "标的月日历天数D_m",
+                "type": "离散变量",
+                "math_expression": "D_m \\in \\{28, 29, 30, 31\\},\\quad m \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.4.2.1和7.4.2.3多处使用标的月日历天数进行约定电量上限和价格拟合计算。该参数定义符合规则。"
+            },
+            {
+                "description": "月度定量扣减电量（现货模式下定量关系）",
+                "type": "连续变量",
+                "math_expression": "Q^{fixed\\_deduct}_{m} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.4明确现货模式下存在定量扣减关系，并给出各时段扣减定量电量与月度定量电量关系。该月度参数符合规则。"
+            },
+            {
+                "description": "月度定比扣减比例（现货模式下定比关系）",
+                "type": "连续变量",
+                "math_expression": "\\rho^{deduct}_{m} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.4规定各时段扣减定比电量=各时段抄见电量×月度定比值，因此需要月度定比扣减比例参数。其取值在[0,1]合理。"
+            },
+            {
+                "description": "售电公司资产总额对应的年售电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{asset\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.1.4规定售电公司可售电量应满足资产总额年售电量限额约束。该参数定义符合规则。"
+            },
+            {
+                "description": "售电公司履约保障凭证对应的电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{perf\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.1.4规定售电公司可售电量还应满足履约保障凭证计算的电量限额。该参数定义符合规则。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,LT}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第12.3.2红利分享公式明确包含虚拟电厂运营商调节时段中长期净合约结算均价。该参数定义符合规则。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,E}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第12.3.2红利分享公式明确包含虚拟电厂运营商调节时段批发市场电能量结算均价。该参数定义符合规则。"
+            },
+            {
+                "description": "当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h",
+                "type": "连续变量",
+                "math_expression": "Q^{VPP}_{u,m,h} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第12.3.2红利分享公式明确使用当月虚拟电厂调节时段零售用户实际用电量。该变量定义符合规则。"
+            }
+        ]
+    },
+    "claude": "```json\n{\n  \"variables_and_parameters\": [\n    {\n      \"description\": \"零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）\",\n      \"type\": \"0-1变量\",\n      \"math_expression\": \"x^{type}_{k} \\\\in \\\\{0, 1\\\\},\\\\quad type \\\\in TYPE\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4节明确零售套餐分为基础价格套餐和组合价格套餐，电价参数分为分时和非分时，电量参数分为约定电量和不约定电量，使用0-1变量表示类型选择符合规则描述。\"\n    },\n    {\n      \"description\": \"零售套餐各月各时段约定电价（价格值）P_i,约定\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{contract}_{k,m,i} \\\\geq 0,\\\\quad k \\\\in K,\\\\ m \\\\in M,\\\\ i \\\\in I\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.2节规定电价参数按24个小时划分的分时段或不分时电价参数，约定电价为非负连续变量，数学表达式与规则一致。\"\n    },\n    {\n      \"description\": \"零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{spread}_{k,m,i} \\\\in \\\\left[-0.12\\\\, P^{coal},\\\\ 0.12\\\\, P^{coal}\\\\right]\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.4节规定价差值为固定值，上下限为燃煤基准电价×(±12%)，且无需分时设置。但数学表达式中含有时段下标i，与规则\"无需分时设置\"的要求不符，价差值不应带时段维度。\"\n    },\n    {\n      \"description\": \"零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{contract}_{k,m,i} \\\\geq 0,\\\\quad k \\\\in K,\\\\ m \\\\in M,\\\\ i \\\\in I\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.2.1节规定约定总电量不得超过变压器合同容量×24×标的月日历天数，且非分时段套餐暂不允许约定电量，即Q^{contract}_{k,m,i}仅对分时套餐有意义，数学表达式缺少对非分时套餐约定电量为零的约束说明，不完全符合规则要求。\"\n    },\n    {\n      \"description\": \"各月各时段正偏差免除比例λ_正偏差免除比例\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\lambda^{+}_{k,m,i} \\\\in [0, 1]\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.2.3节及9.7.1节规定偏差免除比例由售电公司与零售用户自行配置，属于套餐级参数，与套餐k相关，但规则中偏差免除比例未明确需按月（m）和时段（i）分别设定，数学表达式中含月份和时段下标，超出规则描述的范围，不完全符合。\"\n    },\n    {\n      \"description\": \"各月各时段负偏差免除比例λ_负偏差免除比例\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\lambda^{-}_{k,m,i} \\\\in [0, 1]\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"与正偏差免除比例同理，规则第7.4.2.3节及9.7.1节规定偏差免除比例为套餐级参数，未要求按月（m）和时段（i）分别设定，数学表达式含月份和时段下标，超出规则描述范围，不完全符合。\"\n    },\n    {\n      \"description\": \"各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{dev}_{k,m,i} \\\\in [0,\\\\ 5]\\\\ (\\\\text{元/MWh})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.2.3节规定偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时。规则未要求偏差电价按月（m）分别设定，数学表达式含月份下标m，超出规则描述范围，不完全符合。\"\n    },\n    {\n      \"description\": \"组合价格套餐中用户向上承担比例系数K_向上\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"K^{up}_{k} \\\\in [0, 1]\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.3节规定用户向上承担比例系数是浮动套餐综合电价高于基准套餐时用户承担差价部分的权重系数，属于组合价格套餐级参数，表达式合理。\"\n    },\n    {\n      \"description\": \"组合价格套餐中用户向下分成比例系数K_向下\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"K^{down}_{k} \\\\in [0, 1]\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.3节规定用户向下分成比例系数是浮动套餐综合电价低于基准套餐时用户分享差价部分的权重系数，属于组合价格套餐级参数，表达式合理。\"\n    },\n    {\n      \"description\": \"零售套餐标的周期（交割起始月和交割终止月）\",\n      \"type\": \"离散变量\",\n      \"math_expression\": \"[m^{start}_{k},\\\\ m^{end}_{k}],\\\\quad m^{start}_{k},\\\\ m^{end}_{k} \\\\in M\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.5节规定零售套餐标的周期包括交割起始月和交割终止月，以自然月为单位，属于离散变量，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"零售套餐最大可购买月份数\",\n      \"type\": \"离散变量\",\n      \"math_expression\": \"N^{max}_{k} \\\\in \\\\mathbb{Z}^{+}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.6节规定最大购买月份数为售电公司对零售用户可购买周期的上限约束，同时规则第7.1.2节规定零售合约签订周期不超过1年（即不超过12个月），数学表达式未体现上限不超过12个月的约束，不完全符合。\"\n    },\n    {\n      \"description\": \"零售套餐最小可购买月份数\",\n      \"type\": \"离散变量\",\n      \"math_expression\": \"N^{min}_{k} \\\\in \\\\mathbb{Z}^{+}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.6节规定最小购买月份数为售电公司对零售用户可购买周期的下限约束，同时规则第7.1.2节规定零售合约签订周期不低于1个月，数学表达式未体现下限不低于1个月的约束，不完全符合。\"\n    },\n    {\n      \"description\": \"零售套餐最大总计可售电量（套餐最大销量）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{cap}_{k} \\\\geq 0\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.11节规定售电公司针对零售套餐最大总计可售电量进行限制，为套餐级非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\bar{Q}^{avg,max}_{k} \\\\geq 0\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.7节规定用户月均电量最大约束是对购买该套餐的零售用户上一年度月均电量的上限限制，为套餐级非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"用户月均电量最小约束（套餐限制购买用户上年度月均用电量下限）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\bar{Q}^{avg,min}_{k} \\\\geq 0\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.7节规定用户月均电量最小约束是对购买该套餐的零售用户上一年度月均电量的下限限制，为套餐级非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"用户电压等级范围约束（套餐限制购买用户的电压等级范围）\",\n      \"type\": \"离散变量\",\n      \"math_expression\": \"V^{level}_{k} \\\\subseteq \\\\mathcal{V},\\\\quad \\\\mathcal{V} \\\\text{ 为电压等级离散集合}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.8节规定用户电压等级范围是对购买套餐用户电压等级的限制，电压等级为离散集合，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"零售套餐是否允许执行中变更（0-1参数）\",\n      \"type\": \"0-1变量\",\n      \"math_expression\": \"\\\\delta^{chg}_{k} \\\\in \\\\{0, 1\\\\}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.9节规定套餐中含是否允许执行中变更的约定参数，用0-1变量表示合理，与规则一致。\"\n    },\n    {\n      \"description\": \"零售套餐是否允许发起双边协商（0-1参数）\",\n      \"type\": \"0-1变量\",\n      \"math_expression\": \"\\\\delta^{nego}_{k} \\\\in \\\\{0, 1\\\\}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.10节规定套餐中含是否允许发起双边议价的标识参数，用0-1变量表示合理，与规则一致。\"\n    },\n    {\n      \"description\": \"解约方式选择（违约金解约/限时无理由解约/双方协商解约）\",\n      \"type\": \"0-1变量\",\n      \"math_expression\": \"y^{exit}_{j} \\\\in \\\\{0, 1\\\\},\\\\quad j \\\\in \\\\{1,2,3\\\\},\\\\quad \\\\sum_{j} y^{exit}_{j} = 1\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.12节规定提供3种解约模式，但售电公司可配置含限时无理由解约模式的套餐，并非每套套餐必须且只能选择一种解约模式，多种解约方式可并存（如套餐可同时约定违约金解约，也可不含限时无理由解约）。数学表达式中∑y=1的约束意味着只能选一种，与规则允许多种解约方式共存的实际不符，不完全符合。\"\n    },\n    {\n      \"description\": \"违约度电价格P_解约价格（上限不超30元/兆瓦时）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{exit} \\\\in [0,\\\\ 30]\\\\ (\\\\text{元/MWh})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.12节规定违约金标准上限不超30元/兆瓦时，为非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"限时无理由解约时限（暂不超过3天）\",\n      \"type\": \"离散变量\",\n      \"math_expression\": \"D^{exit} \\\\in \\\\{1, 2, 3\\\\}\\\\ (\\\\text{天})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.12节规定无理由解约时限暂不超过3天，为正整数离散变量，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"解约月数N_未履约\",\n      \"type\": \"离散变量\",\n      \"math_expression\": \"N^{unful} \\\\in \\\\mathbb{Z}_{\\\\geq 0}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.6.3.1节解约费用公式中N_未履约为解约月数，为非负整数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{IES} \\\\in [0,\\\\ 50]\\\\ (\\\\text{元/MWh})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.4节规定售电公司与零售用户存在综合能源服务合同时可约定综合能源溢价，标准上限暂定为50元/兆瓦时，为非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"K^{bonus} \\\\in \\\\{0.1, 0.2, \\\\ldots, 0.9\\\\}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第12.3.2节规定红利分享系数0<K<1且为0.1的整数倍，取值集合为{0.1,0.2,...,0.9}，属于离散集合，类型应为离散变量而非连续变量，不完全符合。\"\n    },\n    {\n      \"description\": \"零售用户各月各时段实际市场化用电量Q_i,实际\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{act}_{u,m,i} \\\\geq 0,\\\\quad u \\\\in U,\\\\ m \\\\in M,\\\\ i \\\\in I\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.7.1节中Q_{i,实际}为零售用户全月i时段市场化用电量，为非负连续变量，按用户u、月份m、时段i索引，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"零售用户月度市场化实际用电量Q_实际\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{act}_{u,m} = \\\\sum_{i \\\\in I} Q^{act}_{u,m,i}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第9.6.3.2节规定零售用户月度市场化实际用电量为月度抄见电量按月扣减非市场化电量部分，加线、变损电量，并非仅为各时段用电量简单加总。数学表达式未体现扣减非市场化电量及加线变损的计算逻辑，不完全符合规则。\"\n    },\n    {\n      \"description\": \"零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\\\sum_{i \\\\in I} Q^{act}_{u,m,i}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.7.1节及9.6.3.2节规定调平电量为零售用户月度市场化用电量（包括线、变损电量）与累计分时实际用电量之差，数学表达式用Q^{act,loss}_{u,m}表示含线变损的月度市场化用电量，与规则定义一致。\"\n    },\n    {\n      \"description\": \"售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{bal}_{s,m} = \\\\sum_{u \\\\in U_s} Q^{act,loss}_{u,m} - \\\\sum_{u \\\\in U_s} \\\\sum_{i \\\\in I} Q^{act}_{u,m,i}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.6.3.2节规定售电公司月度调平电量为代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差的汇总，数学表达式与规则定义一致。\"\n    },\n    {\n      \"description\": \"中长期合约曲线分解电量（各时段）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{LT}_{t} \\\\geq 0,\\\\quad t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.2.1节规定中长期合约曲线分解电量按照中长期合同约定价格结算，为各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"中长期合同约定价格\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{LT}_{t} \\\\geq 0,\\\\quad t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.2.1节规定中长期合约曲线分解电量按照中长期合同约定价格结算，约定价格为各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"售电公司日前市场申报电量\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{DA}_{t} \\\\geq 0,\\\\quad t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.2.1节规定日前市场申报电量与中长期合约曲线分解电量的偏差部分按日前市场统一结算点电价结算，售电公司日前申报电量为各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"省内现货日前市场统一结算点电价\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{DA}_{t} \\\\geq 0,\\\\quad t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.5节及9.2.1节均提及省内现货日前市场统一结算点电价，为各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"省内现货实时市场统一结算点电价\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{RT}_{t} \\\\geq 0,\\\\quad t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.5节及9.2.1节均提及省内现货实时市场统一结算点电价，为各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"省内现货月度实时市场加权平均价\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{RT,avg}_{m} = \\\\frac{\\\\sum_{t \\\\in T_m} P^{RT}_{t} \\\\cdot Q^{RT}_{t}}{\\\\sum_{t \\\\in T_m} Q^{RT}_{t}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第4节术语定义及9.2.1节规定月度实时市场加权平均价为省内现货实时市场月度所有时点节点电价加权均价，数学表达式以实时市场时点电量加权计算，与规则定义一致。\"\n    },\n    {\n      \"description\": \"拟合后年度交易分时段加权出清电价（用于价格浮动值计算）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{annual,fit}_{i} \\\\geq 0,\\\\quad i \\\\in I\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.3节价格浮动值计算公式中涉及拟合后年度交易按日历天数和电量分时段加权出清电价，为各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{monthly,clr}_{m,i} \\\\geq 0,\\\\quad m \\\\in M,\\\\ i \\\\in I\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.3节价格浮动值计算公式中涉及月度及各旬分时段集中交易按日历天数和电量分时段加权出清电价，为各月各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"上月日前市场用户侧统一结算点电价各时段加权均价\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{DA,prev}_{i} \\\\geq 0,\\\\quad i \\\\in I\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.3节价格浮动值公式1中包含上月日前市场用户侧统一结算点电价各时段加权均价，为各时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"中长期价格参考权重α（暂定为0.9）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\alpha = 0.9\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.3节明确规定中长期价格参考权重α暂定为0.9，为固定参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"零售用户上一年度月均用电量（套餐资质审核及销量核算依据）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\bar{Q}^{avg}_{u} \\\\geq 0,\\\\quad u \\\\in U\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.7节、7.4.11节规定套餐审核和销量核算使用用户上一年度月均用电量，为用户级非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"零售用户变压器合同容量\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"C^{transformer}_{u} \\\\geq 0,\\\\quad u \\\\in U\\\\ (\\\\text{MVA 或 MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.1节规定约定总电量不得超过变压器合同容量×24×标的月日历天数，变压器合同容量为用户级非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"标的月日历天数D_m\",\n      \"type\": \"离散变量\",\n      \"math_expression\": \"D_m \\\\in \\\\{28, 29, 30, 31\\\\},\\\\quad m \\\\in M\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.1节规定约定总电量不得超过变压器合同容量×24×标的月日历天数，日历天数为各月离散参数，取值为28/29/30/31，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"月度定量扣减电量（现货模式下定量关系）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{fixed\\\\_deduct}_{m} \\\\geq 0\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.4节规定现货模式下各时段扣减定量电量=月度定量电量/(核算周期实际天数×96)，月度定量电量为非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"月度定比扣减比例（现货模式下定比关系）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\rho^{deduct}_{m} \\\\in [0, 1]\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.4节规定各时段扣减定比电量=各时段抄见电量×月度定比值，月度定比值为[0,1]范围内连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"售电公司资产总额对应的年售电量限额\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{asset\\\\_cap}_{s} \\\\geq 0,\\\\quad s \\\\in S\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.1.4节规定售电公司可售电量应同时满足资产总额年售电量限额，为售电公司级非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"售电公司履约保障凭证对应的电量限额\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{perf\\\\_cap}_{s} \\\\geq 0,\\\\quad s \\\\in S\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.1.4节规定售电公司可售电量应同时满足履约保障凭证计算的电量限额，为售电公司级非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{VPP,LT}_{m,h} \\\\geq 0,\\\\quad m \\\\in M,\\\\ h \\\\in H\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第12.3.2节红利分享公式中P_虚拟电厂中长期净合约,月,h为当月虚拟电厂运营商调节时段中长期合约结算均价，为各月各调节时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{VPP,E}_{m,h} \\\\geq 0,\\\\quad m \\\\in M,\\\\ h \\\\in H\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第12.3.2节红利分享公式中P_虚拟电厂电能量,月,h为当月虚拟电厂运营商调节时段批发市场电能量结算均价，为各月各调节时段非负连续参数，表达式与规则一致。\"\n    },\n    {\n      \"description\": \"当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{VPP}_{u,m,h} \\\\geq 0,\\\\quad u \\\\in U,\\\\ m \\\\in M,\\\\ h \\\\in H\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第12.3.2节红利分享公式中Q_零售用户,月,h为当月虚拟电厂调节时段零售用户实际用电量，为各用户各月各调节时段非负连续参数，表达式与规则一致。\"\n    }\n  ]\n}\n```",
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）",
+                "type": "0-1变量",
+                "math_expression": "x^{type}_{k} \\in \\{0, 1\\},\\quad type \\in TYPE",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4中零售套餐分为基础价格套餐、组合价格套餐两类，同时按分时/非分时、约定电量/不约定电量划分类型的规定，采用0-1变量表征选择逻辑正确。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电价（价格值）P_i,约定",
+                "type": "连续变量",
+                "math_expression": "P^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.2中电价参数包含分时段约定电价的规定，电价为非负连续值设定正确。"
+            },
+            {
+                "description": "零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）",
+                "type": "连续变量",
+                "math_expression": "P^{spread}_{k,m,i} \\in \\left[-0.12\\, P^{coal},\\ 0.12\\, P^{coal}\\right]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.4中价差值为固定值，上下限为燃煤基准电价×±12%的约束要求。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）",
+                "type": "连续变量",
+                "math_expression": "Q^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.1中分时段套餐类型按月需约定24个时段对应电量的要求，电量为非负连续值设定正确。"
+            },
+            {
+                "description": "各月各时段正偏差免除比例λ_正偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{+}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.3中售电公司与零售用户可自行配置正偏差免除比例的规定，取值范围[0,1]正确。"
+            },
+            {
+                "description": "各月各时段负偏差免除比例λ_负偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{-}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.3中售电公司与零售用户可自行配置负偏差免除比例的规定，取值范围[0,1]正确。"
+            },
+            {
+                "description": "各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{dev}_{k,m,i} \\in [0,\\ 5]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.3中偏差电量电价参数参考范围为0-5元/兆瓦时的约束要求。"
+            },
+            {
+                "description": "组合价格套餐中用户向上承担比例系数K_向上",
+                "type": "连续变量",
+                "math_expression": "K^{up}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.3中组合价格套餐用户向上承担比例系数的定义，取值范围[0,1]符合逻辑要求。"
+            },
+            {
+                "description": "组合价格套餐中用户向下分成比例系数K_向下",
+                "type": "连续变量",
+                "math_expression": "K^{down}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.3中组合价格套餐用户向下分成比例系数的定义，取值范围[0,1]符合逻辑要求。"
+            },
+            {
+                "description": "零售套餐标的周期（交割起始月和交割终止月）",
+                "type": "离散变量",
+                "math_expression": "[m^{start}_{k},\\ m^{end}_{k}],\\quad m^{start}_{k},\\ m^{end}_{k} \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.5中零售套餐标的周期包含交割起始月和交割终止月的规定，采用离散月份变量设定正确。"
+            },
+            {
+                "description": "零售套餐最大可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{max}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.6中零售套餐最大可购买月份数的约束要求，采用正整数离散变量设定正确。"
+            },
+            {
+                "description": "零售套餐最小可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{min}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.6中零售套餐最小可购买月份数的约束要求，采用正整数离散变量设定正确。"
+            },
+            {
+                "description": "零售套餐最大总计可售电量（套餐最大销量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.11中零售套餐最大总计可售电量的约束要求，非负连续值设定正确。"
+            },
+            {
+                "description": "用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,max}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.7中零售套餐针对购买用户上一年度月均电量设置上限约束的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "用户月均电量最小约束（套餐限制购买用户上年度月均用电量下限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,min}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.7中零售套餐针对购买用户上一年度月均电量设置下限约束的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "用户电压等级范围约束（套餐限制购买用户的电压等级范围）",
+                "type": "离散变量",
+                "math_expression": "V^{level}_{k} \\subseteq \\mathcal{V},\\quad \\mathcal{V} \\text{ 为电压等级离散集合}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.8中零售套餐针对购买用户设置电压等级范围限制的规定，采用离散电压等级集合子集设定正确。"
+            },
+            {
+                "description": "零售套餐是否允许执行中变更（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{chg}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.9中零售套餐可约定是否允许执行中变更参数的规定，采用0-1变量表征是/否逻辑正确。"
+            },
+            {
+                "description": "零售套餐是否允许发起双边协商（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{nego}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.10中零售套餐可约定是否允许发起双边协商的规定，采用0-1变量表征是/否逻辑正确。"
+            },
+            {
+                "description": "解约方式选择（违约金解约/限时无理由解约/双方协商解约）",
+                "type": "0-1变量",
+                "math_expression": "y^{exit}_{j} \\in \\{0, 1\\},\\quad j \\in \\{1,2,3\\},\\quad \\sum_{j} y^{exit}_{j} = 1",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.12中零售套餐提供违约金解约、限时无理由解约、双方协商解约3种解约模式的规定，采用三选一0-1变量组合设定正确。"
+            },
+            {
+                "description": "违约度电价格P_解约价格（上限不超30元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{exit} \\in [0,\\ 30]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.12.1中违约度电价格上限不超过30元/兆瓦时的约束要求。"
+            },
+            {
+                "description": "限时无理由解约时限（暂不超过3天）",
+                "type": "离散变量",
+                "math_expression": "D^{exit} \\in \\{1, 2, 3\\}\\ (\\text{天})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.12.2中限时无理由解约时限暂不超过3天的约束要求，离散取值1/2/3天正确。"
+            },
+            {
+                "description": "解约月数N_未履约",
+                "type": "离散变量",
+                "math_expression": "N^{unful} \\in \\mathbb{Z}_{\\geq 0}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.6.3.1中解约月数为未履约月份数的定义，非负离散整数设定正确。"
+            },
+            {
+                "description": "综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{IES} \\in [0,\\ 50]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.4中存在综合能源服务合同时综合能源溢价标准上限暂定为50元/兆瓦时的约束要求。"
+            },
+            {
+                "description": "虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）",
+                "type": "连续变量",
+                "math_expression": "K^{bonus} \\in \\{0.1, 0.2, \\ldots, 0.9\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则12.3.2中虚拟电厂板块零售用户红利分享系数满足0<K<1且为0.1整数倍的约束要求。"
+            },
+            {
+                "description": "零售用户各月各时段实际市场化用电量Q_i,实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m,i} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.4中零售用户分时段市场化实际用电量为结算电量依据的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "零售用户月度市场化实际用电量Q_实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m} = \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.4中零售用户月度市场化实际用电量为全月各时段市场化用电量之和的规定，计算公式正确。"
+            },
+            {
+                "description": "零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.4中零售用户月度调平电量为月度市场化用电量（含线、变损）与累计分时实际用电量之差的定义，计算公式正确。"
+            },
+            {
+                "description": "售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{s,m} = \\sum_{u \\in U_s} Q^{act,loss}_{u,m} - \\sum_{u \\in U_s} \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.6.3.2中售电公司月度调平电量为所代理零售用户调平电量之和的定义，计算公式正确。"
+            },
+            {
+                "description": "中长期合约曲线分解电量（各时段）",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.2.1中售电公司批发市场结算涉及中长期合约曲线分解电量的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "中长期合同约定价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.2.1中长期合约曲线分解电量按照中长期合同约定价格结算的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "售电公司日前市场申报电量",
+                "type": "连续变量",
+                "math_expression": "Q^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.2.1中售电公司日前市场申报电量参与偏差结算的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "省内现货日前市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.5中省内现货日前市场统一结算点电价为批发市场结算电价类型的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "省内现货实时市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.5中省内现货实时市场统一结算点电价为批发市场结算电价类型的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "省内现货月度实时市场加权平均价",
+                "type": "连续变量",
+                "math_expression": "P^{RT,avg}_{m} = \\frac{\\sum_{t \\in T_m} P^{RT}_{t} \\cdot Q^{RT}_{t}}{\\sum_{t \\in T_m} Q^{RT}_{t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则术语定义中月度实时市场加权平均价为省内现货实时市场月度所有时点节点电价加权均价的规定，计算公式正确。"
+            },
+            {
+                "description": "拟合后年度交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{annual,fit}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.3中价格浮动值计算需采用拟合后的年度交易分时段加权出清电价的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{monthly,clr}_{m,i} \\geq 0,\\quad m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.3中价格浮动值计算需采用月度及各旬分时段集中竞价交易分时段加权出清电价的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "上月日前市场用户侧统一结算点电价各时段加权均价",
+                "type": "连续变量",
+                "math_expression": "P^{DA,prev}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.3中价格浮动值计算需采用上月日前市场用户侧统一结算点电价各时段加权均价的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "中长期价格参考权重α（暂定为0.9）",
+                "type": "连续变量",
+                "math_expression": "\\alpha = 0.9",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.3中价格浮动值计算所用中长期价格参考权重α暂定为0.9的规定。"
+            },
+            {
+                "description": "零售用户上一年度月均用电量（套餐资质审核及销量核算依据）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg}_{u} \\geq 0,\\quad u \\in U",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.7、7.4.11中零售用户上一年度月均用电量作为套餐资质审核、销量核算依据的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "零售用户变压器合同容量",
+                "type": "连续变量",
+                "math_expression": "C^{transformer}_{u} \\geq 0,\\quad u \\in U\\ (\\text{MVA 或 MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.1中标的月约定总电量上限采用变压器合同容量计算的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "标的月日历天数D_m",
+                "type": "离散变量",
+                "math_expression": "D_m \\in \\{28, 29, 30, 31\\},\\quad m \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.4.2.1中约定电量上限计算采用标的月日历天数的规定，离散取值28/29/30/31正确。"
+            },
+            {
+                "description": "月度定量扣减电量（现货模式下定量关系）",
+                "type": "连续变量",
+                "math_expression": "Q^{fixed\\_deduct}_{m} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.4中现货模式下用户定量扣减电量的计算规定，非负连续值设定正确。"
+            },
+            {
+                "description": "月度定比扣减比例（现货模式下定比关系）",
+                "type": "连续变量",
+                "math_expression": "\\rho^{deduct}_{m} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则9.4中现货模式下用户定比扣减比例的计算规定，取值范围[0,1]正确。"
+            },
+            {
+                "description": "售电公司资产总额对应的年售电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{asset\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.1.4中售电公司可售电量需满足资产总额对应的年售电量限额的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "售电公司履约保障凭证对应的电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{perf\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则7.1.4中售电公司可售电量需满足履约保障凭证计算的电量限额的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,LT}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则12.3.2中虚拟电厂零售用户红利计算需采用调节时段中长期合约结算均价的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,E}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则12.3.2中虚拟电厂零售用户红利计算需采用调节时段批发市场电能量结算均价的规定，非负连续值设定正确。"
+            },
+            {
+                "description": "当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h",
+                "type": "连续变量",
+                "math_expression": "Q^{VPP}_{u,m,h} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则12.3.2中虚拟电厂零售用户红利计算需采用调节时段零售用户实际用电量的规定，非负连续值设定正确。"
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）",
+                "type": "0-1变量",
+                "math_expression": "x^{type}_{k} \\in \\{0, 1\\},\\quad type \\in TYPE",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.1和7.4.2定义了零售套餐分为基础价格套餐和组合价格套餐，并区分分时/非分时、约定电量/不约定电量类型。该变量用于选择套餐类型，符合规则。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电价（价格值）P_i,约定",
+                "type": "连续变量",
+                "math_expression": "P^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.2定义了电价参数，包括分时段或不分时段的价格值。该变量表示约定电价，符合规则。"
+            },
+            {
+                "description": "零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）",
+                "type": "连续变量",
+                "math_expression": "P^{spread}_{k,m,i} \\in \\left[-0.12\\, P^{coal},\\ 0.12\\, P^{coal}\\right]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.4规定价差值为固定值，上下限为燃煤基准电价×(±12%)。该变量定义和约束符合规则。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）",
+                "type": "连续变量",
+                "math_expression": "Q^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1规定，对于约定零售电量的套餐，需约定24个时段对应电量。该变量表示约定电量，符合规则。"
+            },
+            {
+                "description": "各月各时段正偏差免除比例λ_正偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{+}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3提到售电公司与零售用户自行配置正负偏差免除比例。该变量表示正偏差免除比例，符合规则。"
+            },
+            {
+                "description": "各月各时段负偏差免除比例λ_负偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{-}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3提到售电公司与零售用户自行配置正负偏差免除比例。该变量表示负偏差免除比例，符合规则。"
+            },
+            {
+                "description": "各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{dev}_{k,m,i} \\in [0,\\ 5]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3规定偏差电量价格参考范围为0-5元/兆瓦时。该变量定义和范围符合规则。"
+            },
+            {
+                "description": "组合价格套餐中用户向上承担比例系数K_向上",
+                "type": "连续变量",
+                "math_expression": "K^{up}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3定义了用户向上承担比例系数，用于计算最终月度零售结算电价。该变量表示该系数，符合规则。"
+            },
+            {
+                "description": "组合价格套餐中用户向下分成比例系数K_向下",
+                "type": "连续变量",
+                "math_expression": "K^{down}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3定义了用户向下分成比例系数，用于计算最终月度零售结算电价。该变量表示该系数，符合规则。"
+            },
+            {
+                "description": "零售套餐标的周期（交割起始月和交割终止月）",
+                "type": "离散变量",
+                "math_expression": "[m^{start}_{k},\\ m^{end}_{k}],\\quad m^{start}_{k},\\ m^{end}_{k} \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.5定义了零售套餐标的周期，包括交割起始月和交割终止月。该变量表示标的周期，符合规则。"
+            },
+            {
+                "description": "零售套餐最大可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{max}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6定义了最大/小购买月份数，是对零售用户可购买周期的限制。该变量表示最大可购买月份数，符合规则。"
+            },
+            {
+                "description": "零售套餐最小可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{min}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6定义了最大/小购买月份数，是对零售用户可购买周期的限制。该变量表示最小可购买月份数，符合规则。"
+            },
+            {
+                "description": "零售套餐最大总计可售电量（套餐最大销量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.11定义了零售套餐最大销量，是对售电公司可售电量的限制。该变量表示最大总计可售电量，符合规则。"
+            },
+            {
+                "description": "用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,max}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7定义了用户月均电量最大/小约束，是对购买套餐的零售用户上一年度月均电量的限制。该变量表示最大约束，符合规则。"
+            },
+            {
+                "description": "用户月均电量最小约束（套餐限制购买用户上一年度月均用电量下限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,min}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7定义了用户月均电量最大/小约束，是对购买套餐的零售用户上一年度月均电量的限制。该变量表示最小约束，符合规则。"
+            },
+            {
+                "description": "用户电压等级范围约束（套餐限制购买用户的电压等级范围）",
+                "type": "离散变量",
+                "math_expression": "V^{level}_{k} \\subseteq \\mathcal{V},\\quad \\mathcal{V} \\text{ 为电压等级离散集合}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.8定义了用户电压等级范围，是对购买套餐的零售用户的电压等级限制。该变量表示电压等级范围约束，符合规则。"
+            },
+            {
+                "description": "零售套餐是否允许执行中变更（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{chg}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.9定义了是否允许执行中变更参数，是零售套餐的关键条款。该变量表示是否允许变更，符合规则。"
+            },
+            {
+                "description": "零售套餐是否允许发起双边协商（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{nego}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.10定义了是否允许发起双边协商，是零售套餐的关键条款。该变量表示是否允许发起双边协商，符合规则。"
+            },
+            {
+                "description": "解约方式选择（违约金解约/限时无理由解约/双方协商解约）",
+                "type": "0-1变量",
+                "math_expression": "y^{exit}_{j} \\in \\{0, 1\\},\\quad j \\in \\{1,2,3\\},\\quad \\sum_{j} y^{exit}_{j} = 1",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12定义了三种解约方式：违约金解约、限时无理由解约、双方协商解约。该变量用于选择解约方式，符合规则。"
+            },
+            {
+                "description": "违约度电价格P_解约价格（上限不超30元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{exit} \\in [0,\\ 30]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12规定违约金解约的违约度电价格上限不超30元/兆瓦时。该变量定义和约束符合规则。"
+            },
+            {
+                "description": "限时无理由解约时限（暂不超过3天）",
+                "type": "离散变量",
+                "math_expression": "D^{exit} \\in \\{1, 2, 3\\}\\ (\\text{天})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12规定限时无理由解约的时限暂不超过3天。该变量定义和取值范围符合规则。"
+            },
+            {
+                "description": "解约月数N_未履约",
+                "type": "离散变量",
+                "math_expression": "N^{unful} \\in \\mathbb{Z}_{\\geq 0}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.1和9.6.3.2在解约费用计算中使用了未履约月数N_未履约。该变量表示解约月数，符合规则。"
+            },
+            {
+                "description": "综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{IES} \\in [0,\\ 50]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.4规定，存在综合能源服务合同时，可提交综合能源溢价，标准上限暂定为50元/兆瓦时。该变量定义和约束符合规则。"
+            },
+            {
+                "description": "虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）",
+                "type": "连续变量",
+                "math_expression": "K^{bonus} \\in \\{0.1, 0.2, \\ldots, 0.9\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2定义了虚拟电厂板块零售用户红利分享系数K_红利，要求0<K<1且为0.1的整数倍。该变量定义和取值范围符合规则。"
+            },
+            {
+                "description": "零售用户各月各时段实际市场化用电量Q_i,实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m,i} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4和9.7中多次使用零售用户分时实际用电量Q_i,实际进行结算计算。该变量表示实际用电量，符合规则。"
+            },
+            {
+                "description": "零售用户月度市场化实际用电量Q_实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m} = \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4定义了零售用户月度市场化实际用电量作为其市场化结算电量。该变量由分时用电量求和得到，符合规则。"
+            },
+            {
+                "description": "零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.2和9.7.1定义了零售用户月度调平电量，为月度市场化用电量（含线、变损）与累计分时实际用电量之差。该变量定义符合规则。"
+            },
+            {
+                "description": "售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{s,m} = \\sum_{u \\in U_s} Q^{act,loss}_{u,m} - \\sum_{u \\in U_s} \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2定义了售电公司月度调平电量，为代理零售用户月度市场化实际用电量（含线、变损）之和与累计分时实际用电量之和的差。该变量定义符合规则。"
+            },
+            {
+                "description": "中长期合约曲线分解电量（各时段）",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1提到售电公司批发市场购电费包含中长期合约曲线分解电量。该变量表示中长期合约分解电量，符合规则。"
+            },
+            {
+                "description": "中长期合同约定价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1提到中长期合约曲线分解电量按照中长期合同约定价格结算。该变量表示中长期合同约定价格，符合规则。"
+            },
+            {
+                "description": "售电公司日前市场申报电量",
+                "type": "连续变量",
+                "math_expression": "Q^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1提到售电公司日前市场申报电量与中长期合约曲线分解电量的偏差部分按日前市场统一结算点电价结算。该变量表示日前市场申报电量，符合规则。"
+            },
+            {
+                "description": "省内现货日前市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1和9.5定义了省内现货日前市场统一结算点电价，用于结算日前市场偏差。该变量表示该电价，符合规则。"
+            },
+            {
+                "description": "省内现货实时市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1和9.5定义了省内现货实时市场统一结算点电价，用于结算实时市场偏差。该变量表示该电价，符合规则。"
+            },
+            {
+                "description": "省内现货月度实时市场加权平均价",
+                "type": "连续变量",
+                "math_expression": "P^{RT,avg}_{m} = \\frac{\\sum_{t \\in T_m} P^{RT}_{t} \\cdot Q^{RT}_{t}}{\\sum_{t \\in T_m} Q^{RT}_{t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1和9.5定义了省内现货月度实时市场加权平均价，用于结算调平电量。该变量定义为加权平均价，符合规则。"
+            },
+            {
+                "description": "拟合后年度交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{annual,fit}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3在价格浮动值计算公式中使用了拟合后的年度交易分时段加权出清电价。该变量表示该电价，符合规则。"
+            },
+            {
+                "description": "月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{monthly,clr}_{m,i} \\geq 0,\\quad m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3在价格浮动值计算公式中使用了月度及各旬分时段集中竞价交易分时段加权出清电价。该变量表示该电价，符合规则。"
+            },
+            {
+                "description": "上月日前市场用户侧统一结算点电价各时段加权均价",
+                "type": "连续变量",
+                "math_expression": "P^{DA,prev}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3在价格浮动值计算公式中使用了上月日前市场用户侧统一结算点电价各时段加权均价。该变量表示该电价，符合规则。"
+            },
+            {
+                "description": "中长期价格参考权重α（暂定为0.9）",
+                "type": "连续变量",
+                "math_expression": "\\alpha = 0.9",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3在价格浮动值计算公式中定义了中长期价格参考权重α，并暂定为0.9。该变量定义和取值符合规则。"
+            },
+            {
+                "description": "零售用户上一年度月均用电量（套餐资质审核及销量核算依据）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg}_{u} \\geq 0,\\quad u \\in U",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7和7.4.11在用户月均电量约束和套餐最大销量计算中使用了零售用户上一年度月均用电量。该变量表示该电量，符合规则。"
+            },
+            {
+                "description": "零售用户变压器合同容量",
+                "type": "连续变量",
+                "math_expression": "C^{transformer}_{u} \\geq 0,\\quad u \\in U\\ (\\text{MVA 或 MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1规定，标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数。该变量表示变压器合同容量，符合规则。"
+            },
+            {
+                "description": "标的月日历天数D_m",
+                "type": "离散变量",
+                "math_expression": "D_m \\in \\{28, 29, 30, 31\\},\\quad m \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1在约定电量上限计算中使用了标的月日历天数。该变量表示日历天数，符合规则。"
+            },
+            {
+                "description": "月度定量扣减电量（现货模式下定量关系）",
+                "type": "连续变量",
+                "math_expression": "Q^{fixed\\_deduct}_{m} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4提到现货模式下，对用户存在定量扣减关系，有月度定量电量。该变量表示月度定量扣减电量，符合规则。"
+            },
+            {
+                "description": "月度定比扣减比例（现货模式下定比关系）",
+                "type": "连续变量",
+                "math_expression": "\\rho^{deduct}_{m} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4提到现货模式下，对用户存在定比扣减关系，有月度定比值。该变量表示定比扣减比例，符合规则。"
+            },
+            {
+                "description": "售电公司资产总额对应的年售电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{asset\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4规定售电公司可售电量应满足资产总额年售电量限额。该变量表示该限额，符合规则。"
+            },
+            {
+                "description": "售电公司履约保障凭证对应的电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{perf\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4规定售电公司可售电量应满足履约保障凭证计算的电量限额。该变量表示该限额，符合规则。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,LT}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2在虚拟电厂红利分享公式中使用了虚拟电厂运营商调节时段中长期合约结算均价。该变量表示该均价，符合规则。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,E}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2在虚拟电厂红利分享公式中使用了虚拟电厂运营商调节时段批发市场电能量结算均价。该变量表示该均价，符合规则。"
+            },
+            {
+                "description": "当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h",
+                "type": "连续变量",
+                "math_expression": "Q^{VPP}_{u,m,h} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2在虚拟电厂红利分享公式中使用了当月虚拟电厂调节时段零售用户实际用电量。该变量表示该用电量，符合规则。"
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）",
+                "type": "0-1变量",
+                "math_expression": "x^{type}_{k} \\in \\{0, 1\\},\\quad type \\in TYPE",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4节明确零售套餐分为基础价格套餐与组合价格套餐，且包含分时/非分时、约定/不约定电量等属性，优化模型中采用0-1变量进行类型选择符合规则分类要求。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电价（价格值）P_i,约定",
+                "type": "连续变量",
+                "math_expression": "P^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.2及9.7节明确零售套餐需约定分时段或不分时电价参数（价格值），数学表达式非负连续变量符合电价定义。"
+            },
+            {
+                "description": "零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）",
+                "type": "连续变量",
+                "math_expression": "P^{spread}_{k,m,i} \\in \\left[-0.12\\, P^{coal},\\ 0.12\\, P^{coal}\\right]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则7.4.4明确规定价差值上下限为燃煤基准电价×(±12%)，且明确指出“无需分时设置”。数学表达式中引入了时段索引i，与规则要求不符，应去除时段索引。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）",
+                "type": "连续变量",
+                "math_expression": "Q^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1明确分时段套餐类型按月需约定24个时段对应电量，表达式为非负连续变量符合电量定义，且描述中已注明适用条件。"
+            },
+            {
+                "description": "各月各时段正偏差免除比例λ_正偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{+}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3及9.7.1明确允许售电公司与零售用户自行配置正偏差免除比例，用于计算约定电量上限，取值范围[0,1]符合比例定义。"
+            },
+            {
+                "description": "各月各时段负偏差免除比例λ_负偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{-}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3及9.7.1明确允许配置负偏差免除比例，用于计算约定电量下限，取值范围及变量类型符合规则要求。"
+            },
+            {
+                "description": "各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{dev}_{k,m,i} \\in [0,\\ 5]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3及9.7.1明确规定偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，表达式上下限与规则完全一致。"
+            },
+            {
+                "description": "组合价格套餐中用户向上承担比例系数K_向上",
+                "type": "连续变量",
+                "math_expression": "K^{up}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3及9.7.2明确定义用户向上承担比例系数，用于浮动套餐综合电价高于基准套餐时的差价分摊，取值[0,1]符合权重系数定义。"
+            },
+            {
+                "description": "组合价格套餐中用户向下分成比例系数K_向下",
+                "type": "连续变量",
+                "math_expression": "K^{down}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3及9.7.2明确定义用户向下分成比例系数，用于浮动套餐综合电价低于基准套餐时的差价分享，取值[0,1]符合规则要求。"
+            },
+            {
+                "description": "零售套餐标的周期（交割起始月和交割终止月）",
+                "type": "离散变量",
+                "math_expression": "[m^{start}_{k},\\ m^{end}_{k}],\\quad m^{start}_{k},\\ m^{end}_{k} \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.5明确定义标的周期为交割起始月和交割终止月，离散变量表示月份集合符合规则要求及7.1.2的周期限制。"
+            },
+            {
+                "description": "零售套餐最大可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{max}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6明确售电公司可针对零售用户设置最大购买月份数约束，正整数离散变量符合月份计数逻辑。"
+            },
+            {
+                "description": "零售套餐最小可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{min}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6明确售电公司可设置最小购买月份数约束，正整数离散变量符合规则要求。"
+            },
+            {
+                "description": "零售套餐最大总计可售电量（套餐最大销量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.11明确售电公司可设置零售套餐最大总计可售电量限制，非负连续变量符合电量定义。"
+            },
+            {
+                "description": "用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,max}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7明确套餐可设置用户上年度月均电量上限约束，非负连续变量符合规则描述。"
+            },
+            {
+                "description": "用户月均电量最小约束（套餐限制购买用户上年度月均用电量下限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,min}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7明确套餐可设置用户上年度月均电量下限约束，变量定义与规则一致。"
+            },
+            {
+                "description": "用户电压等级范围约束（套餐限制购买用户的电压等级范围）",
+                "type": "离散变量",
+                "math_expression": "V^{level}_{k} \\subseteq \\mathcal{V},\\quad \\mathcal{V} \\text{ 为电压等级离散集合}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.8明确套餐可限制购买用户的电压等级范围，采用离散集合子集表示符合电压等级分类特性。"
+            },
+            {
+                "description": "零售套餐是否允许执行中变更（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{chg}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.9明确该参数为是否允许变更的标识，0-1变量准确反映二元选择特性。"
+            },
+            {
+                "description": "零售套餐是否允许发起双边协商（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{nego}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.10明确该参数用于标识是否允许零售用户发起议价邀约，0-1变量符合规则定义。"
+            },
+            {
+                "description": "解约方式选择（违约金解约/限时无理由解约/双方协商解约）",
+                "type": "0-1变量",
+                "math_expression": "y^{exit}_{j} \\in \\{0, 1\\},\\quad j \\in \\{1,2,3\\},\\quad \\sum_{j} y^{exit}_{j} = 1",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12明确提供三种解约模式且套餐需配置其中一种，采用互斥0-1变量组符合单选逻辑。"
+            },
+            {
+                "description": "违约度电价格P_解约价格（上限不超30元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{exit} \\in [0,\\ 30]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12及9.6.3.1明确违约度电价格上限为30元/兆瓦时，表达式范围与规则完全一致。"
+            },
+            {
+                "description": "限时无理由解约时限（暂不超过3天）",
+                "type": "离散变量",
+                "math_expression": "D^{exit} \\in \\{1, 2, 3\\}\\ (\\text{天})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12明确限时无理由解约时限暂不超过3天，离散变量取值{1,2,3}符合规则要求。"
+            },
+            {
+                "description": "解约月数N_未履约",
+                "type": "离散变量",
+                "math_expression": "N^{unful} \\in \\mathbb{Z}_{\\geq 0}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.1明确定义解约月数为未履约月份数量，非负整数变量符合实际业务逻辑。"
+            },
+            {
+                "description": "综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{IES} \\in [0,\\ 50]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.4明确综合能源溢价标准上限暂定为50元/兆瓦时，变量范围与规则一致。"
+            },
+            {
+                "description": "虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）",
+                "type": "连续变量",
+                "math_expression": "K^{bonus} \\in \\{0.1, 0.2, \\ldots, 0.9\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则12.3.2明确该系数取值需为0.1的整数倍，属于离散取值集合，但变量类型标注为“连续变量”，类型定义与规则不符，应改为离散变量。"
+            },
+            {
+                "description": "零售用户各月各时段实际市场化用电量Q_i,实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m,i} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4及9.7节明确零售用户结算以各时段实际市场化用电量为基础，非负连续变量符合电量计量特性。"
+            },
+            {
+                "description": "零售用户月度市场化实际用电量Q_实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m} = \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确月度结算电量定义，表达式为各时段电量求和，符合电量累计逻辑与规则要求。"
+            },
+            {
+                "description": "零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "表达式准确反映了规则9.7.1中调平电量的计算逻辑（含线变损的月度电量减去分时实际电量之和），符合规则定义。"
+            },
+            {
+                "description": "售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{s,m} = \\sum_{u \\in U_s} Q^{act,loss}_{u,m} - \\sum_{u \\in U_s} \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "表达式与规则9.6.3.2中售电公司调平电量的定义完全一致，数学逻辑正确。"
+            },
+            {
+                "description": "中长期合约曲线分解电量（各时段）",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确售电公司批发市场结算涉及中长期合约曲线分解电量，非负连续变量符合物理意义。"
+            },
+            {
+                "description": "中长期合同约定价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确中长期合约按合同约定价格结算，非负连续变量符合电价定义。"
+            },
+            {
+                "description": "售电公司日前市场申报电量",
+                "type": "连续变量",
+                "math_expression": "Q^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确售电公司需申报日前市场电量，非负连续变量符合交易申报要求。"
+            },
+            {
+                "description": "省内现货日前市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1及9.5明确日前市场偏差结算采用统一结算点电价，变量定义与规则一致。"
+            },
+            {
+                "description": "省内现货实时市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确实时市场偏差结算采用实时统一结算点电价，非负连续变量符合现货市场价格特性。"
+            },
+            {
+                "description": "省内现货月度实时市场加权平均价",
+                "type": "连续变量",
+                "math_expression": "P^{RT,avg}_{m} = \\frac{\\sum_{t \\in T_m} P^{RT}_{t} \\cdot Q^{RT}_{t}}{\\sum_{t \\in T_m} Q^{RT}_{t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "表达式准确体现了规则第4章术语定义中“月度所有时点节点电价加权均价”的计算逻辑，符合规则要求。"
+            },
+            {
+                "description": "拟合后年度交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{annual,fit}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确价格浮动值计算需使用拟合后的年度交易分时段加权出清电价，变量定义与规则一致。"
+            },
+            {
+                "description": "月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{monthly,clr}_{m,i} \\geq 0,\\quad m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确浮动价格计算需引用月度及旬集中竞价分时段加权出清电价，变量定义准确。"
+            },
+            {
+                "description": "上月日前市场用户侧统一结算点电价各时段加权均价",
+                "type": "连续变量",
+                "math_expression": "P^{DA,prev}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3价格浮动值计算公式明确引用该价格参数，变量定义与规则完全对应。"
+            },
+            {
+                "description": "中长期价格参考权重α（暂定为0.9）",
+                "type": "连续变量",
+                "math_expression": "\\alpha = 0.9",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确规定α暂定为0.9，表达式直接赋值为常数参数，符合规则设定。"
+            },
+            {
+                "description": "零售用户上一年度月均用电量（套餐资质审核及销量核算依据）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg}_{u} \\geq 0,\\quad u \\in U",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7及7.4.11明确将用户上一年度月均用电量作为套餐购买约束及销量核算基准，变量定义合理。"
+            },
+            {
+                "description": "零售用户变压器合同容量",
+                "type": "连续变量",
+                "math_expression": "C^{transformer}_{u} \\geq 0,\\quad u \\in U\\ (\\text{MVA 或 MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1明确约定电量上限受变压器合同容量限制，该参数为模型必要输入，定义符合规则。"
+            },
+            {
+                "description": "标的月日历天数D_m",
+                "type": "离散变量",
+                "math_expression": "D_m \\in \\{28, 29, 30, 31\\},\\quad m \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则多处（如7.4.2.1、7.4.2.3）使用标的月日历天数进行电量或价格加权计算，离散取值符合实际日历逻辑。"
+            },
+            {
+                "description": "月度定量扣减电量（现货模式下定量关系）",
+                "type": "连续变量",
+                "math_expression": "Q^{fixed\\_deduct}_{m} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确现货模式下存在定量扣减关系，需输入月度定量电量参数，变量定义与规则一致。"
+            },
+            {
+                "description": "月度定比扣减比例（现货模式下定比关系）",
+                "type": "连续变量",
+                "math_expression": "\\rho^{deduct}_{m} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确定比扣减需使用月度定比值，取值范围[0,1]符合比例参数定义。"
+            },
+            {
+                "description": "售电公司资产总额对应的年售电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{asset\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4明确售电公司交易限额受资产总额年售电量约束，该参数为必要限制条件，定义符合规则。"
+            },
+            {
+                "description": "售电公司履约保障凭证对应的电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{perf\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4明确售电公司可售电量需满足履约保障凭证计算的限额，变量定义准确反映规则要求。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,LT}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2虚拟电厂红利分享公式明确使用该价格参数，变量定义与规则符号及含义一致。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,E}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确红利计算需引用该批发市场电能量结算均价，变量定义符合规则要求。"
+            },
+            {
+                "description": "当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h",
+                "type": "连续变量",
+                "math_expression": "Q^{VPP}_{u,m,h} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确定义该电量为红利分享计算的基础变量，非负连续变量符合物理意义与规则描述。"
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "零售套餐类型选择（基础价格套餐/组合价格套餐，分时/非分时，约定电量/不约定电量）",
+                "type": "0-1变量",
+                "math_expression": "x^{type}_{k} \\in \\{0, 1\\},\\quad type \\in TYPE",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.1明确分月零售套餐分为基础价格套餐、组合价格套餐两类，7.4.2.1区分约定电量与不约定电量，7.1.5明确分时属性，使用0-1变量刻画上述套餐类型特征与规则一致。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电价（价格值）P_i,约定",
+                "type": "连续变量",
+                "math_expression": "P^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.2及9.7.1明确零售套餐可约定分时段电价参数P_{i,约定}，数学表达式与规则符号及含义一致。"
+            },
+            {
+                "description": "零售套餐约定电价对应的价差值P_价差（固定值，上下限为燃煤基准电价×±12%）",
+                "type": "连续变量",
+                "math_expression": "P^{spread}_{k,m,i} \\in \\left[-0.12\\, P^{coal},\\ 0.12\\, P^{coal}\\right]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则7.4.4明确规定价差值为固定值且无需分时设置，变量表达式P^{spread}_{k,m,i}含时段索引i，与规则中价差值不分时的要求不符。"
+            },
+            {
+                "description": "零售套餐各月各时段约定电量Q_i,约定（分时约定电量套餐需约定24个时段对应电量）",
+                "type": "连续变量",
+                "math_expression": "Q^{contract}_{k,m,i} \\geq 0,\\quad k \\in K,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1明确分时段套餐类型按月需约定24个时段对应电量，变量与规则中Q_{i,约定}的含义一致。"
+            },
+            {
+                "description": "各月各时段正偏差免除比例λ_正偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{+}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则9.7.1(3)中偏差免除比例定义为套餐级统一参数λ_{正偏差免除比例}，公式及符号说明均无时段下标，变量表达式含时段索引i与规则中统一比例的要求不符。"
+            },
+            {
+                "description": "各月各时段负偏差免除比例λ_负偏差免除比例",
+                "type": "连续变量",
+                "math_expression": "\\lambda^{-}_{k,m,i} \\in [0, 1]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则9.7.1(3)中偏差免除比例定义为套餐级统一参数λ_{负偏差免除比例}，公式及符号说明均无时段下标，变量表达式含时段索引i与规则中统一比例的要求不符。"
+            },
+            {
+                "description": "各时段偏差电量电价P_i,偏差（范围0~5元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{dev}_{k,m,i} \\in [0,\\ 5]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3及9.7.1(3)明确偏差电量电价为分时段参数P_{i,偏差}，且价格参考范围为0-5元/兆瓦时，与变量定义一致。"
+            },
+            {
+                "description": "组合价格套餐中用户向上承担比例系数K_向上",
+                "type": "连续变量",
+                "math_expression": "K^{up}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3(2)定义用户向上承担比例系数为浮动系数之一，变量作为比例系数取值[0,1]与规则含义一致。"
+            },
+            {
+                "description": "组合价格套餐中用户向下分成比例系数K_向下",
+                "type": "连续变量",
+                "math_expression": "K^{down}_{k} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.3(2)定义用户向下分成比例系数为浮动系数之一，变量作为比例系数取值[0,1]与规则含义一致。"
+            },
+            {
+                "description": "零售套餐标的周期（交割起始月和交割终止月）",
+                "type": "离散变量",
+                "math_expression": "[m^{start}_{k},\\ m^{end}_{k}],\\quad m^{start}_{k},\\ m^{end}_{k} \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.5明确零售套餐标的周期包括交割起始月和交割终止月，变量定义与规则一致。"
+            },
+            {
+                "description": "零售套餐最大可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{max}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6明确最大购买月份数约束，变量定义与规则一致。"
+            },
+            {
+                "description": "零售套餐最小可购买月份数",
+                "type": "离散变量",
+                "math_expression": "N^{min}_{k} \\in \\mathbb{Z}^{+}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.6明确最小购买月份数约束，变量定义与规则一致。"
+            },
+            {
+                "description": "零售套餐最大总计可售电量（套餐最大销量）",
+                "type": "连续变量",
+                "math_expression": "Q^{cap}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.11明确售电公司可针对零售套餐设置最大总计可售电量限制，变量定义与规则一致。"
+            },
+            {
+                "description": "用户月均电量最大约束（套餐限制购买用户上年度月均用电量上限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,max}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7明确用户月均电量最大约束，变量定义与规则一致。"
+            },
+            {
+                "description": "用户月均电量最小约束（套餐限制购买用户上年度月均用电量下限）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg,min}_{k} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7明确用户月均电量最小约束，变量定义与规则一致。"
+            },
+            {
+                "description": "用户电压等级范围约束（套餐限制购买用户的电压等级范围）",
+                "type": "离散变量",
+                "math_expression": "V^{level}_{k} \\subseteq \\mathcal{V},\\quad \\mathcal{V} \\text{ 为电压等级离散集合}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.8明确零售套餐可设置用户电压等级范围限制，变量定义与规则一致。"
+            },
+            {
+                "description": "零售套餐是否允许执行中变更（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{chg}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.9明确是否允许执行中变更参数，使用0-1变量刻画与规则一致。"
+            },
+            {
+                "description": "零售套餐是否允许发起双边协商（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{nego}_{k} \\in \\{0, 1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.10明确是否允许发起双边协商参数，使用0-1变量刻画与规则一致。"
+            },
+            {
+                "description": "解约方式选择（违约金解约/限时无理由解约/双方协商解约）",
+                "type": "0-1变量",
+                "math_expression": "y^{exit}_{j} \\in \\{0, 1\\},\\quad j \\in \\{1,2,3\\},\\quad \\sum_{j} y^{exit}_{j} = 1",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12明确零售套餐提供三种解约模式，使用互斥0-1变量进行单选刻画与规则一致。"
+            },
+            {
+                "description": "违约度电价格P_解约价格（上限不超30元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{exit} \\in [0,\\ 30]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12.1及9.6.3.1明确违约度电价格上不超过30元/兆瓦时，变量定义与规则一致。"
+            },
+            {
+                "description": "限时无理由解约时限（暂不超过3天）",
+                "type": "离散变量",
+                "math_expression": "D^{exit} \\in \\{1, 2, 3\\}\\ (\\text{天})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.12.2明确无理由解约时限暂不超过3天，变量定义与规则一致。"
+            },
+            {
+                "description": "解约月数N_未履约",
+                "type": "离散变量",
+                "math_expression": "N^{unful} \\in \\mathbb{Z}_{\\geq 0}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.1明确N_{未履约}为解约月数，变量定义与规则一致。"
+            },
+            {
+                "description": "综合能源溢价（存在综合能源服务合同时，标准上限暂定为50元/兆瓦时）",
+                "type": "连续变量",
+                "math_expression": "P^{IES} \\in [0,\\ 50]\\ (\\text{元/MWh})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.4明确综合能源溢价标准上限暂定为50元/兆瓦时，变量定义与规则一致。"
+            },
+            {
+                "description": "虚拟电厂板块零售用户红利分享系数K_红利（0<K<1，且为0.1的整数倍）",
+                "type": "连续变量",
+                "math_expression": "K^{bonus} \\in \\{0.1, 0.2, \\ldots, 0.9\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确红利分享系数0<K_{红利分享系数}<1且为0.1的整数倍，变量定义与规则一致。"
+            },
+            {
+                "description": "零售用户各月各时段实际市场化用电量Q_i,实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m,i} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.7.1及9.4明确零售用户分时段实际市场化用电量Q_{i,实际}，变量定义与规则一致。"
+            },
+            {
+                "description": "零售用户月度市场化实际用电量Q_实际",
+                "type": "连续变量",
+                "math_expression": "Q^{act}_{u,m} = \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.7.1(1)明确Q_{实际}为零售用户月度市场化用电量，变量表达式为分时段电量之和与规则一致。"
+            },
+            {
+                "description": "零售用户月度调平电量Q_调平（月度市场化用电量含线变损与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{u,m} = Q^{act,loss}_{u,m} - \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.7.1(2)明确调平电量为零售用户月度市场化用电量（包括线、变损电量）与累计分时实际用电量之差，变量定义与规则一致。"
+            },
+            {
+                "description": "售电公司月度调平电量（代理零售用户月度市场化实际用电量含线变损之和与累计分时实际用电量之差）",
+                "type": "连续变量",
+                "math_expression": "Q^{bal}_{s,m} = \\sum_{u \\in U_s} Q^{act,loss}_{u,m} - \\sum_{u \\in U_s} \\sum_{i \\in I} Q^{act}_{u,m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2明确售电公司月度调平电量为代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差，变量定义与规则一致。"
+            },
+            {
+                "description": "中长期合约曲线分解电量（各时段）",
+                "type": "连续变量",
+                "math_expression": "Q^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确售电公司批发市场购电费包含中长期合约曲线分解电量，变量定义与规则一致。"
+            },
+            {
+                "description": "中长期合同约定价格",
+                "type": "连续变量",
+                "math_expression": "P^{LT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确中长期合约按合同约定价格结算，变量定义与规则一致。"
+            },
+            {
+                "description": "售电公司日前市场申报电量",
+                "type": "连续变量",
+                "math_expression": "Q^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确售电公司日前市场申报电量为结算要素之一，变量定义与规则一致。"
+            },
+            {
+                "description": "省内现货日前市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{DA}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则术语定义及9.2.1明确使用省内现货日前市场统一结算点电价进行结算，变量定义与规则一致。"
+            },
+            {
+                "description": "省内现货实时市场统一结算点电价",
+                "type": "连续变量",
+                "math_expression": "P^{RT}_{t} \\geq 0,\\quad t \\in T",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确使用省内现货实时市场统一结算点电价进行结算，变量定义与规则一致。"
+            },
+            {
+                "description": "省内现货月度实时市场加权平均价",
+                "type": "连续变量",
+                "math_expression": "P^{RT,avg}_{m} = \\frac{\\sum_{t \\in T_m} P^{RT}_{t} \\cdot Q^{RT}_{t}}{\\sum_{t \\in T_m} Q^{RT}_{t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则术语定义明确月度实时市场加权平均价为省内现货实时市场月度所有时点节点电价加权均价，变量表达式体现加权平均计算逻辑，与规则一致。"
+            },
+            {
+                "description": "拟合后年度交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{annual,fit}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确使用拟合后的年度交易按日历天数和电量分时段加权出清电价计算价格浮动值，变量定义与规则一致。"
+            },
+            {
+                "description": "月度及各旬分时段集中竞价交易分时段加权出清电价（用于价格浮动值计算）",
+                "type": "连续变量",
+                "math_expression": "P^{monthly,clr}_{m,i} \\geq 0,\\quad m \\in M,\\ i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确使用月度及各旬分时段集中交易加权出清电价计算价格浮动值，变量定义与规则一致。"
+            },
+            {
+                "description": "上月日前市场用户侧统一结算点电价各时段加权均价",
+                "type": "连续变量",
+                "math_expression": "P^{DA,prev}_{i} \\geq 0,\\quad i \\in I",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确公式1使用上月日前市场用户侧统一结算点电价各时段加权均价，变量定义与规则一致。"
+            },
+            {
+                "description": "中长期价格参考权重α（暂定为0.9）",
+                "type": "连续变量",
+                "math_expression": "\\alpha = 0.9",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.3明确中长期价格参考权重α暂定为0.9，变量定义与规则一致。"
+            },
+            {
+                "description": "零售用户上一年度月均用电量（套餐资质审核及销量核算依据）",
+                "type": "连续变量",
+                "math_expression": "\\bar{Q}^{avg}_{u} \\geq 0,\\quad u \\in U",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.7及7.4.11明确使用用户上一年度月均电量进行套餐约束校验及销量核算，变量定义与规则一致。"
+            },
+            {
+                "description": "零售用户变压器合同容量",
+                "type": "连续变量",
+                "math_expression": "C^{transformer}_{u} \\geq 0,\\quad u \\in U\\ (\\text{MVA 或 MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1明确约定电量上限与零售用户变压器合同容量相关，变量定义与规则一致。"
+            },
+            {
+                "description": "标的月日历天数D_m",
+                "type": "离散变量",
+                "math_expression": "D_m \\in \\{28, 29, 30, 31\\},\\quad m \\in M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.4.2.1明确使用标的月日历天数计算约定电量上限，变量定义与规则一致。"
+            },
+            {
+                "description": "月度定量扣减电量（现货模式下定量关系）",
+                "type": "连续变量",
+                "math_expression": "Q^{fixed\\_deduct}_{m} \\geq 0",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确现货模式下存在定量扣减关系，变量定义与规则一致。"
+            },
+            {
+                "description": "月度定比扣减比例（现货模式下定比关系）",
+                "type": "连续变量",
+                "math_expression": "\\rho^{deduct}_{m} \\in [0, 1]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.4明确现货模式下存在定比扣减关系，变量定义与规则一致。"
+            },
+            {
+                "description": "售电公司资产总额对应的年售电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{asset\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4明确售电公司可售电量应满足资产总额年售电量限额，变量定义与规则一致。"
+            },
+            {
+                "description": "售电公司履约保障凭证对应的电量限额",
+                "type": "连续变量",
+                "math_expression": "Q^{perf\\_cap}_{s} \\geq 0,\\quad s \\in S",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.1.4明确售电公司可售电量应满足履约保障凭证计算的电量限额，变量定义与规则一致。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段中长期合约结算均价P_虚拟电厂中长期净合约,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,LT}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确使用P_{虚拟电厂中长期净合约,月,h}计算零售用户可分享红利，变量定义与规则一致。"
+            },
+            {
+                "description": "虚拟电厂运营商调节时段批发市场电能量结算均价P_虚拟电厂电能量,月,h",
+                "type": "连续变量",
+                "math_expression": "P^{VPP,E}_{m,h} \\geq 0,\\quad m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确使用P_{虚拟电厂电能量,月,h}计算零售用户可分享红利，变量定义与规则一致。"
+            },
+            {
+                "description": "当月虚拟电厂调节时段零售用户实际用电量Q_零售用户,月,h",
+                "type": "连续变量",
+                "math_expression": "Q^{VPP}_{u,m,h} \\geq 0,\\quad u \\in U,\\ m \\in M,\\ h \\in H",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确使用Q_{零售用户,月,h}作为红利分享计算公式中的零售用户实际用电量，变量定义与规则一致。"
+            }
+        ]
+    }
+}

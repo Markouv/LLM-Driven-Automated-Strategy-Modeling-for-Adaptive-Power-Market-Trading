@@ -1,0 +1,727 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{i \\in I}} Q_{{i,t}} + \\sum_{{l \\in L^{{in}}}} F_{{l,t}} - \\sum_{{l \\in L^{{out}}}} F_{{l,t}} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型和7.6.2节SCED模型中明确规定系统负荷平衡约束为\\sum P_{i,t} + \\sum T_{j,t} = D_t，与所给表达式在数学形式和物理意义上完全一致，均为等式约束。"
+                },
+                {
+                    "description": "机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电",
+                    "type": "不等式",
+                    "math_expression": "Q^{{\\min}}_{{i,t}} \\cdot u_{{i,t}} \\leq Q_{{i,t}} \\leq Q^{{\\max}}_{{i,t}} \\cdot u_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型和7.6.2节SCED模型中明确列出机组出力上下限约束为\\alpha_{i,t} P_{i,t}^{min} \\le P_{i,t} \\le \\alpha_{i,t} P_{i,t}^{max}（SCUC）或P_{i,t}^{min} \\le P_{i,t} \\le P_{i,t}^{max}（SCED，停机时取0），与所给表达式完全一致，均为考虑启停状态的不等式约束。"
+                },
+                {
+                    "description": "机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}} - P_{{i,t-1}} \\le \\Delta P_i^U \\alpha_{{i,t-1}} + P_{{i,t}}^{{\\min}} (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}} (1 - \\alpha_{{i,t}}) \\\\ P_{{i,t-1}} - P_{{i,t}} \\le \\Delta P_i^{{D}} \\alpha_{{i,t}} - P_{{i,t}}^{{\\min}} (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}} (1 - \\alpha_{{i,t-1}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型中明确给出的爬坡约束表达式与所提供数学表达式完全相同，均考虑了启停状态转换对爬坡的修正，符合规则描述。"
+                },
+                {
+                    "description": "机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。",
+                    "type": "不等式",
+                    "math_expression": "T_{{i,t}}^{{U}} - (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) T_{{U}} \\ge 0, \\quad T_{{i,t}}^{{D}} - (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) T_{{D}} \\ge 0 \\quad \\text{{其中：}} T_{{i,t}}^{{U}} = \\sum_{{k=t-T_{{U}}}}^{{t-1}} \\alpha_{{i,k}}, \\quad T_{{i,t}}^{{D}} = \\sum_{{k=t-T_{{D}}}}^{{t-1}} (1-\\alpha_{{i,k}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型中明确列出的最小连续开停时间约束表达式、变量定义及求和公式与所提供内容完全一致，符合规则对火电机组物理属性的要求。"
+                },
+                {
+                    "description": "系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\max}} \\geq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} + R_t^U",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型中明确规定的系统正备用容量约束表达式与所给数学表达式完全相同，均为不等式约束。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\min}} \\leq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} - R_t^D",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型中明确规定的系统负荷备用容量约束表达式与所给数学表达式完全一致，均为不等式约束。"
+                },
+                {
+                    "description": "线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。",
+                    "type": "不等式",
+                    "math_expression": "-P_{{l}}^{{\\max}} \\le \\sum_{{i=1}}^{{N}} G_{{l-i}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} G_{{l-j}} T_{{j,t}} - \\sum_{{k=1}}^{{K}} G_{{l-k}} D_{{k,t}} - SL_{{l}}^{{+}} + SL_{{l}}^{{-}} \\le P_{{l}}^{{\\max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型和7.6.2节SCED模型中明确给出的线路潮流约束表达式、PTDF系数、松弛变量及传输极限要求与所提供内容完全一致。"
+                },
+                {
+                    "description": "断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。",
+                    "type": "不等式",
+                    "math_expression": "P_{{s}}^{{\\min}} \\le \\sum_{{i=1}}^{{N}} G_{{s-i}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} G_{{s-j}} T_{{j,t}} - \\sum_{{k=1}}^{{K}} G_{{s-k}} D_{{k,t}} - SL_{{s}}^{{+}} + SL_{{s}}^{{-}} \\le P_{{s}}^{{\\max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型和7.6.2节SCED模型中明确规定的断面潮流约束表达式、PTDF系数、松弛变量及正反向极限与所提供内容完全一致。"
+                },
+                {
+                    "description": "新能源机组出力约束：新能源出力不得超过其预测出力",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q_{{i,t}} \\leq Q^{{renew}}_{{i,t}}, \\quad \\forall i \\in E, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型和7.6.2节SCED模型中明确列出的新能源机组出力约束0 \\le P_{i,t} \\le P_{iF,t}（或P_{if,t}）与所给表达式完全一致，均为不等式约束。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "机组出力非负",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1和7.6.2节中新能源出力约束明确规定0 ≤ P_{i,t}，火电机组出力上下限约束中隐含出力非负要求，与规则中SCUC/SCED模型中所有机组出力非负的物理意义完全一致，数学表达式正确。"
+                },
+                {
+                    "description": "报价段出力区间长度至少为1MW",
+                    "type": "不等式",
+                    "math_expression": "Q^{bid,\\max}_{i,t,n} - Q^{bid,\\min}_{i,t,n} \\geq 1, \\quad \\forall i \\in I, t \\in T, n \\in N",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节明确规定“每段报价段的长度不能小于1MW”，该隐式约束直接对应此明确要求，数学表达式准确反映了规则对报价段出力区间的最小长度限制。"
+                },
+                {
+                    "description": "报价曲线单调递增",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{N\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节明确要求“报价曲线必须随出力单调增加”，该约束与规则中火电机组电能量报价为递增曲线的规定完全一致，数学表达式正确。"
+                },
+                {
+                    "description": "启动和停机决策变量与机组状态逻辑一致",
+                    "type": "等式",
+                    "math_expression": "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型中明确定义了启动变量η_{i,t}和停机变量γ_{i,t}与状态变量α_{i,t}的逻辑关系（仅当α_{i,t}=1且α_{i,t-1}=0时η_{i,t}=1，仅当α_{i,t-1}=1且α_{i,t}=0时γ_{i,t}=1），该等式约束准确表达了这一逻辑一致性，与规则完全符合。"
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": "```json\n{\n  \"explicit_constraints\": [\n    {\n      \"description\": \"系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷\",\n      \"type\": \"等式\",\n      \"math_expression\": \"\\\\sum_{{i \\\\in I}} Q_{{i,t}} + \\\\sum_{{l \\\\in L^{{in}}}} F_{{l,t}} - \\\\sum_{{l \\\\in L^{{out}}}} F_{{l,t}} = D_t, \\\\quad \\\\forall t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节明确规定了系统负荷平衡约束：∑P_{i,t} + ∑T_{j,t} = D_t，其中联络线送入为正、输出为负。该约束的数学表达式将联络线拆分为送入和送出两部分，与规则文本中将联络线计划功率（送入为正、输出为负）统一表示的形式等价，语义一致，符合规则要求。\"\n    },\n    {\n      \"description\": \"机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"Q^{{\\\\min}}_{{i,t}} \\\\cdot u_{{i,t}} \\\\leq Q_{{i,t}} \\\\leq Q^{{\\\\max}}_{{i,t}} \\\\cdot u_{{i,t}}, \\\\quad \\\\forall i \\\\in I, t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(5)条明确规定机组出力上下限约束为：α_{i,t}·P_{i,t}^{min} ≤ P_{i,t} ≤ α_{i,t}·P_{i,t}^{max}，该约束使用u_{i,t}替代α_{i,t}表示启停状态，形式完全等价，符合规则要求。\"\n    },\n    {\n      \"description\": \"机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"P_{{i,t}} - P_{{i,t-1}} \\\\le \\\\Delta P_i^U \\\\alpha_{{i,t-1}} + P_{{i,t}}^{{\\\\min}} (\\\\alpha_{{i,t}} - \\\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\\\max}} (1 - \\\\alpha_{{i,t}}) \\\\\\\\ P_{{i,t-1}} - P_{{i,t}} \\\\le \\\\Delta P_i^{{D}} \\\\alpha_{{i,t}} - P_{{i,t}}^{{\\\\min}} (\\\\alpha_{{i,t}} - \\\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\\\max}} (1 - \\\\alpha_{{i,t-1}})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(6)条明确列出了与此完全一致的SCUC爬坡约束数学表达式，考虑了启停状态转换的修正项，数学表达式与规则文本完全一致，符合规则要求。\"\n    },\n    {\n      \"description\": \"机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"T_{{i,t}}^{{U}} - (\\\\alpha_{{i,t}} - \\\\alpha_{{i,t-1}}) T_{{U}} \\\\ge 0, \\\\quad T_{{i,t}}^{{D}} - (\\\\alpha_{{i,t}} - \\\\alpha_{{i,t-1}}) T_{{D}} \\\\ge 0 \\\\quad \\\\text{{其中：}} T_{{i,t}}^{{U}} = \\\\sum_{{k=t-T_{{U}}}}^{{t-1}} \\\\alpha_{{i,k}}, \\\\quad T_{{i,t}}^{{D}} = \\\\sum_{{k=t-T_{{D}}}}^{{t-1}} (1-\\\\alpha_{{i,k}})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(7)条明确规定了最小连续开停时间约束的数学表达式，包括T_{i,t}^D - (α_{i,t} - α_{i,t-1})·T_D ≥ 0和T_{i,t}^U - (α_{i,t} - α_{i,t-1})·T_U ≥ 0，以及对应的累积状态变量定义，与该约束数学表达式完全一致，符合规则要求。规则文本同时规定火电机组最小连续开机时间暂定24-72小时，最小连续停机时间暂定6-24小时，参数范围限定与约束框架一致。\"\n    },\n    {\n      \"description\": \"系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"\\\\sum_{{i=1}}^{{N}} \\\\alpha_{{i,t}} P_{{i,t}}^{{\\\\max}} \\\\geq D_t - \\\\sum_{{j=1}}^{{NT}} T_{{j,t}} + R_t^U\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(2)条明确规定了系统正备用容量约束：∑α_{i,t}·P_{i,t}^{max} ≥ D_t - ∑T_{j,t} + R_t^U，数学表达式与规则文本完全一致，符合规则要求。\"\n    },\n    {\n      \"description\": \"系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"\\\\sum_{{i=1}}^{{N}} \\\\alpha_{{i,t}} P_{{i,t}}^{{\\\\min}} \\\\leq D_t - \\\\sum_{{j=1}}^{{NT}} T_{{j,t}} - R_t^D\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(3)条明确规定了系统负荷备用容量约束：∑α_{i,t}·P_{i,t}^{min} ≤ D_t - ∑T_{j,t} - R_t^D，数学表达式与规则文本完全一致，符合规则要求。\"\n    },\n    {\n      \"description\": \"线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"-P_{{l}}^{{\\\\max}} \\\\le \\\\sum_{{i=1}}^{{N}} G_{{l-i}} P_{{i,t}} + \\\\sum_{{j=1}}^{{NT}} G_{{l-j}} T_{{j,t}} - \\\\sum_{{k=1}}^{{K}} G_{{l-k}} D_{{k,t}} - SL_{{l}}^{{+}} + SL_{{l}}^{{-}} \\\\le P_{{l}}^{{\\\\max}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(9)条明确规定了线路潮流约束的数学表达式，包含机组出力PTDF项、联络线PTDF项、节点负荷PTDF项以及正反向松弛变量，数学表达式与规则文本完全一致，符合规则要求。\"\n    },\n    {\n      \"description\": \"断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"P_{{s}}^{{\\\\min}} \\\\le \\\\sum_{{i=1}}^{{N}} G_{{s-i}} P_{{i,t}} + \\\\sum_{{j=1}}^{{NT}} G_{{s-j}} T_{{j,t}} - \\\\sum_{{k=1}}^{{K}} G_{{s-k}} D_{{k,t}} - SL_{{s}}^{{+}} + SL_{{s}}^{{-}} \\\\le P_{{s}}^{{\\\\max}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(10)条明确规定了断面潮流约束的数学表达式，包含断面正反向传输极限、机组/联络线/节点负荷的功率转移分布因子项及松弛变量，数学表达式与规则文本完全一致，符合规则要求。\"\n    },\n    {\n      \"description\": \"新能源机组出力约束：新能源出力不得超过其预测出力\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"0 \\\\leq Q_{{i,t}} \\\\leq Q^{{renew}}_{{i,t}}, \\\\quad \\\\forall i \\\\in E, t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(11)条明确规定新能源机组出力约束为：0 ≤ P_{i,t} ≤ P_{iF,t}（i∈E），即新能源出力应在0与预测出力之间。该约束使用Q_{i,t}和Q^{renew}_{i,t}替代原符号，语义完全等价，符合规则要求。规则文本7.1.2.6节也要求新能源场站申报次日96点发电预测曲线作为边界条件，与该约束相符。\"\n    }\n  ],\n  \"implicit_constraints\": []\n}\n```",
+        "implicit_constraints": "```json\n{\n  \"explicit_constraints\": [],\n  \"implicit_constraints\": [\n    {\n      \"description\": \"机组出力非负\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"Q_{i,t} \\\\geq 0, \\\\quad \\\\forall i \\\\in I, t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节明确规定机组出力上下限约束为 α_{i,t}·P_{i,t}^min ≤ P_{i,t} ≤ α_{i,t}·P_{i,t}^max，机组停机时出力为0，开机时出力不低于最小技术出力（非负），因此机组出力非负约束符合规则文本。\"\n    },\n    {\n      \"description\": \"报价段出力区间长度至少为1MW\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"Q^{bid,\\\\max}_{i,t,n} - Q^{bid,\\\\min}_{i,t,n} \\\\geq 1, \\\\quad \\\\forall i \\\\in I, t \\\\in T, n \\\\in N\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.3.1节明确规定\"每段报价段的长度不能小于1MW\"，该隐式约束与规则文本完全吻合，数学表达式正确。\"\n    },\n    {\n      \"description\": \"报价曲线单调递增\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"P^{bid}_{i,t,n} \\\\leq P^{bid}_{i,t,n+1}, \\\\quad \\\\forall i \\\\in I, t \\\\in T, n \\\\in N \\\\setminus \\\\{N\\\\}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.3.1节明确规定\"报价曲线必须随出力单调增加\"，该隐式约束与规则文本完全吻合，数学表达式正确。\"\n    },\n    {\n      \"description\": \"启动和停机决策变量与机组状态逻辑一致\",\n      \"type\": \"等式\",\n      \"math_expression\": \"u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\\\quad \\\\forall i \\\\in I, t \\\\in T\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节第(8)条定义了启停切换变量 η_{i,t}（启动）和 γ_{i,t}（停机），其逻辑关系隐含 α_{i,t} - α_{i,t-1} = η_{i,t} - γ_{i,t}，与该约束数学表达式一致（u对应α，v对应η，w对应γ），符合规则文本。\"\n    }\n  ]\n}\n```"
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i \\in I} Q_{i,t} + \\sum_{l \\in L^{in}} F_{l,t} - \\sum_{l \\in L^{out}} F_{l,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1和7.6.2均明确给出系统负荷平衡约束，要求“机组出力+联络线计划功率=系统负荷”。该式用流入联络线减去流出联络线表示净联络线功率，实质上等价于规则中的“送入为正、送出为负”的统一写法，逻辑一致、数学表达正确。"
+                },
+                {
+                    "description": "机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电",
+                    "type": "不等式",
+                    "math_expression": "Q^{\\min}_{i,t} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{\\max}_{i,t} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1第（5）项明确规定SCUC中的机组出力上下限约束为“\\alpha_{i,t}P_{i,t}^{\\min} \\le P_{i,t} \\le \\alpha_{i,t}P_{i,t}^{\\max}”。该约束与规则完全一致，仅符号由P、\\alpha替换为Q、u，不影响含义，正确体现了机组仅在开机状态可发电。"
+                },
+                {
+                    "description": "机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} - P_{i,t-1} \\le \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{\\max} (1 - \\alpha_{i,t}) \\\\ P_{i,t-1} - P_{i,t} \\le \\Delta P_i^{D} \\alpha_{i,t} - P_{i,t}^{\\min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{\\max} (1 - \\alpha_{i,t-1})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1第（6）项对SCUC爬坡约束给出了完全相同的两条不等式，并明确要求考虑启停状态变化。该表达式与规则原文一致，数学形式正确。"
+                },
+                {
+                    "description": "机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。",
+                    "type": "不等式",
+                    "math_expression": "T_{i,t}^{U} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{U} \\ge 0, \\quad T_{i,t}^{D} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{D} \\ge 0 \\quad \\text{其中：} T_{i,t}^{U} = \\sum_{k=t-T_{U}}^{t-1} \\alpha_{i,k}, \\quad T_{i,t}^{D} = \\sum_{k=t-T_{D}}^{t-1} (1-\\alpha_{i,k})",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1第（7）项给出的原式为“T_{i,t}^{D} - (\\alpha_{i,t} - \\alpha_{i,t-1})T_D \\ge 0”和“T_{i,t}^{U} - (\\alpha_{i,t} - \\alpha_{i,t-1})T_U \\ge 0”。本条将两式的顺序互换虽不影响，但更关键的是：停机约束通常应与停机动作变量相关，而该写法直接沿用“\\alpha_{i,t}-\\alpha_{i,t-1}”同时作用于开机和停机约束，在数学上存在表述歧义，且未显式区分启动/停机事件。由于规则文本本身虽给出该写法，但从约束逻辑严谨性看，该项表达不够完整，因此评为不完全符合。"
+                },
+                {
+                    "description": "系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\max} \\geq D_t - \\sum_{j=1}^{NT} T_{j,t} + R_t^U",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1第（2）项明确给出系统正备用容量约束的同一表达式。该式准确体现了开机容量需覆盖净负荷及正备用需求，符合规则要求。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1第（3）项明确给出系统负荷备用容量约束的相同表达式。该约束正确表示机组最小出力总和不能过高，以保留下调空间满足负备用要求，符合规则文本。"
+                },
+                {
+                    "description": "线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。",
+                    "type": "不等式",
+                    "math_expression": "-P_{l}^{\\max} \\le \\sum_{i=1}^{N} G_{l-i} P_{i,t} + \\sum_{j=1}^{NT} G_{l-j} T_{j,t} - \\sum_{k=1}^{K} G_{l-k} D_{k,t} - SL_{l}^{+} + SL_{l}^{-} \\le P_{l}^{\\max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1第（9）项和7.6.2第（5）项均明确给出线路潮流约束的同样形式，包含PTDF、联络线、节点负荷以及正反向松弛变量。该表达式与规则一致，数学上正确。"
+                },
+                {
+                    "description": "断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。",
+                    "type": "不等式",
+                    "math_expression": "P_{s}^{\\min} \\le \\sum_{i=1}^{N} G_{s-i} P_{i,t} + \\sum_{j=1}^{NT} G_{s-j} T_{j,t} - \\sum_{k=1}^{K} G_{s-k} D_{k,t} - SL_{s}^{+} + SL_{s}^{-} \\le P_{s}^{\\max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1第（10）项和7.6.2第（6）项均明确列出断面潮流约束。该式完整反映断面上下限、PTDF映射及松弛变量设置，与规则文本一致。"
+                },
+                {
+                    "description": "新能源机组出力约束：新能源出力不得超过其预测出力",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q_{i,t} \\leq Q^{renew}_{i,t}, \\quad \\forall i \\in E, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1第（11）项和7.6.2第（7）项均明确规定新能源机组出力满足“0 \\le P_{i,t} \\le P_{iF,t}”。本条仅变更符号表示，含义与规则一致，正确体现新能源出力不得超过申报/预测出力。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "机组出力非负",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本在日前SCUC、SCED模型中对新能源机组明确给出“0 \\le P_{i,t} \\le P_{iF,t}”，同时常规机组出力也受最小/最大出力约束限制，整体上机组出力不应为负。将机组出力设为非负符合电能量市场出力变量的一般定义，与规则文本一致。"
+                },
+                {
+                    "description": "报价段出力区间长度至少为1MW",
+                    "type": "不等式",
+                    "math_expression": "Q^{bid,\\max}_{i,t,n} - Q^{bid,\\min}_{i,t,n} \\geq 1, \\quad \\forall i \\in I, t \\in T, n \\in N",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1火电机组申报部分明确规定“每段报价段的长度不能小于1MW”。该约束直接对应这一规则要求，数学表达式正确体现了每个报价段上下界之差至少为1MW。"
+                },
+                {
+                    "description": "报价曲线单调递增",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{N\\}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.3.1明确要求“报价曲线必须随出力单调增加”，含义是报价曲线的价格应随出力区间递增，即相邻报价段的电能量价格递增，而不是仅对某个记为P^{bid}的变量施加单调性。若P^{bid}表示价格，则符号命名易与出力混淆；若表示出力，则该约束仅反映报价段排序，未准确表达“价格随出力增加”的规则要求。因此与规则文本不完全一致。"
+                },
+                {
+                    "description": "启动和停机决策变量与机组状态逻辑一致",
+                    "type": "等式",
+                    "math_expression": "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1机组最大启停次数约束部分定义了机组状态变量与启动、停机切换变量之间的逻辑关系：机组由停到开对应启动，由开到停对应停机。该等式是机组组合模型中常见且正确的状态转移表达，符合规则文本关于启停状态切换的逻辑。"
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i \\in I} Q_{i,t} + \\sum_{l \\in L^{in}} F_{l,t} - \\sum_{l \\in L^{out}} F_{l,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(1)明确给出了系统负荷平衡约束的数学表达式，要求所有机组出力与联络线计划功率之和等于系统负荷。该项约束的描述和数学表达式与规则文本完全一致（仅变量符号表示略有不同，但物理意义一致）。"
+                },
+                {
+                    "description": "机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电",
+                    "type": "不等式",
+                    "math_expression": "Q^{\\min}_{i,t} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{\\max}_{i,t} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(5)明确给出了机组出力上下限约束的数学表达式，要求机组出力在开机状态下处于最小和最大出力之间。该项约束的描述和数学表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} - P_{i,t-1} \\le \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{\\max} (1 - \\alpha_{i,t}) \\\\ P_{i,t-1} - P_{i,t} \\le \\Delta P_i^{D} \\alpha_{i,t} - P_{i,t}^{\\min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{\\max} (1 - \\alpha_{i,t-1})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(6)明确给出了机组爬坡约束的数学表达式，考虑了机组启停状态转换对相邻时段出力变化限制的修正。该项约束的描述和数学表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。",
+                    "type": "不等式",
+                    "math_expression": "T_{i,t}^{U} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{U} \\ge 0, \\quad T_{i,t}^{D} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{D} \\ge 0 \\quad \\text{其中：} T_{i,t}^{U} = \\sum_{k=t-T_{U}}^{t-1} \\alpha_{i,k}, \\quad T_{i,t}^{D} = \\sum_{k=t-T_{D}}^{t-1} (1-\\alpha_{i,k})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(7)明确给出了机组最小连续开停时间约束的数学表达式，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。该项约束的描述和数学表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\max} \\geq D_t - \\sum_{j=1}^{NT} T_{j,t} + R_t^U",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(2)明确给出了系统正备用容量约束的数学表达式，要求总开机机组的最大出力之和需不小于系统净负荷与系统正备用容量需求之和。该项约束的描述和数学表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(3)明确给出了系统负荷备用容量约束的数学表达式，要求开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求。该项约束的描述和数学表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。",
+                    "type": "不等式",
+                    "math_expression": "-P_{l}^{\\max} \\le \\sum_{i=1}^{N} G_{l-i} P_{i,t} + \\sum_{j=1}^{NT} G_{l-j} T_{j,t} - \\sum_{k=1}^{K} G_{l-k} D_{k,t} - SL_{l}^{+} + SL_{l}^{-} \\le P_{l}^{\\max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(9)明确给出了线路潮流约束的数学表达式，基于发电机输出功率转移分布因子计算线路潮流，并引入正反向潮流松弛变量，要求线路潮流满足传输极限要求。该项约束的描述和数学表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。",
+                    "type": "不等式",
+                    "math_expression": "P_{s}^{\\min} \\le \\sum_{i=1}^{N} G_{s-i} P_{i,t} + \\sum_{j=1}^{NT} G_{s-j} T_{j,t} - \\sum_{k=1}^{K} G_{s-k} D_{k,t} - SL_{s}^{+} + SL_{s}^{-} \\le P_{s}^{\\max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(10)明确给出了断面潮流约束的数学表达式，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量，要求关键断面潮流满足正反向传输极限要求。该项约束的描述和数学表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "新能源机组出力约束：新能源出力不得超过其预测出力",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q_{i,t} \\leq Q^{renew}_{i,t}, \\quad \\forall i \\in E, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(11)明确给出了新能源机组出力约束的数学表达式，要求新能源出力不得超过其预测出力。该项约束的描述和数学表达式与规则文本完全一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "机组出力非负",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场中机组的发电出力物理上不能为负，且规则文本7.6.1节中新能源机组出力约束明确写出 0 ≤ P_{i,t}，常规机组最小出力也大于等于0，因此机组出力非负符合规则文本及物理实际。"
+                },
+                {
+                    "description": "报价段出力区间长度至少为1MW",
+                    "type": "不等式",
+                    "math_expression": "Q^{bid,\\max}_{i,t,n} - Q^{bid,\\min}_{i,t,n} \\geq 1, \\quad \\forall i \\in I, t \\in T, n \\in N",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节明确规定“每段报价段的长度不能小于1MW”，该数学表达式准确反映了这一要求。"
+                },
+                {
+                    "description": "报价曲线单调递增",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{N\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节明确规定“报价曲线必须随出力单调增加”，该数学表达式准确反映了各报价段价格递增的逻辑。"
+                },
+                {
+                    "description": "启动和停机决策变量与机组状态逻辑一致",
+                    "type": "等式",
+                    "math_expression": "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节中定义了机组启停状态变量与启动、停机切换变量之间的逻辑关系，该等式约束是描述机组状态转移的标准数学表达，与规则文本中启停变量的逻辑定义完全一致。"
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{i \\in I}} Q_{{i,t}} + \\sum_{{l \\in L^{{in}}}} F_{{l,t}} - \\sum_{{l \\in L^{{out}}}} F_{{l,t}} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的系统负荷平衡约束明确要求所有机组出力与联络线功率之和等于对应时段系统负荷，该约束描述与数学表达式均与规则一致。"
+                },
+                {
+                    "description": "机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电",
+                    "type": "不等式",
+                    "math_expression": "Q^{{\\min}}_{{i,t}} \\cdot u_{{i,t}} \\leq Q_{{i,t}} \\leq Q^{{\\max}}_{{i,t}} \\cdot u_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的机组出力上下限约束明确规定机组仅在开机状态下可发电，且出力需介于其最小技术出力与最大技术出力之间，该约束与规则一致。"
+                },
+                {
+                    "description": "机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}} - P_{{i,t-1}} \\le \\Delta P_i^U \\alpha_{{i,t-1}} + P_{{i,t}}^{{\\min}} (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}} (1 - \\alpha_{{i,t}}) \\\\ P_{{i,t-1}} - P_{{i,t}} \\le \\Delta P_i^{{D}} \\alpha_{{i,t}} - P_{{i,t}}^{{\\min}} (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}} (1 - \\alpha_{{i,t-1}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的爬坡约束明确给出该数学表达式，显式考虑了机组启停状态转换对相邻时段出力变化限制的修正，与规则一致。"
+                },
+                {
+                    "description": "机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。",
+                    "type": "不等式",
+                    "math_expression": "T_{{i,t}}^{{U}} - (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) T_{{U}} \\ge 0, \\quad T_{{i,t}}^{{D}} - (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) T_{{D}} \\ge 0 \\quad \\text{{其中：}} T_{{i,t}}^{{U}} = \\sum_{{k=t-T_{{U}}}}^{{t-1}} \\alpha_{{i,k}}, \\quad T_{{i,t}}^{{D}} = \\sum_{{k=t-T_{{D}}}}^{{t-1}} (1-\\alpha_{{i,k}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的机组最小连续开停时间约束明确给出该数学表达式及连续开停机时间变量的定义，与规则一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\max}} \\geq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} + R_t^U",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的系统正备用容量约束明确要求开机机组最大出力之和不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和，与规则一致。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\min}} \\leq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} - R_t^D",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的系统负荷备用容量约束明确要求开机机组最小出力之和不大于系统净负荷减去系统负荷备用容量要求，与规则一致。"
+                },
+                {
+                    "description": "线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。",
+                    "type": "不等式",
+                    "math_expression": "-P_{{l}}^{{\\max}} \\le \\sum_{{i=1}}^{{N}} G_{{l-i}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} G_{{l-j}} T_{{j,t}} - \\sum_{{k=1}}^{{K}} G_{{l-k}} D_{{k,t}} - SL_{{l}}^{{+}} + SL_{{l}}^{{-}} \\le P_{{l}}^{{\\max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的线路潮流约束明确给出基于发电机输出功率转移分布因子的线路潮流计算式，引入正反向潮流松弛变量以保证模型可解，且线路潮流需满足传输极限要求，与规则一致。"
+                },
+                {
+                    "description": "断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。",
+                    "type": "不等式",
+                    "math_expression": "P_{{s}}^{{\\min}} \\le \\sum_{{i=1}}^{{N}} G_{{s-i}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} G_{{s-j}} T_{{j,t}} - \\sum_{{k=1}}^{{K}} G_{{s-k}} D_{{k,t}} - SL_{{s}}^{{+}} + SL_{{s}}^{{-}} \\le P_{{s}}^{{\\max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的断面潮流约束明确给出基于发电机输出功率转移分布因子的断面潮流计算式，引入正反向潮流松弛变量以保证模型可解，且断面潮流需满足传输极限要求，与规则一致。"
+                },
+                {
+                    "description": "新能源机组出力约束：新能源出力不得超过其预测出力",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q_{{i,t}} \\leq Q^{{renew}}_{{i,t}}, \\quad \\forall i \\in E, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则7.6.1节日前SCUC模型的新能源机组出力约束明确要求新能源机组各时段出力不得超过其对应时段的预测出力，与规则一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "机组出力非负",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则明确新能源机组出力约束为0≤P_{i,t}≤对应时段预测出力，火电机组最小技术出力为非负值，各类机组出力均满足非负要求。"
+                },
+                {
+                    "description": "报价段出力区间长度至少为1MW",
+                    "type": "不等式",
+                    "math_expression": "Q^{bid,\\max}_{i,t,n} - Q^{bid,\\min}_{i,t,n} \\geq 1, \\quad \\forall i \\in I, t \\in T, n \\in N",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.3.1节明确规定发电机组电能量报价的每段报价段长度不能小于1MW，该约束与规则要求完全一致。"
+                },
+                {
+                    "description": "报价曲线单调递增",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{N\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.3.1节明确要求发电机组的电能量报价曲线必须随出力单调增加，该约束与规则要求完全一致。"
+                },
+                {
+                    "description": "启动和停机决策变量与机组状态逻辑一致",
+                    "type": "等式",
+                    "math_expression": "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.6.1节SCUC模型中启停切换变量的定义逻辑与该表达式一致，启动、停机决策和机组启停状态的逻辑关系符合规则要求。"
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{i \\in I}} Q_{{i,t}} + \\sum_{{l \\in L^{{in}}}} F_{{l,t}} - \\sum_{{l \\in L^{{out}}}} F_{{l,t}} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中系统负荷平衡约束的表达式为：∑P_i,t + ∑T_j,t = D_t。该数学表达式使用了不同的变量符号（Q_i,t, F_l,t），且联络线功率的处理方式（分为流入L_in和流出L_out）与规则中统一用T_j,t表示（送入为正、输出为负）的表述不完全一致。虽然物理含义可能相同，但数学表达式的形式与规则文本不完全一致。"
+                },
+                {
+                    "description": "机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电",
+                    "type": "不等式",
+                    "math_expression": "Q^{{\\min}}_{{i,t}} \\cdot u_{{i,t}} \\leq Q_{{i,t}} \\leq Q^{{\\max}}_{{i,t}} \\cdot u_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中机组出力上下限约束的表达式为：α_i,t * P_i,t^min ≤ P_i,t ≤ α_i,t * P_i,t^max。该数学表达式（Q_i,t^min * u_i,t ≤ Q_i,t ≤ Q_i,t^max * u_i,t）在数学上完全等价，只是变量符号不同（P vs Q， α vs u），且逻辑完全符合规则描述：机组出力需在最小和最大技术出力之间，且仅在开机状态（u_i,t=1）时可发电。"
+                },
+                {
+                    "description": "机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}} - P_{{i,t-1}} \\le \\Delta P_i^U \\alpha_{{i,t-1}} + P_{{i,t}}^{{\\min}} (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}} (1 - \\alpha_{{i,t}}) \\\\ P_{{i,t-1}} - P_{{i,t}} \\le \\Delta P_i^{{D}} \\alpha_{{i,t}} - P_{{i,t}}^{{\\min}} (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) + P_{{ k,t}}^{{\\max}} (1 - \\alpha_{{i,t-1}})",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中SCUC模型的机组爬坡约束表达式为：P_i,t - P_i,t-1 ≤ ΔP_i^U * α_i,t-1 + P_i,t^min * (α_i,t - α_i,t-1) + P_i,t^max * (1 - α_i,t) 以及 P_i,t-1 - P_i,t ≤ ΔP_i^D * α_i,t - P_i,t^min * (α_i,t - α_i,t-1) + P_i,t^max * (1 - α_i,t-1)。该数学表达式在第二个不等式的最后一项中使用了变量‘P_k,t^max’，下标‘k’与主变量‘i’不一致，存在明显的笔误或变量定义错误，导致数学表达式不正确。"
+                },
+                {
+                    "description": "机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。",
+                    "type": "不等式",
+                    "math_expression": "T_{{i,t}}^{{U}} - (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) T_{{U}} \\ge 0, \\quad T_{{i,t}}^{{D}} - (\\alpha_{{i,t}} - \\alpha_{{i,t-1}}) T_{{D}} \\ge 0 \\quad \\text{{其中：}} T_{{i,t}}^{{U}} = \\sum_{{k=t-T_{{U}}}}^{{t-1}} \\alpha_{{i,k}}, \\quad T_{{i,t}}^{{D}} = \\sum_{{k=t-T_{{D}}}}^{{t-1}} (1-\\alpha_{{i,k}})",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中机组最小连续开停时间约束的表达式为：T_i,t^U - (α_i,t - α_i,t-1) * T_U ≥ 0 和 T_i,t^D - (α_i,t - α_i,t-1) * T_D ≥ 0，其中T_i,t^U和T_i,t^D由状态变量α_i,t表示。该数学表达式在形式上与规则一致，但存在两个问题：1) 连续开停机时间变量T_i,t^U和T_i,t^D的定义（求和公式）是隐含的，并非约束本身，而描述中将其作为约束的一部分列出，结构上不够清晰。2) 更重要的是，该约束的数学表达逻辑（特别是求和定义）旨在强制最小连续时间，但规则文本中给出的具体求和公式（T_i,t^U = Σα_i,k, T_i,t^D = Σ(1-α_i,k)）是定义式，直接作为约束条件时，其数学严谨性和与启停变化量(α_i,t - α_i,t-1)的耦合关系需要更精确的建模（通常使用线性不等式组）。因此，该表达式不完全符合规则文本中隐含的精确数学模型要求。"
+                },
+                {
+                    "description": "系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\max}} \\geq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} + R_t^U",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中系统正备用容量约束的表达式为：∑ α_i,t * P_i,t^max ≥ D_t - ∑ T_j,t + R_t^U。该数学表达式与规则文本完全一致，变量符号和逻辑关系均正确。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\min}} \\leq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} - R_t^D",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中系统负荷备用容量约束的表达式为：∑ α_i,t * P_i,t^min ≤ D_t - ∑ T_j,t - R_t^D。该数学表达式与规则文本完全一致，变量符号和逻辑关系均正确。"
+                },
+                {
+                    "description": "线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。",
+                    "type": "不等式",
+                    "math_expression": "-P_{{l}}^{{\\max}} \\le \\sum_{{i=1}}^{{N}} G_{{l-i}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} G_{{l-j}} T_{{j,t}} - \\sum_{{k=1}}^{{K}} G_{{l-k}} D_{{k,t}} - SL_{{l}}^{{+}} + SL_{{l}}^{{-}} \\le P_{{l}}^{{\\max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中线路潮流约束的表达式为：-P_l^max ≤ ∑ G_l-i * P_i,t + ∑ G_l-j * T_j,t - ∑ G_l-k * D_k,t - SL_l^+ + SL_l^- ≤ P_l^max。该数学表达式与规则文本完全一致，变量符号和逻辑关系均正确，且包含了松弛变量。"
+                },
+                {
+                    "description": "断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。",
+                    "type": "不等式",
+                    "math_expression": "P_{{s}}^{{\\min}} \\le \\sum_{{i=1}}^{{N}} G_{{s-i}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} G_{{s-j}} T_{{j,t}} - \\sum_{{k=1}}^{{K}} G_{{s-k}} D_{{k,t}} - SL_{{s}}^{{+}} + SL_{{s}}^{{-}} \\le P_{{s}}^{{\\max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中断面潮流约束的表达式为：P_s^min ≤ ∑ G_s-i * P_i,t + ∑ G_s-j * T_j,t - ∑ G_s-k * D_k,t - SL_s^+ + SL_s^- ≤ P_s^max。该数学表达式与规则文本完全一致，变量符号和逻辑关系均正确，且包含了松弛变量。"
+                },
+                {
+                    "description": "新能源机组出力约束：新能源出力不得超过其预测出力",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q_{{i,t}} \\leq Q^{{renew}}_{{i,t}}, \\quad \\forall i \\in E, t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中新能源机组出力约束的表达式为：0 ≤ P_i,t ≤ P_iF,t (i ∈ E)。该数学表达式（0 ≤ Q_i,t ≤ Q_i,t^renew）在逻辑上符合“新能源出力不得超过其预测出力”的描述。然而，规则文本中明确使用了符号P_iF,t表示预测出力，而该表达式使用了Q_i,t^renew，变量符号不一致。虽然含义可能相同，但未严格遵循规则文本中的数学符号约定。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "机组出力非负",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中，对于新能源机组，其出力约束为'0 ≤ P_{i,t} ≤ P_{iF,t} (i ∈ E)'（见7.6.1节(11)和7.6.2节(7)），即出力非负且不超过预测值。对于火电机组，其出力约束为'α_{i,t} P_{i,t}^{min} ≤ P_{i,t} ≤ α_{i,t} P_{i,t}^{max}'（见7.6.1节(5)），即开机状态下出力在最小和最大技术出力之间，停机状态下出力为0。因此，对于所有机组，出力非负是成立的，但该约束未区分机组类型和状态，且未体现新能源的出力上限约束，因此不完全符合规则文本的完整描述。"
+                },
+                {
+                    "description": "报价段出力区间长度至少为1MW",
+                    "type": "不等式",
+                    "math_expression": "Q^{bid,\\max}_{i,t,n} - Q^{bid,\\min}_{i,t,n} \\geq 1, \\quad \\forall i \\in I, t \\in T, n \\in N",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节(1)中明确规定火电机组电能量报价'每段报价段的长度不能小于1MW'。该数学表达式准确地表达了这一要求。"
+                },
+                {
+                    "description": "报价曲线单调递增",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{N\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节(1)中明确规定火电机组电能量报价'报价曲线必须随出力单调增加'。该数学表达式准确地表达了这一要求。"
+                },
+                {
+                    "description": "启动和停机决策变量与机组状态逻辑一致",
+                    "type": "等式",
+                    "math_expression": "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1节(8)中定义了机组启停状态变量α_{i,t}以及启动变量η_{i,t}和停机变量γ_{i,t}，并给出了它们之间的逻辑关系：η_{i,t}=1当且仅当α_{i,t}=1且α_{i,t-1}=0；γ_{i,t}=1当且仅当α_{i,t-1}=1且α_{i,t}=0。该数学表达式u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}是描述这种逻辑关系的常见线性化方法之一（假设u为0/1状态变量，v和w为0/1启停动作变量）。然而，规则文本中并未显式给出此等式约束，而是通过逻辑条件定义变量。该表达式是模型实现时对逻辑关系的数学表达，属于对规则隐含逻辑的建模，但并非规则文本中明确列出的约束条件。"
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i \\in I} Q_{i,t} + \\sum_{l \\in L^{in}} F_{l,t} - \\sum_{l \\in L^{out}} F_{l,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(1)条及7.6.2节第(1)条明确规定系统负荷平衡约束为机组出力与联络线计划功率之和等于系统负荷。输入表达式将联络线分为送入和输出分别求和，与规则中“送入为正、输出为负”的表述数学等价，符合规则要求。"
+                },
+                {
+                    "description": "机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电",
+                    "type": "不等式",
+                    "math_expression": "Q^{\\min}_{i,t} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{\\max}_{i,t} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(5)条明确规定机组出力上下限约束，要求机组出力处于最大/最小出力范围内，且与启停状态变量相乘。输入表达式数学结构与规则完全一致，仅变量符号不同，符合规则要求。"
+                },
+                {
+                    "description": "机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} - P_{i,t-1} \\le \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{\\max} (1 - \\alpha_{i,t}) \\\\ P_{i,t-1} - P_{i,t} \\le \\Delta P_i^{D} \\alpha_{i,t} - P_{i,t}^{\\min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{\\max} (1 - \\alpha_{i,t-1})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(6)条明确给出了考虑启停状态转换的机组爬坡约束数学表达式，输入表达式与规则原文完全一致，符合规则要求。"
+                },
+                {
+                    "description": "机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。",
+                    "type": "不等式",
+                    "math_expression": "T_{i,t}^{U} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{U} \\ge 0, \\quad T_{i,t}^{D} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{D} \\ge 0 \\quad \\text{其中：} T_{i,t}^{U} = \\sum_{k=t-T_{U}}^{t-1} \\alpha_{i,k}, \\quad T_{i,t}^{D} = \\sum_{k=t-T_{D}}^{t-1} (1-\\alpha_{i,k})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(7)条明确给出了机组最小连续开停时间约束的数学表达式及连续开停机时间变量的定义，输入表达式与规则原文完全一致，符合规则要求。"
+                },
+                {
+                    "description": "系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\max} \\geq D_t - \\sum_{j=1}^{NT} T_{j,t} + R_t^U",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(2)条明确规定了系统正备用容量约束，要求开机机组最大出力之和不小于系统净负荷与正备用需求之和。输入表达式与规则原文完全一致，符合规则要求。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(3)条明确规定了系统负荷备用容量约束，要求开机机组最小出力之和不大于系统净负荷减去负荷备用需求。输入表达式与规则原文完全一致，符合规则要求。"
+                },
+                {
+                    "description": "线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。",
+                    "type": "不等式",
+                    "math_expression": "-P_{l}^{\\max} \\le \\sum_{i=1}^{N} G_{l-i} P_{i,t} + \\sum_{j=1}^{NT} G_{l-j} T_{j,t} - \\sum_{k=1}^{K} G_{l-k} D_{k,t} - SL_{l}^{+} + SL_{l}^{-} \\le P_{l}^{\\max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(9)条明确给出了基于PTDF的线路潮流约束表达式，包含机组出力、联络线功率、节点负荷及正反向潮流松弛变量。输入表达式与规则原文完全一致，符合规则要求。"
+                },
+                {
+                    "description": "断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。",
+                    "type": "不等式",
+                    "math_expression": "P_{s}^{\\min} \\le \\sum_{i=1}^{N} G_{s-i} P_{i,t} + \\sum_{j=1}^{NT} G_{s-j} T_{j,t} - \\sum_{k=1}^{K} G_{s-k} D_{k,t} - SL_{s}^{+} + SL_{s}^{-} \\le P_{s}^{\\max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(10)条明确给出了关键断面潮流约束表达式，考虑了正反向传输极限及松弛变量。输入表达式与规则原文完全一致，符合规则要求。"
+                },
+                {
+                    "description": "新能源机组出力约束：新能源出力不得超过其预测出力",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q_{i,t} \\leq Q^{renew}_{i,t}, \\quad \\forall i \\in E, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节第(11)条明确规定新能源机组日前市场出清的电力值应不大于新能源机组申报出力预测值，且出力非负。输入表达式数学逻辑与规则一致，仅变量符号不同，符合规则要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "机组出力非负",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节与7.6.2节的机组出力上下限约束（P_{i,t}^{min} \\le P_{i,t} \\le P_{i,t}^{max}）及新能源出力约束（0 \\le P_{i,t} \\le P_{iF,t}）均隐含机组实际出力下限大于等于0。该约束符合电力系统物理特性及市场出清模型对发电出力非负的基本要求。"
+                },
+                {
+                    "description": "报价段出力区间长度至少为1MW",
+                    "type": "不等式",
+                    "math_expression": "Q^{bid,\\max}_{i,t,n} - Q^{bid,\\min}_{i,t,n} \\geq 1, \\quad \\forall i \\in I, t \\in T, n \\in N",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节“(1)火电机组申报”中明确规定“每段报价段的长度不能小于1MW”。该数学表达式准确反映了市场申报规则对电能量报价段最小跨度的强制性要求。"
+                },
+                {
+                    "description": "报价曲线单调递增",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{N\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节“(1)火电机组申报”中明确规定“报价曲线必须随出力单调增加”。该不等式正确刻画了机组分段报价价格随出力区间递增的市场规则，符合出清模型对报价曲线单调性的要求。"
+                },
+                {
+                    "description": "启动和停机决策变量与机组状态逻辑一致",
+                    "type": "等式",
+                    "math_expression": "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节“(8)机组最大启停次数约束”中明确定义了启停切换变量与机组运行状态变量的逻辑关系（即仅当状态由0变1时启动变量为1，由1变0时停机变量为1）。该等式是机组组合（SCUC）模型中描述状态变量与启停决策变量逻辑一致性的标准线性化表达，完全符合规则文本定义的出清数学模型逻辑。"
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力与联络线功率之和等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i \\in I} Q_{i,t} + \\sum_{l \\in L^{in}} F_{l,t} - \\sum_{l \\in L^{out}} F_{l,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型和7.6.2节SCED模型均明确给出系统负荷平衡约束\\sum_{i=1}^{N} P_{i,t} + \\sum_{j=1}^{NT} T_{j,t} = D_t，其中联络线功率送入为正、输出为负。JSON中的数学表达式将联络线功率拆分为流入与流出两部分，与规则文本完全等价。"
+                },
+                {
+                    "description": "机组出力上下限约束：机组出力必须在其最小和最大技术出力之间，且仅在开机时可发电",
+                    "type": "不等式",
+                    "math_expression": "Q^{min}_{i,t} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{max}_{i,t} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型明确给出\\alpha_{i,t} P_{i,t}^{min} \\le P_{i,t} \\le \\alpha_{i,t} P_{i,t}^{max}，且7.6.2节SCED模型说明停机机组上下限取0。JSON采用启停状态变量与上下限乘积的形式，与规则文本完全一致。"
+                },
+                {
+                    "description": "机组爬坡约束：机组上爬坡或下爬坡时，均应满足爬坡速率要求，并显式考虑机组启停状态转换（开机/停机）对相邻时段出力变化限制的修正（适用于日前SCUC模型）",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} - P_{i,t-1} \\le \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{max} (1 - \\alpha_{i,t}) \\ P_{i,t-1} - P_{i,t} \\le \\Delta P_i^{D} \\alpha_{i,t} - P_{i,t}^{min} (\\alpha_{i,t} - \\alpha_{i,t-1}) + P_{i,t}^{max} (1 - \\alpha_{i,t-1})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型中明确给出了考虑启停状态转换的机组爬坡约束数学表达式，与JSON中的公式完全一致，且JSON已明确注明适用于日前SCUC模型。"
+                },
+                {
+                    "description": "机组最小连续开停时间约束：火电机组必须满足最小连续开机时间和最小连续停机时间要求，通过连续开停机时间变量与机组启停状态变化量的关系进行约束。",
+                    "type": "不等式",
+                    "math_expression": "T_{i,t}^{D} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{D} \\ge 0, \\quad T_{i,t}^{U} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{U} \\ge 0 \\quad \\text{其中：} T_{i,t}^{U} = \\sum_{k=t-T_{U}}^{t-1} \\alpha_{i,k}, \\quad T_{i,t}^{D} = \\sum_{k=t-T_{D}}^{t-1} (1-\\alpha_{i,k})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型明确给出了最小连续开停时间约束及其连续开停机时间变量的定义式，JSON完整复现了该约束及变量定义。"
+                },
+                {
+                    "description": "系统正备用容量约束：总开机机组的最大出力之和需不小于系统净负荷（系统负荷减去联络线计划功率）与系统正备用容量需求之和",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{max} \\geq D_t - \\sum_{j=1}^{NT} T_{j,t} + R_t^U",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节明确给出系统正备用容量约束\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{max} \\geq D_t - \\sum_{j=1}^{NT} T_{j,t} + R_t^U，JSON表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组的最小出力之和应不大于系统负荷减去联络线计划功率及系统负荷备用容量要求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节明确给出系统负荷备用容量约束\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D，JSON表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "线路潮流约束：基于发电机输出功率转移分布因子（PTDF）计算线路潮流，综合考虑机组出力、联络线计划功率及节点母线负荷，并引入正反向潮流松弛变量以保证模型可解，线路潮流需满足传输极限要求。",
+                    "type": "不等式",
+                    "math_expression": "-P_{l}^{max} \\le \\sum_{i=1}^{N} G_{l-i} P_{i,t} + \\sum_{j=1}^{NT} G_{l-j} T_{j,t} - \\sum_{k=1}^{K} G_{l-k} D_{k,t} - SL_{l}^{+} + SL_{l}^{-} \\le P_{l}^{max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节和7.6.2节均明确给出了基于发电机输出功率转移分布因子（PTDF）的线路潮流约束，并引入正反向潮流松弛变量，JSON表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "断面潮流约束：关键断面潮流需满足正反向传输极限要求，综合考虑机组出力、联络线计划功率、节点母线负荷的功率转移分布因子影响，并引入正反向潮流松弛变量以保证模型可解性。",
+                    "type": "不等式",
+                    "math_expression": "P_{s}^{min} \\le \\sum_{i=1}^{N} G_{s-i} P_{i,t} + \\sum_{j=1}^{NT} G_{s-j} T_{j,t} - \\sum_{k=1}^{K} G_{s-k} D_{k,t} - SL_{s}^{+} + SL_{s}^{-} \\le P_{s}^{max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节和7.6.2节均明确给出了断面潮流约束，包含正反向潮流松弛变量及断面传输极限，JSON表达式与规则文本完全一致。"
+                },
+                {
+                    "description": "新能源机组出力约束：新能源出力不得超过其预测出力",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q_{i,t} \\leq Q^{renew}_{i,t}, \\quad \\forall i \\in E, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节和7.6.2节均明确给出新能源机组出力约束0 \\le P_{i,t} \\le P_{iF,t} (i \\in E)，要求新能源出力不超过其预测出力，JSON表达式与规则文本完全一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "机组出力非负",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.6.1.(5)和7.6.2.(3)规定了机组出力上下限约束，其中机组最小出力为非负值；新能源机组出力约束（7.6.1.(11)、7.6.2.(7)）亦明确下限为0。机组出力非负是电力系统运行的基本物理约束，已隐含于规则所述的出清模型中。"
+                },
+                {
+                    "description": "报价段出力区间长度至少为1MW",
+                    "type": "不等式",
+                    "math_expression": "Q^{bid,\\max}_{i,t,n} - Q^{bid,\\min}_{i,t,n} \\geq 1, \\quad \\forall i \\in I, t \\in T, n \\in N",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则7.3.1.(1)明确'每段报价段的长度不能小于1MW'，但规定'发电机组的电能量报价为全天一条递增的发电量价曲线'，即报价段参数为日统一参数，不随时段变化。数学表达式中引入时段索引t，将报价段出力区间表示为时变参数，与规则中'全天一条'的申报要求不符。"
+                },
+                {
+                    "description": "报价曲线单调递增",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{N\\}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则7.3.1.(1)明确'报价曲线必须随出力单调增加'，但规定发电机组的电能量报价为'全天一条'曲线。数学表达式中引入时段索引t，将报价曲线表示为分时段曲线，与规则中'全天一条'的申报要求不符。"
+                },
+                {
+                    "description": "启动和停机决策变量与机组状态逻辑一致",
+                    "type": "等式",
+                    "math_expression": "u_{i,t} - u_{i,t-1} = v_{i,t} - w_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.6.1.(8)定义了启动切换变量\\eta_{i,t}和停机切换变量\\gamma_{i,t}与机组启停状态\\alpha_{i,t}的逻辑关系：\\eta_{i,t}=1仅当\\alpha_{i,t}=1且\\alpha_{i,t-1}=0；\\gamma_{i,t}=1仅当\\alpha_{i,t-1}=1且\\alpha_{i,t}=0。该数学表达式是这一状态转换逻辑的标准刻画，与规则定义完全一致。"
+                }
+            ]
+        }
+    }
+}

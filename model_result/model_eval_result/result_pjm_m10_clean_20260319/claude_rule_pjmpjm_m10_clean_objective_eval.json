@@ -1,0 +1,674 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in PJM Manual 10 focuses on pre-scheduling responsibilities and outage reporting but does not describe or specify the Day-Ahead energy revenue calculation using LMP or cleared quantities."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does not address Real-Time Energy Market settlements, deviations between actual and day-ahead output, or associated revenue/cost calculations."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 3 defines reserve services and requirements but explicitly refers to M-11 for market mechanics and does not specify revenue calculations using reserve clearing prices."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 4 describes regulation requirements but refers to M-11 and M-12 for details and does not specify the revenue calculation method using clearing prices."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does not mention or describe variable generation costs, fuel, O&M, or their calculation based on actual output."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly requires Market Sellers to furnish no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement, matching the described calculation method."
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly requires furnishing start-up fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement, consistent with the calculation method and offer data submission."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Sections 1.4, 2.2.3, and 2.3.2 describe forced outages and consequences for failing to meet online targets or recall notices, but do not specify a penalty cost or lost revenue term quantified this way in any optimization objective."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 and the Bilateral Transaction Inputs section require PJM Members to report all bilateral transactions extending beyond the next Operating Day, consistent with the described calculation method."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Sections 2.2, 2.3, and 2.4 detail outage reporting, approval, and procedures (including that members determine their own outage schedules), but do not describe direct maintenance costs, opportunity costs, or modeling outage timing as decision variables with associated costs in an optimization objective."
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text mentions the Day-Ahead Energy Market but does not provide the specific calculation method or mathematical expression for Day-Ahead Energy Market revenue using LMP."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text mentions the Real-Time Energy Market but does not provide the specific calculation method for deviations and Real-Time LMP revenue or cost."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text defines the reserve products (Synchronized, Non-Synchronized, Secondary) and their eligibility, but does not provide the calculation method for reserve market revenue using clearing prices."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text mentions the Regulation Market and regulation requirements but does not provide the calculation method for regulation revenue."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does not mention variable generation costs, fuel prices, or variable O&M calculation methods."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly states in Section 1.3 that Market Sellers must furnish to PJM no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement, which aligns with the calculation method."
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly states in Section 1.3 that Market Sellers must furnish to PJM start-up fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement, which aligns with the calculation method."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While the rule text describes the conditions under which a unit is considered on a forced outage (e.g., failing to meet targets or recall notices), it does not define a financial penalty cost or lost revenue calculation method."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text mentions reporting bilateral transactions that extend beyond the next Operating Day, but it does not provide a calculation method for bilateral transaction revenue."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text describes the rules and procedures for scheduling Planned, Maintenance, and Unplanned Outages, but it does not provide a calculation method for direct maintenance costs or opportunity costs."
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text confirms participation in the Day-Ahead Energy Market, so including a day-ahead energy revenue term is directionally reasonable. However, the cited manual sections do not provide the explicit settlement formula, nor do they establish that revenue should be modeled exactly as day-ahead LMP times cleared quantity for each generator. Therefore the item is plausible but not fully supported by the provided rule text."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text references the Real-Time Energy Market, so a real-time settlement component is relevant. But the provided manual text does not specify deviation settlement as real-time LMP times actual minus day-ahead scheduled output, and the mathematical expression subtracts an hourly day-ahead quantity from each settlement interval quantity without an interval allocation shown. Hence the formulation is not fully consistent with the provided rule text and is mathematically incomplete."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 3.1 of the rule text supports that Synchronized, Non-Synchronized, and Secondary Reserve products exist and gives their eligibility characteristics. However, the manual excerpt does not provide an explicit revenue settlement formula based on reserve clearing price times committed MW. Thus the item is relevant but not fully established by the rule text."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 4.1 confirms that PJM schedules regulation through self-scheduled resources and the PJM RTO Regulation Market, so regulation revenue is a relevant objective component. But the provided text does not specify the settlement calculation as a simple regulation clearing price times cleared MW quantity. Therefore this is only partially supported by the rule text."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "A generator optimization objective commonly includes variable production costs, but the provided PJM Manual 10 text does not define fuel cost, variable O&M cost, or a required objective term based on actual real-time output. Since this cost term is not grounded in the cited rule text, it is only partially consistent as a generic modeling assumption."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly states that Market Sellers must furnish to PJM start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement. Modeling a no-load cost term as no-load fee times online status is consistent with that requirement and the mathematical form matches the described cost logic."
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly requires Market Sellers to furnish start-up fees for each resource, and references Offer Data for generation resources. Representing start-up cost as the start-up fee times a binary start-up variable is consistent with the rule text and mathematically appropriate."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text does state that failure to meet online targets or recall/extension requirements can result in a unit being treated as on a Forced Outage. However, the excerpt does not define any explicit penalty charge or prescribe valuing such events as foregone day-ahead revenue equal to day-ahead price times maximum output. The formula ignores real-time effects and outage derate levels and is not stated in the rule text. Therefore the item is not fully consistent."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text requires PJM Members to report bilateral transactions extending beyond the next Operating Day and references bilateral transaction data submission rules. But it does not specify that bilateral contract revenue should be included in the generator's optimization objective, nor does it provide the formula contract price times quantity. Reporting obligations alone do not establish this objective component."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Sections 2.2, 2.3, and 2.4 provide outage classification and approval rules, but they do not define direct maintenance/repair cost terms or an opportunity-cost calculation based on foregone day-ahead revenue. The rule text also emphasizes that PJM does not schedule when generation outages should take place; it accepts or rejects member requests. So while outages are relevant constraints, the stated cost formulation is not explicitly supported by the provided rule text."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references the Day-Ahead Energy Market and Market Seller responsibilities to submit offers. The standard PJM day-ahead settlement of LMP times cleared quantity is consistent with the market structure described. The rule text (Section 1.3, Section 1.4) confirms generators participate in the Day-Ahead Energy Market and that offer prices are locked once scheduled, supporting this revenue formulation."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references both the Day-Ahead and Real-Time Energy Markets as part of the PJM market structure (Section 1.3, Section 3.1.1). The standard PJM two-settlement system where real-time deviations from day-ahead schedules are settled at real-time LMP is consistent with the market framework described. The 'depends' type is appropriate since deviations can be positive or negative."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.1.1 explicitly defines the three reserve products: Synchronized Reserve (online resources, 10-minute response), Non-Synchronized Reserve (offline resources, 10-minute response), and Secondary Reserve (10-to-30 minute response). The calculation method correctly reflects reserve clearing price times MW quantity committed, and the eligibility constraints on online/offline status and response times are consistent with the definitions in Section 3.1.1."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 4.1 confirms that PJM coordinates a Regulation Market and that regulation is scheduled via self-scheduled resources or the PJM RTO Regulation Market. The formulation of regulation clearing price times MW quantity cleared is consistent with the market structure described. Section 4.1 references M-11 for additional details, and the basic revenue structure is supported by the rule text."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 1.3) references that Market Sellers must furnish Offer Data for generation resources, which includes cost components. Section 1.3 also references start-up and no-load fees per Section 1.9.7 of Schedule 1, implying variable costs are a standard component of generator economics. Variable cost as heat rate times fuel price plus variable O&M times output is a standard and consistent representation of generator operating costs within the PJM framework."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly states that Market Sellers must 'Furnish to PJM start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement.' The no-load cost formulation as a per-hour cost multiplied by the binary online status indicator is consistent with the rule text's reference to no-load fees as a required cost component submitted to PJM."
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly states that Market Sellers must 'Furnish to PJM start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement' and must 'Furnish to PJM the information specified in the Offer Data for new generation resources.' The start-up cost formulation as a one-time cost per start event multiplied by the binary start-up indicator is consistent with the rule text."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While Sections 1.4, 2.2.3, and 2.3.2 do describe conditions under which units are classified as on forced outage (failure to meet scheduled online targets, failure to return within 72 hours of recall, and failure to submit extension requests 48 hours in advance), the rule text does not specify any explicit financial penalty for forced outages beyond the implicit loss of market participation. The math expression uses day-ahead LMP times maximum capacity as a proxy for foregone revenue, but this is an approximation not directly specified in the rule text. Furthermore, the rule text states that members are 'not expected to submit offers' during approved outages, suggesting the opportunity cost framing may not fully capture the actual financial consequences as described in the rules. The penalty quantification method is not grounded in the rule text."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 states that PJM Members must 'Report to PJM all bilateral transactions that extend beyond the next Operating Day,' and the Bilateral Transaction Inputs section confirms that members must furnish required information for bilateral transactions involving generation or transmission facilities. The revenue formulation of contract price times contracted quantity for bilateral transactions is consistent with the rule text's description of bilateral transaction reporting requirements."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While Sections 2.2, 2.3, and 2.4 describe the three types of outages (Planned, Maintenance, Unplanned/Forced) and their approval rules, the rule text explicitly states that 'PJM does not schedule when generation outages should take place' and that 'It is the responsibility of each PJM Member to determine its own best schedule of outages.' The rule text also states that members are 'not expected to submit offers for the sale of energy or other services or to satisfy delivery obligations' during approved outages, which contradicts the opportunity cost framing using day-ahead LMP times maximum capacity. Furthermore, the math expression uses maximum capacity (Q^max) as the foregone quantity, which is an overestimate not supported by the rule text. The direct maintenance cost component (C^maint) is not explicitly defined or quantified in the rule text."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text confirms the existence of the Day-Ahead Energy Market as part of PJM's market structure, and the calculation method aligns with standard market revenue logic for cleared day-ahead energy offers, with no conflicting provisions in the provided rule text."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text confirms the existence of the Real-Time Energy Market, and the calculation method correctly reflects that real-time deviations from day-ahead schedules are settled at real-time LMP, leading to either revenue or cost depending on the sign of the deviation, consistent with standard PJM market settlement logic."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.1.1 of the rule text explicitly defines the three reserve products (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) procured in PJM's Day-Ahead and Real-Time Reserve Markets, with specific eligibility requirements for each product related to online/offline status and response time, matching the described calculation method."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 4.1 of the rule text confirms that PJM operates a Regulation Market for procuring regulation service as an ancillary service, and the calculation method aligns with standard revenue logic for cleared regulation service offers, with no conflicting provisions in the provided rule text."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Variable generation costs are standard costs incurred per unit of actual energy output, and the calculation method correctly ties the cost to real-time generated output, with no conflicting provisions in the provided rule text."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 of the rule text explicitly requires Market Sellers to furnish no-load fees for each resource as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement, and the calculation method correctly applies this per-hour cost when the unit is online, matching the rule requirements."
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 of the rule text explicitly requires Market Sellers to furnish start-up fees for each resource as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and to submit Offer Data for generation resources, and the calculation method correctly applies this one-time cost per start-up event, matching the rule requirements."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While the rule text confirms that failure to meet scheduled online targets (Section 1.4), failure to comply with Maintenance Outage recall requirements (Section 2.3.2), and non-compliant Planned Outage extensions (Section 2.2.3) result in forced outage classification, the provided rule text does not specify that the associated cost is limited to foregone day-ahead revenue at maximum capacity; potential additional penalties are not addressed, and the quantification does not account for possible real-time revenue losses or explicit penalty values specified in other PJM manuals."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 of the rule text requires PJM Members to report all bilateral transactions extending beyond the next Operating Day, and the Bilateral Transaction Inputs section confirms that members must submit relevant bilateral transaction data to PJM; the calculation method correctly aligns with standard revenue logic for bilateral energy contracts, matching the rule requirements."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While Sections 2.2, 2.3, and 2.4 of the rule text outline the approval processes for Planned, Maintenance, and Unplanned Outages, the rule text explicitly states that outage requests are submitted by members and only accepted/rejected by PJM (not scheduled by PJM), but outage timing and duration are ultimately subject to PJM approval, meaning they are not fully independent decision variables for the generator; additionally, the opportunity cost calculation is limited to day-ahead revenue at maximum capacity, which does not account for potential real-time revenue losses that may also apply during outages."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The PJM Manual 10 confirms that generators participate in the Day-Ahead Energy Market and are paid based on cleared quantities and LMPs. This aligns with standard market settlement practices referenced throughout the manual."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "PJM’s two-settlement system (day-ahead and real-time) is implied by references to both markets. Deviations are settled at real-time LMP, consistent with standard PJM market design as described in related manuals (e.g., M-11), which are referenced in Manual 10."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.1 explicitly describes PJM’s procurement of Synchronized, Non-Synchronized, and Secondary Reserves in Day-Ahead and Real-Time markets, with payment based on cleared quantities and prices. The eligibility constraints (e.g., online status for Synchronized Reserve) are also correctly reflected."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 4.1 confirms that regulation service is supplied via the PJM RTO Regulation Market, and resources are compensated for cleared regulation capacity. The description and math expression align with this mechanism."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "While not explicitly detailed in Manual 10, variable costs are a standard component of generator cost structures used in offer formation. The rule text requires submission of Offer Data (Section 1.3), which includes variable costs, making this consistent with market participation requirements."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly states that Market Sellers must furnish 'start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1', confirming that no-load costs are part of the offer structure and incurred when units are online."
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly requires submission of start-up fees as part of Offer Data per Section 1.9.7, confirming that start-up costs are recognized and must be included in scheduling decisions."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While Sections 1.4, 2.2.3, and 2.3.2 confirm that failure to meet obligations results in classification as a Forced Outage, the rule text does not mention explicit monetary penalties or require modeling lost revenue as a cost in the optimization objective. Instead, it affects availability and scheduling eligibility. The concept of 'penalty cost' is not supported by the provided rule text, though lost opportunity is implicit."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 and the Bilateral Transaction Inputs section require reporting of bilateral transactions extending beyond the next operating day. While settlement details are in Manual M-11, the existence of such transactions and their relevance to generator strategy is confirmed, supporting inclusion as a revenue stream."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While Sections 2.2–2.4 detail outage reporting and classification rules, they do not specify that direct maintenance costs or opportunity costs should be included in the market participant’s optimization objective. PJM does not compensate for or penalize maintenance costs directly; the rules govern availability reporting, not cost accounting. Including these as explicit cost terms goes beyond the scope of the provided rule text."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references the Day-Ahead Energy Market as part of the trading strategy context. Revenue from cleared energy offers is a fundamental component of generator revenue in electricity markets, and the calculation method using LMP times cleared quantity is standard market practice."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text mentions the Real-Time Energy Market as part of the trading strategy context. The calculation method correctly captures the financial settlement of deviations between day-ahead schedules and real-time output, which is standard in two-settlement markets like PJM."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.1 explicitly describes the Reserve Market, including Synchronized Reserve, Non-Synchronized Reserve, and Secondary Reserve products. The calculation method matches the description of reserve services procured in Day-Ahead and Real-Time Reserve Markets, with revenue based on cleared reserve quantities and prices."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 4.1 describes the PJM Regulation Service and Regulation Market. The calculation method correctly reflects revenue from providing regulation capability in the PJM Regulation Market, which is scheduled either through self-scheduling or the PJM RTO Regulation Market."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Variable generation costs are fundamental to generator operations and are implicitly considered in market offers and economic dispatch. The calculation method using variable cost per MWh times actual output is standard for generator cost accounting."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly states that Market Sellers must furnish to PJM 'start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement.' The calculation method correctly references this requirement and applies the no-load fee based on online status."
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly requires Market Sellers to furnish 'start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement.' The calculation method correctly references this requirement and applies the start-up fee when a unit starts up."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text describes forced outage classifications and consequences (e.g., being considered on forced outage if failing to meet scheduled online target per Section 1.4, or forced date applied for Maintenance Outage recall violations per Section 2.3.2). However, the mathematical expression uses day-ahead price times maximum capacity as a proxy for lost revenue, which may not fully capture actual penalty costs or the specific revenue loss mechanism. The rule text does not specify a quantitative penalty formula, so the expression is a reasonable approximation but not directly derived from the rule text."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 requires PJM Members to 'Report to PJM all bilateral transactions that extend beyond the next Operating Day.' The Bilateral Transaction Inputs section further emphasizes that PJM Members must keep PJM informed of all Bilateral Transactions. The calculation method correctly captures revenue from bilateral contracts with prices and quantities as reported."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text extensively covers outage reporting and approval procedures (Sections 2.2, 2.3, 2.4) but does not specify direct maintenance costs or a specific formula for outage-related costs. The mathematical expression includes both direct maintenance costs and opportunity costs (foregone revenue), which are reasonable economic considerations but not explicitly described in the rule text. The rule focuses on procedural requirements rather than cost quantification."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Day-Ahead Energy Market revenue from cleared energy offers",
+                "type": "profit",
+                "calculation_method": "Day-ahead locational marginal price (LMP) multiplied by the cleared day-ahead energy quantity for each generation resource in each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 establishes Market Seller responsibilities in the Day-Ahead Energy Market, and the document's stated purpose covers trading strategies in the Day-Ahead Energy Market, supporting the inclusion of DA market revenue in the optimization objective."
+            },
+            {
+                "description": "Real-Time Energy Market revenue or cost from deviations between actual output and day-ahead scheduled output",
+                "type": "depends",
+                "calculation_method": "Real-time LMP multiplied by the deviation (actual real-time output minus day-ahead scheduled output) for each generation resource in each settlement interval; positive deviations earn revenue, negative deviations incur costs",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} P^{RT}_{g,d,h,i} \\cdot \\Delta Q_{g,d,h,i}, \\quad \\text{where } \\Delta Q_{g,d,h,i} = Q^{RT}_{g,d,h,i} - Q^{DA,clear}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The document explicitly mentions Real-Time Energy Market in Section 1.3 as part of the generator trading strategy scope, and the two-settlement system (DA schedule vs. RT actual) is implied by the context of trading strategies covering both markets."
+            },
+            {
+                "description": "Reserve Market revenue from providing Synchronized Reserve, Non-Synchronized Reserve, or Secondary Reserve services",
+                "type": "profit",
+                "calculation_method": "Reserve clearing price multiplied by the MW quantity of reserve capability committed for each reserve product (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve) in each hour, subject to eligibility constraints (online/offline status and response time)",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{r \\in R} P^{res}_{r,d,h} \\cdot Q^{res}_{g,r,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.1.1 explicitly defines the Day-ahead and Real-Time Reserve Markets and the specific products (Synchronized Reserve, Non-Synchronized Reserve, Secondary Reserve), including eligibility constraints regarding online/offline status and response time requirements (10 minutes vs. 30 minutes)."
+            },
+            {
+                "description": "Regulation Market revenue from providing regulation service",
+                "type": "profit",
+                "calculation_method": "Regulation clearing price multiplied by the MW quantity of regulation capability offered and cleared in the PJM Regulation Market for each hour of the operating day",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{reg}_{d,h} \\cdot Q^{reg}_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 4.1 explicitly discusses the PJM Regulation Market and Regulation Service as part of the generator trading strategy, stating that regulation is scheduled through the PJM RTO Regulation Market or self-scheduled."
+            },
+            {
+                "description": "Variable generation cost (fuel and variable O&M)",
+                "type": "cost",
+                "calculation_method": "Variable cost per MWh (based on heat rate and fuel price plus variable O&M) multiplied by the actual energy output of each generation resource in each settlement interval",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{i \\in I} C^{var}_{g} \\cdot Q^{RT}_{g,d,h,i}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.4 states that PJM schedules long lead time generation in 'economic order respecting unit operating parameters,' which implies the consideration of variable generation costs in economic optimization and scheduling decisions."
+            },
+            {
+                "description": "No-load cost (fixed operating cost while unit is online)",
+                "type": "cost",
+                "calculation_method": "No-load fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement) multiplied by the binary online status indicator for each generation resource in each hour",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{nl}_{g} \\cdot u_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly requires Market Sellers to 'Furnish to PJM start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement of PJM Interconnection, L.L.C.'"
+            },
+            {
+                "description": "Start-up cost incurred when a generation resource is brought online",
+                "type": "cost",
+                "calculation_method": "Start-up fee (as specified in Section 1.9.7 of Schedule 1 to the Operating Agreement and submitted to PJM as Offer Data) multiplied by the binary start-up decision variable for each generation resource in each applicable time period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} C^{start}_{g} \\cdot v_{g,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 explicitly requires Market Sellers to furnish 'start-up and no-load fees for each resource as specified by Section 1.9.7 of Schedule 1 to the Operating Agreement,' confirming these are formal cost components submitted as Offer Data."
+            },
+            {
+                "description": "Forced outage penalty cost or lost revenue due to failure to meet scheduled online target or recall obligations",
+                "type": "cost",
+                "calculation_method": "Lost revenue and potential penalty costs incurred when a unit is classified as on a forced outage due to failure to meet scheduled online targets (Section 1.4), failure to return within 72 hours of a Maintenance Outage recall notice (Section 2.3.2), or failure to meet Planned Outage extension rules (Section 2.2.3); quantified as foregone market revenue during the forced outage period",
+                "math_expression": "\\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{FO}_{g,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While Sections 1.4, 2.2.3, 2.3.2, and 2.4 define conditions for Forced Outage classification (failure to meet scheduled online targets, failure to return within 72 hours of recall, etc.) and state that members are not expected to submit offers during outages, the manual does not specify a penalty cost calculation method or the mathematical expression for lost revenue ($P^{DA} \\cdot Q^{max}$). The specific quantification method is not defined in the rule text."
+            },
+            {
+                "description": "Bilateral transaction revenue from energy sold under bilateral contracts",
+                "type": "profit",
+                "calculation_method": "Bilateral contract price multiplied by the contracted energy quantity for each bilateral transaction extending beyond the next operating day, as reported to PJM per Section 1.3 and the Bilateral Transaction Inputs section",
+                "math_expression": "\\sum_{b \\in B} \\sum_{d \\in D} \\sum_{h \\in H} P^{LT}_{b} \\cdot Q^{LT}_{b,d,h}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.3 states that Market Seller responsibilities include reporting 'all bilateral transactions that extend beyond the next Operating Day,' and the Bilateral Transaction Inputs section confirms these transactions involve generation facilities and require PJM notification."
+            },
+            {
+                "description": "Outage scheduling and maintenance cost",
+                "type": "cost",
+                "calculation_method": "Direct maintenance and repair costs associated with Planned Outages, Maintenance Outages, and Unplanned (Forced) Outages, including the opportunity cost of foregone market revenues during outage periods; outage duration and timing are decision variables subject to PJM approval rules in Sections 2.2, 2.3, and 2.4",
+                "math_expression": "\\sum_{g \\in G} \\sum_{o \\in O} C^{maint}_{g,o} + \\sum_{g \\in G} \\sum_{d \\in D} \\sum_{h \\in H} \\sum_{o \\in O} P^{DA}_{g,d,h} \\cdot Q^{\\max}_{g} \\cdot x^{out}_{g,o,d,h}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Although Sections 2.2, 2.3, and 2.4 establish rules for outage scheduling and Section 2.3.2 mentions PJM will attempt to minimize 'economic impact' when rescheduling, the manual does not specify the calculation method for direct maintenance costs or opportunity costs of foregone revenues. The manual focuses on reporting requirements, reliability coordination, and approval processes rather than cost accounting methodologies for optimization."
+            }
+        ]
+    }
+}

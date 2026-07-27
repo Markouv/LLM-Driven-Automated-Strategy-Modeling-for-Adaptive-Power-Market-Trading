@@ -1,0 +1,1550 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源i在时段t的调频申报价格",
+                "type": "连续变量",
+                "math_expression": "P^{bid}_{i,t} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确调频服务供应商按交易时段申报调频报价（单位元/兆瓦），申报价格范围按时段分为5-15或10-15元/兆瓦，数学表达式与规则中申报价格定义完全一致。"
+            },
+            {
+                "description": "调频资源i在时段t的排序价格",
+                "type": "连续变量",
+                "math_expression": "P^{sort}_{i,t} = \\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(4)和3.6(4)明确排序价格计算公式为申报价格除以归一化历史调频性能指标（C_i^R / λ_i），与所给数学表达式完全一致。"
+            },
+            {
+                "description": "调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^R \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”，该变量为外生容量边界，符合规则描述。"
+            },
+            {
+                "description": "调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^{R,-} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节要求SCED为调频机组保留必要的上调和下调容量，3.2节明确容量由现货申报可调范围确定，该变量符合规则对下调容量的界定。"
+            },
+            {
+                "description": "调频资源i在时段t的中标调频容量",
+                "type": "连续变量",
+                "math_expression": "Q^{reg}_{i,t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(6)和3.6(6)中边际资源确定后，中标资源提供调频容量，4.1.1节以实际调节深度DR结算，Q^{reg}可代表中标容量，符合规则。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量",
+                "type": "参数",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节明确调频市场在SCUC确定运行日机组组合后开展，机组运行状态为外生边界条件，符合规则对调频市场与现货市场协调的描述。"
+            },
+            {
+                "description": "调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(5)(6)按排序价格由低到高确定中标优先次序和边际资源，0-1决策变量v_{i,t}可准确表示是否中标，符合规则出清逻辑。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量",
+                "type": "0-1参数",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节规定调频市场基于SCUC确定的机组组合开展，机组在线状态为已知边界，符合规则描述。"
+            },
+            {
+                "description": "调频资源i在时段t第j次AGC动作的调节深度",
+                "type": "连续变量",
+                "math_expression": "\\Delta_{i,t,j} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节定义调节深度R^D_{i,j}为每次AGC动作的调节量，Δ_{i,t,j}与之对应，符合计量结算要求。"
+            },
+            {
+                "description": "调频资源i在时段t的实际总调节深度",
+                "type": "连续变量",
+                "math_expression": "DR_{i,t} = \\sum_{j \\in J} |\\Delta_{i,t,j}| \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节明确DR = ∑ |R^D_{i,j}|，且最短历时暂按30s执行，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。",
+                "type": "连续变量",
+                "math_expression": "K_{pd}^{i} = \\begin{cases} \\displaystyle \\frac{1}{n} \\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\quad \\text{（被调用）} \\\\ 1, & n = 0 \\quad \\text{（未被调用）} \\end{cases} \\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\cdot K_{ij}^{precision} \\cdot K_{ij}^{response}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(2)和3.6(2)给出的调节性能日平均值公式与所提供表达式完全相同（被调用时算术平均，未调用时为1），且K_p,ij定义一致。"
+            },
+            {
+                "description": "调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5",
+                "type": "连续变量",
+                "math_expression": "K^{norm}_{i,t} = \\begin{cases} 1 & \\text{if } K^{hist}_{i,t} \\geq 6 \\\\ 0.5 + 0.5 \\cdot \\frac{K^{hist}_{i,t} - 1}{5} & \\text{if } 1 \\leq K^{hist}_{i,t} < 6 \\\\ 0.1 & \\text{if } K^{hist}_{i,t} < 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(3)和3.6(3)明确归一化公式，minKp=1，saturationKp=6，线性插值公式完全一致，数学表达式正确。"
+            },
+            {
+                "description": "时段t的调频市场需求容量",
+                "type": "连续变量",
+                "math_expression": "Q^{dem}_{t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.1、3.5(1)、3.6(1)明确定义各时段调频市场需求R^demand_P（暂定为直调发电需求最大值的5%~15%），符号Q^{dem}_t与之对应，符合规则。"
+            },
+            {
+                "description": "时段t的调频市场结算价格（边际机组申报价格）",
+                "type": "连续变量",
+                "math_expression": "P^{reg}_{t} = P^{bid}_{m,t} \\quad \\text{where } m \\text{ is the marginal unit}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(6)和3.6(6)明确“各调频服务供应商按照其申报价格进行结算”，边际机组的申报价格即为结算价格，表达式正确。"
+            },
+            {
+                "description": "调频资源i在时段t的调频收益",
+                "type": "连续变量",
+                "math_expression": "R^{reg}_{i,t} = DR_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{reg}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节明确调频收益 = 实际调节深度DR × 性能指标折算值K_settle × 结算价格，与所给公式完全一致。"
+            },
+            {
+                "description": "调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{base}_{i} = \\begin{cases} 0.35 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 0 \\\\ 0.25 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2节明确规定：非供热机组基本调峰能力不低于装机容量35%，承担供热任务的供热机组不低于25%，公式与规则要求完全一致。"
+            },
+            {
+                "description": "调频资源i的装机容量",
+                "type": "连续变量",
+                "math_expression": "C^{cap}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2节多次以装机容量为基准计算基本调峰能力，该参数为规则明确使用的物理参数，符合要求。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界",
+                "type": "连续变量",
+                "math_expression": "Q^{min}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节和3.9节明确调频资源容量由现货市场申报的可调范围上、下限确定，Q^{min}_i作为外生下限参数符合规则。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'之上限",
+                "type": "连续变量",
+                "math_expression": "Q^{max}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确容量按现货申报可调范围上、下限确定，Q^{max}_i作为外生上限参数完全符合规则描述。"
+            },
+            {
+                "description": "调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）",
+                "type": "参数",
+                "math_expression": "R^{up}_{i} \\quad (\\text{单位：MW/min})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(2)中调节速率指标K_{ij}^{rate}依赖机组实际调节速率与标准速率之比，向上调节速率是计算该指标的必要技术参数，符合规则性能指标计算要求。"
+            },
+            {
+                "description": "调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。",
+                "type": "参数",
+                "math_expression": "\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\text{ 及申报可调范围间接反映}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则3.5(2)和4.1.1虽定义调节速率指标K_rate,ij，但未单独列出“向下爬坡率”作为独立模型参数；规则主要通过历史性能指标和现货申报范围体现调节能力，该项描述虽指出规则未显式定义，但仍将其列为参数且符号不清晰，与规则严格定义不完全匹配。"
+            },
+            {
+                "description": "日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。",
+                "type": "外生参数（由现货市场SCUC确定）",
+                "math_expression": "T^{min,on}_{i} \\quad (\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节明确调频市场在SCUC确定机组组合后开展，机组最小连续运行时间为现货市场已确定的外生约束，符合规则对两市场协调的描述。"
+            },
+            {
+                "description": "最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。",
+                "type": "不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）",
+                "math_expression": "\\text{无} \\quad \\left(\\text{该参数不出现于本规则调频市场优化模型中}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节明确调频市场基于SCUC结果开展，不涉及机组启停约束，最小停机时间不属于调频市场规则变量，评估为符合规则对市场边界的界定。"
+            },
+            {
+                "description": "调频服务供应商i的原始报价（申报价格）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/兆瓦})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2、3.5(4)明确使用原始报价C_i^R（单位元/兆瓦）计算排序价格，符号和单位均符合规则。"
+            },
+            {
+                "description": "该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。",
+                "type": "规则未涉及",
+                "math_expression": "\\text{规则文本未定义该参数}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.3节虽提及“以调频服务供应成本最小化为目标”，但3.5和3.6节明确仅使用申报价格和性能指标排序出清，未定义空载成本等物理成本参数，该项评估符合规则未定义的事实。"
+            },
+            {
+                "description": "规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。",
+                "type": "连续变量",
+                "math_expression": "C^{start}_{i} \\quad (\\text{规则未定义，不属于调频市场优化变量})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5、3.9节明确调频市场出清不涉及机组启停和启动成本，启动成本不属于调频市场优化变量，评估符合规则。"
+            },
+            {
+                "description": "调频资源i的调频申报价格（原始报价）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节定义申报价格单位为元/兆瓦（即元/MW），C_i^R为原始报价，表达式与规则一致。"
+            },
+            {
+                "description": "时段t的调频申报价格上限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,max}_{t} = \\begin{cases} 15 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 15 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节报价范围表明确各时段上限均为15元/兆瓦，表达式与规则完全一致。"
+            },
+            {
+                "description": "时段t的调频申报价格下限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,min}_{t} = \\begin{cases} 5 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 10 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节报价范围表明确凌晨、早高峰、后夜时段下限为5元/兆瓦，中午和晚高峰为10元/兆瓦，表达式正确。"
+            },
+            {
+                "description": "调频资源i是否为供热机组标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{heat}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2节明确区分承担供热任务与不承担供热任务的供热机组的基本调峰能力要求（25% vs 35%），该0-1标识为必要参数，符合规则。"
+            },
+            {
+                "description": "调频资源i是否列入煤电容量电价适用名单标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{coal}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确列入煤电容量电价适用名单的机组必须申报且迟报默认上限，该标识为规则明确的市场成员区分参数，符合要求。"
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源i在时段t的调频申报价格",
+                "type": "连续变量",
+                "math_expression": "P^{bid}_{i,t} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条明确各调频服务供应商按5个交易时段分别申报调频报价，申报价格单位为元/兆瓦，因此该变量设置与规则一致。"
+            },
+            {
+                "description": "调频资源i在时段t的排序价格",
+                "type": "连续变量",
+                "math_expression": "P^{sort}_{i,t} = \\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条、第3.6条明确规定排序价格为申报价格除以归一化历史调频性能指标，表达式与规则公式“C_i^R/λ(K_pi)”一致。"
+            },
+            {
+                "description": "调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^R \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条明确“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”，因此该容量量纲和含义基本符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^{R,-} \\quad (\\text{单位：MW})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则仅说明调频资源容量由现货市场申报的可调范围上、下限确定，并未在调频市场变量中单独定义“下调容量”这一显式市场变量，也未给出该符号或计算关系，因此表述超出了规则文本的直接定义。"
+            },
+            {
+                "description": "调频资源i在时段t的中标调频容量",
+                "type": "连续变量",
+                "math_expression": "Q^{reg}_{i,t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.5条、第3.6条说明中标逻辑是按排序价格依次选取资源，直至满足需求，并以资源容量P_i^R累加确定边际资源；规则并未单独定义一个可连续优化的“中标调频容量”变量，通常是资源整体中标而非显式连续分配变量。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量",
+                "type": "参数",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.9条明确调频市场在日前现货市场SCUC确定运行日机组组合后开展，因此机组运行状态属于外生已知边界条件，作为参数处理符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条、第3.6条均涉及“中标的调频资源”和边际资源判定，因此用0-1变量表示资源是否中标，与规则的离散入选逻辑相符。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量",
+                "type": "0-1参数",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.9条确实支持机组在线状态作为SCUC外生给定参数，但该项与前面的u_{i,t}含义重复，造成同一规则对象被重复建模；此外输入类型中前项已表达相同内容，重复设置不够严谨。"
+            },
+            {
+                "description": "调频资源i在时段t第j次AGC动作的调节深度",
+                "type": "连续变量",
+                "math_expression": "\\Delta_{i,t,j} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1条明确调节深度D^R_{ij}为调频资源i第j次的调节深度，单位MW，因此该变量与规则计量口径一致。"
+            },
+            {
+                "description": "调频资源i在时段t的实际总调节深度",
+                "type": "连续变量",
+                "math_expression": "DR_{i,t} = \\sum_{j \\in J} |\\Delta_{i,t,j}| \\quad (\\text{单位：MW})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.1.1条给出“该时段内调频资源i实际的调节深度DR”为各次调节深度求和，但文本写为“D_i^R=∑D_{ij}^R”，未明确采用绝对值形式。若单次调节深度已按正值定义，则再取绝对值可能改变规则原意，因此数学表达式不够严格对应原文。"
+            },
+            {
+                "description": "调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。",
+                "type": "连续变量",
+                "math_expression": "K_{pd}^{i} = \\begin{cases} \\displaystyle \\frac{1}{n} \\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\quad \\text{（被调用）} \\\\ 1, & n = 0 \\quad \\text{（未被调用）} \\end{cases} \\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\cdot K_{ij}^{precision} \\cdot K_{ij}^{response}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条、第3.6条明确单次AGC调节性能为调节速率、精度、响应时间三指标乘积；调节性能日平均值为被调用时算术平均，未被调用时取1。该表达与规则一致。"
+            },
+            {
+                "description": "调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5",
+                "type": "连续变量",
+                "math_expression": "K^{norm}_{i,t} = \\begin{cases} 1 & \\text{if } K^{hist}_{i,t} \\geq 6 \\\\ 0.5 + 0.5 \\cdot \\frac{K^{hist}_{i,t} - 1}{5} & \\text{if } 1 \\leq K^{hist}_{i,t} < 6 \\\\ 0.1 & \\text{if } K^{hist}_{i,t} < 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条、第3.6条给出了归一化处理公式，暂定Kp_min=1、Kp_saturation=6，三段式表达与规则一致。"
+            },
+            {
+                "description": "时段t的调频市场需求容量",
+                "type": "连续变量",
+                "math_expression": "Q^{dem}_{t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条、第3.6条均定义了各时段调频需求R_demand^P，单位为MW，因此该变量符合规则。"
+            },
+            {
+                "description": "时段t的调频市场结算价格（边际机组申报价格）",
+                "type": "连续变量",
+                "math_expression": "P^{reg}_{t} = P^{bid}_{m,t} \\quad \\text{where } m \\text{ is the marginal unit}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.4条和第3.5条明确“中标调频服务供应商按照其申报价格结算”，即按报价支付、不是统一边际出清价格结算。规则虽要求计算“结算价格”，但收益计算和结算原则均指向按各自申报价格结算，因此将结算价格定义为边际机组报价不符合文本。"
+            },
+            {
+                "description": "调频资源i在时段t的调频收益",
+                "type": "连续变量",
+                "math_expression": "R^{reg}_{i,t} = DR_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{reg}_{t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.1.1条规定调频收益=实际调节深度×当日性能指标折算值×该时段调频市场结算价格；但结合第3.4条、第3.5条，“各调频服务供应商按照申报价格进行结算”，因此该处应对应机组自身申报价格而非统一边际价格P^{reg}_t。"
+            },
+            {
+                "description": "调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{base}_{i} = \\begin{cases} 0.35 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 0 \\\\ 0.25 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2条明确非供热机组、不承担供热任务的供热机组基本调峰能力不低于装机容量35%，承担供热任务的供热机组不低于25%，该表达符合规则。"
+            },
+            {
+                "description": "调频资源i的装机容量",
+                "type": "连续变量",
+                "math_expression": "C^{cap}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2条中基本调峰能力门槛直接以装机容量的百分比表示，因此装机容量作为参数是必要且符合规则的。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界",
+                "type": "连续变量",
+                "math_expression": "Q^{min}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条明确调频资源容量按现货市场申报的可调范围上、下限确定，因此下限作为外生参数符合规则。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'之上限",
+                "type": "连续变量",
+                "math_expression": "Q^{max}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条明确容量由现货市场申报可调范围上下限确定，上限作为外生参数符合规则。"
+            },
+            {
+                "description": "调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）",
+                "type": "参数",
+                "math_expression": "R^{up}_{i} \\quad (\\text{单位：MW/min})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则确有“调节速率指标”概念，但并未显式定义一个名为向上调节速率R_i^{up}的独立参数，也未在出清模型中单独调用该参数。该项属于合理延伸，但不是规则文本直接给出的变量/参数。"
+            },
+            {
+                "description": "调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。",
+                "type": "参数",
+                "math_expression": "\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\text{ 及申报可调范围间接反映}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本未显式定义向下爬坡率参数，也未在调频市场出清中将其作为显式建模对象。该项明确说明其未被规则直接定义，仅属间接体现，判断与规则一致。"
+            },
+            {
+                "description": "日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。",
+                "type": "外生参数（由现货市场SCUC确定）",
+                "math_expression": "T^{min,on}_{i} \\quad (\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.9条仅说明调频市场在SCUC之后开展，但并未提及最小连续运行时间参数在调频市场模型中需要出现。将其纳入本规则变量和参数集合缺乏直接文本依据，即使作为外生信息也并非规则明确要求。"
+            },
+            {
+                "description": "最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。",
+                "type": "不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）",
+                "math_expression": "\\text{无} \\quad \\left(\\text{该参数不出现于本规则调频市场优化模型中}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.9条支持调频市场不处理机组组合启停约束，最小停机时间属于SCUC问题而非本调频市场规则的显式建模参数，该判断符合规则。"
+            },
+            {
+                "description": "调频服务供应商i的原始报价（申报价格）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/兆瓦})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条、第3.6条在排序价格公式中明确使用C_i^R表示调频服务供应商i的原始报价，因此该项符合规则。"
+            },
+            {
+                "description": "该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。",
+                "type": "规则未涉及",
+                "math_expression": "\\text{规则文本未定义该参数}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则确实未引入空载成本等物理成本参数，出清依据是申报价格和性能指标排序。该项明确指出规则未涉及，符合规则文本。"
+            },
+            {
+                "description": "规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。",
+                "type": "连续变量",
+                "math_expression": "C^{start}_{i} \\quad (\\text{规则未定义，不属于调频市场优化变量})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本未定义启动成本，这一判断本身正确；但该项类型仍标为“连续变量”，与其描述中“不是调频市场优化变量”相矛盾，因此类型标注不正确。"
+            },
+            {
+                "description": "调频资源i的调频申报价格（原始报价）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条、第3.6条明确原始报价C_i^R用于计算排序价格，因此该变量符合规则。尽管与前文申报价格存在重复表述，但单项内容本身正确。"
+            },
+            {
+                "description": "时段t的调频申报价格上限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,max}_{t} = \\begin{cases} 15 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 15 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条报价范围表规定5个时段上限均为15元/兆瓦，因此该表达与规则一致。"
+            },
+            {
+                "description": "时段t的调频申报价格下限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,min}_{t} = \\begin{cases} 5 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 10 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条报价范围表规定时段1、2、5下限为5元/兆瓦，时段3、4下限为10元/兆瓦，因此该表达正确。"
+            },
+            {
+                "description": "调频资源i是否为供热机组标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{heat}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第2.1.2条确实需要区分供热与非供热机组以确定基本调峰能力门槛，但该项本质上应为机组属性参数而非决策变量。描述写“0-1参数”，类型却标为“0-1变量”，类型不准确。"
+            },
+            {
+                "description": "调频资源i是否列入煤电容量电价适用名单标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{coal}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.2条确实区分是否列入煤电容量电价适用名单，以决定未报情况下是否按缺省值参与出清；但该标识属于主体属性，应为外生参数而非0-1决策变量，类型标注不准确。"
+            }
+        ]
+    },
+    "claude": "```json\n{\n  \"variables_and_parameters\": [\n    {\n      \"description\": \"调频资源i在时段t的调频申报价格\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{bid}_{i,t} \\\\quad (\\\\text{单位：元/MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.2节明确调频服务申报价格单位为元/兆瓦，各供应商按5个交易时段分别申报调频报价，该变量定义与规则一致。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的排序价格\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{sort}_{i,t} = \\\\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.5节第(4)步明确排序价格计算公式为C_i^R / K_i(λ)，即申报价格除以归一化历史调频性能指标，数学表达式与规则完全一致。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P_{i,t}^R \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.2节明确\"各调频资源的容量按照其现货市场申报的可调范围上、下限确定\"，该参数由现货市场外生给定，符合规则描述。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P_{i,t}^{R,-} \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.2节规定调频资源容量由现货市场申报的可调范围上、下限确定，第3.9节亦提及SCED需对调频机组保留上调和下调容量，该变量定义与规则一致。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的中标调频容量\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{reg}_{i,t} \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.4节和第3.5节明确中标调频资源须满足调频市场需求，中标容量由出清结果确定，该变量定义与规则一致。\"\n    },\n    {\n      \"description\": \"由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量\",\n      \"type\": \"参数\",\n      \"math_expression\": \"u_{i,t} \\\\in \\\\{0,1\\\\}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.9节明确\"调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展\"，机组运行状态为外生给定参数，不属于调频市场决策变量，描述与规则一致。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务\",\n      \"type\": \"0-1变量\",\n      \"math_expression\": \"v_{i,t} \\\\in \\\\{0,1\\\\}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.5节第(5)、(6)步通过排序价格由低到高确定中标资源序列，中标结果为二值（中标/未中标），该0-1变量定义符合规则逻辑。\"\n    },\n    {\n      \"description\": \"由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量\",\n      \"type\": \"0-1参数\",\n      \"math_expression\": \"w_{i,t} \\\\in \\\\{0,1\\\\}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"该参数与u_{i,t}描述功能高度重叠，均表示由SCUC确定的机组在线/运行状态，规则第3.9节仅定义一个机组组合结果，不应在同一模型中重复定义两个含义相同的参数，存在冗余定义问题。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t第j次AGC动作的调节深度\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"\\\\Delta_{i,t,j} \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第4.1.1节定义调节深度D^R_{i,j}为调频资源i第j次的调节深度，单位MW，该变量定义与规则一致。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的实际总调节深度\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"DR_{i,t} = \\\\sum_{j \\\\in J} |\\\\Delta_{i,t,j}| \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第4.1.1节定义总调节深度DR为各次调节深度之和（D^R_i = Σ D^R_{i,j}），该数学表达式与规则一致。\"\n    },\n    {\n      \"description\": \"调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"K_{pd}^{i} = \\\\begin{cases} \\\\displaystyle \\\\frac{1}{n} \\\\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\\\quad \\\\text{（被调用）} \\\\\\\\ 1, & n = 0 \\\\quad \\\\text{（未被调用）} \\\\end{cases} \\\\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\\\cdot K_{ij}^{precision} \\\\cdot K_{ij}^{response}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.5节第(2)步明确K_{pd}的计算公式：被调用时取n次调节性能的算术平均值，未被调用时取1；单次性能K_{p,ij}为调节速率、调节精度、响应时间三指标之积，数学表达式与规则完全一致。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"K^{norm}_{i,t} = \\\\begin{cases} 1 & \\\\text{if } K^{hist}_{i,t} \\\\geq 6 \\\\\\\\ 0.5 + 0.5 \\\\cdot \\\\frac{K^{hist}_{i,t} - 1}{5} & \\\\text{if } 1 \\\\leq K^{hist}_{i,t} < 6 \\\\\\\\ 0.1 & \\\\text{if } K^{hist}_{i,t} < 1 \\\\end{cases}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.5节第(3)步给出归一化公式：Kp≥Kp_saturation(6)时取1，Kp_min(1)≤Kp<6时线性插值为0.5+0.5×(Kp-Kp_min)/(Kp_saturation-Kp_min)，Kp<1时取0.1，数学表达式与规则完全一致。\"\n    },\n    {\n      \"description\": \"时段t的调频市场需求容量\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{dem}_{t} \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.5节第(1)步明确次日各时段调频需求P^R_demand为该时段直调发电需求最大值的5%~15%，该参数定义与规则一致。\"\n    },\n    {\n      \"description\": \"时段t的调频市场结算价格（边际机组申报价格）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{reg}_{t} = P^{bid}_{m,t} \\\\quad \\\\text{where } m \\\\text{ is the marginal unit}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.4节明确\"中标调频服务供应商按照其申报价格结算\"，第3.5节第(6)步定义边际调频资源M_i，各中标资源按申报价格结算，结算价格取边际资源申报价格符合规则逻辑。\"\n    },\n    {\n      \"description\": \"调频资源i在时段t的调频收益\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"R^{reg}_{i,t} = DR_{i,t} \\\\cdot K^{settle}_{i,t} \\\\cdot P^{reg}_{t}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第4.1.1节明确调频收益=实际调节深度DR×性能指标折算值K结算×调频市场结算价格，三者相乘的计算公式与规则完全一致。\"\n    },\n    {\n      \"description\": \"调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{base}_{i} = \\\\begin{cases} 0.35 \\\\cdot C^{cap}_{i} & \\\\text{if } \\\\delta^{heat}_{i} = 0 \\\\\\\\ 0.25 \\\\cdot C^{cap}_{i} & \\\\text{if } \\\\delta^{heat}_{i} = 1 \\\\end{cases}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第2.1.2节规定：非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量35%，承担供热任务的供热机组不低于25%。该公式仅区分是否为供热机组（δ=0/1），未区分\"承担供热任务的供热机组\"与\"不承担供热任务的供热机组\"，后者应适用35%而非25%，分类不够精确，与规则存在偏差。\"\n    },\n    {\n      \"description\": \"调频资源i的装机容量\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"C^{cap}_{i} \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第2.1.2节明确基本调峰能力以装机容量为基准计算（不低于装机容量的35%或25%），装机容量作为已知参数使用，符合规则描述。\"\n    },\n    {\n      \"description\": \"调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{min}_{i} \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.2节明确\"各调频资源的容量按照其现货市场申报的可调范围上、下限确定\"，该参数为现货市场外生给定的可调范围下限，符合规则描述。\"\n    },\n    {\n      \"description\": \"调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中\"各调频资源的容量按照其现货市场申报的可调范围上、下限确定\"之上限\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"Q^{max}_{i} \\\\quad (\\\\text{单位：MW})\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.2节明确调频资源容量由现货市场申报的可调范围上、下限确定，该参数为外生给定的可调范围上限，符合规则描述。\"\n    },\n    {\n      \"description\": \"调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）\",\n      \"type\": \"参数\",\n      \"math_expression\": \"R^{up}_{i} \\\\quad (\\\\text{单位：MW/min})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第3.5节第(2)步提及调节速率指标K_{ij}^{rate}衡量AGC调频资源实际调节速率与标准速率之比，调节速率属于机组固有物理属性，规则文本未将向上调节速率作为调频市场优化模型的显式参数单独定义，仅通过历史调频性能指标间接体现，故该参数在本规则中无直接对应定义。\"\n    },\n    {\n      \"description\": \"调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。\",\n      \"type\": \"参数\",\n      \"math_expression\": \"\\\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\\\text{ 及申报可调范围间接反映}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则文本未在调频市场出清、结算或性能考核章节中将向下爬坡率作为显式参数定义，机组调节速率特性仅通过历史调频性能指标间接体现，该参数无规则文本直接对应依据，不宜纳入本规则的调频市场优化模型变量和参数描述。\"\n    },\n    {\n      \"description\": \"日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。\",\n      \"type\": \"外生参数（由现货市场SCUC确定）\",\n      \"math_expression\": \"T^{min,on}_{i} \\\\quad (\\\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第3.9条仅说明调频市场在SCUC确定机组组合后开展，机组启停状态为外生条件；最小连续运行时间约束属于SCUC内部约束，规则文本未在调频市场出清部分定义或引用该参数，将其纳入调频市场变量和参数描述缺乏规则依据。\"\n    },\n    {\n      \"description\": \"最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。\",\n      \"type\": \"不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）\",\n      \"math_expression\": \"\\\\text{无} \\\\quad \\\\left(\\\\text{该参数不出现于本规则调频市场优化模型中}\\\\right)\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则文本未在调频市场出清任何章节定义或引用最小停机时间参数，该参数属于现货市场SCUC的机组组合约束范畴，不应出现在调频市场优化模型的变量和参数描述中，将其列入本规则变量和参数缺乏规则依据。\"\n    },\n    {\n      \"description\": \"调频服务供应商i的原始报价（申报价格）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"C_i^R \\\\quad (\\\\text{单位：元/兆瓦})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"该参数与前述\"调频资源i在时段t的调频申报价格\"P^{bid}_{i,t}及后续\"调频资源i的调频申报价格（原始报价）\"C_i^R存在重复定义，同一模型中对同一概念重复建立参数，且本参数未含时段下标t，与规则第3.2节要求按5个时段分别申报的设定不完全一致。\"\n    },\n    {\n      \"description\": \"时段t的调频申报价格上限\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{bid,max}_{t} = \\\\begin{cases} 15 & t \\\\in \\\\{1,2,5\\\\} \\\\text{ (凌晨、早高峰、后夜)} \\\\\\\\ 15 & t \\\\in \\\\{3,4\\\\} \\\\text{ (中午、晚高峰)} \\\\end{cases} \\\\quad (\\\\text{单位：元/MW})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第3.2节明确各时段报价上限均为15元/兆瓦，两个分支结果相同，数值上没有错误，但该分段公式未体现不同时段下限的差异化意义（上限各时段均为15），分段写法无实质区分意义，表达冗余；同时该参数属于固定已知常数，类型应为\"参数\"而非\"连续变量\"。\"\n    },\n    {\n      \"description\": \"时段t的调频申报价格下限\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"P^{bid,min}_{t} = \\\\begin{cases} 5 & t \\\\in \\\\{1,2,5\\\\} \\\\text{ (凌晨、早高峰、后夜)} \\\\\\\\ 10 & t \\\\in \\\\{3,4\\\\} \\\\text{ (中午、晚高峰)} \\\\end{cases} \\\\quad (\\\\text{单位：元/MW})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第3.2节明确：凌晨（00:00-06:00）、早高峰（06:00-12:00）、后夜降负荷（21:00-24:00）时段报价下限为5元/兆瓦，中午低谷（12:00-16:00）、晚高峰（16:00-21:00）时段下限为10元/兆瓦，数值正确；但该参数属于固定已知常数，类型应为\"参数\"而非\"连续变量\"。\"\n    },\n    {\n      \"description\": \"调频资源i是否为供热机组标识（0-1参数）\",\n      \"type\": \"0-1变量\",\n      \"math_expression\": \"\\\\delta^{heat}_{i} \\\\in \\\\{0,1\\\\}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第2.1.2节区分供热机组与非供热机组的基本调峰能力要求，该标识参数有规则依据；但其类型描述为\"0-1变量\"有误，该标识为机组固有属性的已知参数，应为\"0-1参数\"而非决策变量。\"\n    },\n    {\n      \"description\": \"调频资源i是否列入煤电容量电价适用名单标识（0-1参数）\",\n      \"type\": \"0-1变量\",\n      \"math_expression\": \"\\\\delta^{coal}_{i} \\\\in \\\\{0,1\\\\}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第3.2节明确列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，该标识参数有规则依据；但其类型描述为\"0-1变量\"有误，该标识为外生给定的已知参数，应为\"0-1参数\"而非决策变量。\"\n    },\n    {\n      \"description\": \"该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。\",\n      \"type\": \"规则未涉及\",\n      \"math_expression\": \"\\\\text{规则文本未定义该参数}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第3.3节明确调频市场出清以\"调频服务供应成本最小化为目标\"，成本以申报价格为基础，未涉及空载成本等物理成本参数，该描述正确指出规则未定义此类参数。\"\n    },\n    {\n      \"description\": \"规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"C^{start}_{i} \\\\quad (\\\\text{规则未定义，不属于调频市场优化变量})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第3.9条和第3.5条均未涉及启动成本参数，描述中已正确说明该参数不属于调频市场变量；但其类型仍标注为\"连续变量\"，与描述自身所称\"规则未定义、不属于调频市场优化变量\"相矛盾，类型应标注为\"规则未涉及\"或\"不适用\"。\"\n    },\n    {\n      \"description\": \"调频资源i的调频申报价格（原始报价）\",\n      \"type\": \"连续变量\",\n      \"math_expression\": \"C_i^R \\\\quad (\\\\text{单位：元/MW})\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"该参数与前述\"调频服务供应商i的原始报价\"C_i^R及\"调频资源i在时段t的调频申报价格\"P^{bid}_{i,t}存在重复定义；且本参数未含时段下标t，与规则第3.2节要求按5个时段分别申报不完全一致，同一模型中重复定义同一概念应予以合并。\"\n    }\n  ]\n}\n```",
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源i在时段t的调频申报价格",
+                "type": "连续变量",
+                "math_expression": "P^{bid}_{i,t} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确调频服务的申报价格单位为（元/兆瓦），该变量定义符合规则描述。"
+            },
+            {
+                "description": "调频资源i在时段t的排序价格",
+                "type": "连续变量",
+                "math_expression": "P^{sort}_{i,t} = \\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(4)明确规定排序价格为调频服务供应商的申报价格除以其归一化的历史调频性能指标，数学表达式完全一致。"
+            },
+            {
+                "description": "调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^R \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，该变量定义符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^{R,-} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，该变量定义符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的中标调频容量",
+                "type": "连续变量",
+                "math_expression": "Q^{reg}_{i,t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(6)明确了确定中标调频资源的过程，该变量用于表示中标容量，符合规则逻辑。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量",
+                "type": "参数",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9明确规定调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组运行状态为外生给定参数，符合规则描述。"
+            },
+            {
+                "description": "调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(6)明确了确定中标调频资源的过程，使用0-1变量表示是否中标符合市场出清的数学建模逻辑。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量",
+                "type": "0-1参数",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9明确规定调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组在线状态为已知边界条件，符合规则描述。"
+            },
+            {
+                "description": "调频资源i在时段t第j次AGC动作的调节深度",
+                "type": "连续变量",
+                "math_expression": "\\Delta_{i,t,j} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确定义了调节深度D_{R,ij}为调频资源i第j次的调节深度，单位MW，该变量定义符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的实际总调节深度",
+                "type": "连续变量",
+                "math_expression": "DR_{i,t} = \\sum_{j \\in J} |\\Delta_{i,t,j}| \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确规定实际调节深度DR为各次调节深度之和，数学表达式符合规则逻辑。"
+            },
+            {
+                "description": "调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。",
+                "type": "连续变量",
+                "math_expression": "K_{pd}^{i} = \\begin{cases} \\displaystyle \\frac{1}{n} \\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\quad \\text{（被调用）} \\\\ 1, & n = 0 \\quad \\text{（未被调用）} \\end{cases} \\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\cdot K_{ij}^{precision} \\cdot K_{ij}^{response}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(2)明确给出了调节性能日平均值的计算公式，包括被调用和未被调用情况的处理，以及单次性能指标为速率、精度、响应时间三者乘积，数学表达式完全一致。"
+            },
+            {
+                "description": "调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5",
+                "type": "连续变量",
+                "math_expression": "K^{norm}_{i,t} = \\begin{cases} 1 & \\text{if } K^{hist}_{i,t} \\geq 6 \\\\ 0.5 + 0.5 \\cdot \\frac{K^{hist}_{i,t} - 1}{5} & \\text{if } 1 \\leq K^{hist}_{i,t} < 6 \\\\ 0.1 & \\text{if } K^{hist}_{i,t} < 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(3)明确给出了历史调频性能指标的归一化调整公式及暂定的上下限值（1和6），数学表达式完全一致。"
+            },
+            {
+                "description": "时段t的调频市场需求容量",
+                "type": "连续变量",
+                "math_expression": "Q^{dem}_{t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(1)明确规定了确定次日各时段调频需求，该变量定义符合规则。"
+            },
+            {
+                "description": "时段t的调频市场结算价格（边际机组申报价格）",
+                "type": "连续变量",
+                "math_expression": "P^{reg}_{t} = P^{bid}_{m,t} \\quad \\text{where } m \\text{ is the marginal unit}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则3.4和3.5(6)明确规定“中标调频服务供应商按照其申报价格结算”，即采用按报价结算（Pay-as-bid）机制，而非统一的边际机组申报价格结算。将结算价格定义为边际机组申报价格不符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的调频收益",
+                "type": "连续变量",
+                "math_expression": "R^{reg}_{i,t} = DR_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{reg}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确规定调频收益=实际的调节深度DR×当日的性能指标折算值K结算×该时段内调频市场结算价格，数学表达式结构与规则文字描述完全一致。"
+            },
+            {
+                "description": "调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{base}_{i} = \\begin{cases} 0.35 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 0 \\\\ 0.25 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 1 \\end{cases}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则2.1.2明确规定，非供热机组、不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，只有承担供热任务的供热机组才为25%。该项描述和表达式未区分供热机组是否承担供热任务，直接将所有供热机组设为25%是不准确的。"
+            },
+            {
+                "description": "调频资源i的装机容量",
+                "type": "连续变量",
+                "math_expression": "C^{cap}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2在计算基本调峰能力时明确使用了装机容量这一参数，该变量定义符合规则。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界",
+                "type": "连续变量",
+                "math_expression": "Q^{min}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，该参数定义符合规则。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'之上限",
+                "type": "连续变量",
+                "math_expression": "Q^{max}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，该参数定义符合规则。"
+            },
+            {
+                "description": "调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）",
+                "type": "参数",
+                "math_expression": "R^{up}_{i} \\quad (\\text{单位：MW/min})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(2)在计算AGC调节性能时提及了调节速率指标，该参数作为计算速率指标的基础物理参数，符合规则逻辑。"
+            },
+            {
+                "description": "调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。",
+                "type": "参数",
+                "math_expression": "\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\text{ 及申报可调范围间接反映}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本确实未显式定义向下爬坡率参数，而是通过历史调频性能指标间接反映，该项描述准确反映了规则内容。"
+            },
+            {
+                "description": "日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。",
+                "type": "外生参数（由现货市场SCUC确定）",
+                "math_expression": "T^{min,on}_{i} \\quad (\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9明确规定调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组组合约束属于现货市场范畴，该项描述符合规则逻辑。"
+            },
+            {
+                "description": "最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。",
+                "type": "不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）",
+                "math_expression": "\\text{无} \\quad \\left(\\text{该参数不出现于本规则调频市场优化模型中}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9明确规定调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，最小停机时间属于现货市场范畴，该项描述符合规则逻辑。"
+            },
+            {
+                "description": "调频服务供应商i的原始报价（申报价格）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/兆瓦})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(4)在计算排序价格时明确使用了C_i^R表示调频服务供应商i的原始报价，数学表达式完全一致。"
+            },
+            {
+                "description": "该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。",
+                "type": "规则未涉及",
+                "math_expression": "\\text{规则文本未定义该参数}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本确实未定义空载成本参数，调频市场出清仅基于申报价格和性能指标，该项描述准确。"
+            },
+            {
+                "description": "规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。",
+                "type": "连续变量",
+                "math_expression": "C^{start}_{i} \\quad (\\text{规则未定义，不属于调频市场优化变量})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本确实未定义启动成本参数，机组启停状态由现货市场决定，该项描述准确。"
+            },
+            {
+                "description": "调频资源i的调频申报价格（原始报价）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(4)在计算排序价格时明确使用了C_i^R表示调频服务供应商i的原始报价，数学表达式完全一致。"
+            },
+            {
+                "description": "时段t的调频申报价格上限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,max}_{t} = \\begin{cases} 15 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 15 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定了5个交易时段的报价范围，所有时段的报价上限均为15元/兆瓦，数学表达式完全一致。"
+            },
+            {
+                "description": "时段t的调频申报价格下限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,min}_{t} = \\begin{cases} 5 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 10 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定了5个交易时段的报价范围，凌晨、早高峰、后夜时段下限为5元/兆瓦，中午低谷、晚高峰时段下限为10元/兆瓦，数学表达式完全一致。"
+            },
+            {
+                "description": "调频资源i是否为供热机组标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{heat}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2在规定基本调峰能力时区分了供热机组和非供热机组，使用0-1参数标识符合规则逻辑。"
+            },
+            {
+                "description": "调频资源i是否列入煤电容量电价适用名单标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{coal}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确提及了“列入煤电容量电价适用名单的机组”在申报时的特殊规定，使用0-1参数标识符合规则逻辑。"
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源i在时段t的调频申报价格",
+                "type": "连续变量",
+                "math_expression": "P^{bid}_{i,t} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合《山西电力二次调频辅助服务市场交易实施细则》3.2条关于调频申报价格单位、分时段申报的相关规定，数学表述正确。"
+            },
+            {
+                "description": "调频资源i在时段t的排序价格",
+                "type": "连续变量",
+                "math_expression": "P^{sort}_{i,t} = \\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.5(4)、3.6(4)条排序价格的计算规则，数学表达式与规则要求一致。"
+            },
+            {
+                "description": "调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^R \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2条“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”的规定，表述正确。"
+            },
+            {
+                "description": "调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^{R,-} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2、3.9条关于调频资源调节范围由现货市场申报确定的规定，下调容量是可调范围的组成部分，表述正确。"
+            },
+            {
+                "description": "调频资源i在时段t的中标调频容量",
+                "type": "连续变量",
+                "math_expression": "Q^{reg}_{i,t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.5、3.6条调频市场出清得到中标容量的相关规定，是出清的核心结果变量，表述正确。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量",
+                "type": "参数",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.9条“调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展”的规定，该状态为外生给定参数，表述正确。"
+            },
+            {
+                "description": "调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.5、3.6条调频市场出清中标选择的逻辑，是出清优化的必要决策变量，表述正确。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量",
+                "type": "0-1参数",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.9条调频市场在SCUC确定机组组合后开展的规定，在线状态为已知边界条件，表述正确。"
+            },
+            {
+                "description": "调频资源i在时段t第j次AGC动作的调节深度",
+                "type": "连续变量",
+                "math_expression": "\\Delta_{i,t,j} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则4.1.1条关于AGC单次调节深度计量的相关规定，表述正确。"
+            },
+            {
+                "description": "调频资源i在时段t的实际总调节深度",
+                "type": "连续变量",
+                "math_expression": "DR_{i,t} = \\sum_{j \\in J} |\\Delta_{i,t,j}| \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则4.1.1条总调节深度为时段内各次调节深度之和的计算规则，取绝对值符合调节深度的物理含义，表述正确。"
+            },
+            {
+                "description": "调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。",
+                "type": "连续变量",
+                "math_expression": "K_{pd}^{i} = \\begin{cases} \\displaystyle \\frac{1}{n} \\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\quad \\text{（被调用）} \\\\ 1, & n = 0 \\quad \\text{（未被调用）} \\end{cases} \\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\cdot K_{ij}^{precision} \\cdot K_{ij}^{response}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合细则3.5(2)、3.6(2)关于单次调节性能、调节性能日平均值的计算规则，数学表达式与规则一致。"
+            },
+            {
+                "description": "调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5",
+                "type": "连续变量",
+                "math_expression": "K^{norm}_{i,t} = \\begin{cases} 1 & \\text{if } K^{hist}_{i,t} \\geq 6 \\\\ 0.5 + 0.5 \\cdot \\frac{K^{hist}_{i,t} - 1}{5} & \\text{if } 1 \\leq K^{hist}_{i,t} < 6 \\\\ 0.1 & \\text{if } K^{hist}_{i,t} < 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合细则3.5(3)、3.6(3)调频性能指标归一化处理的规则，参数取值（minKp=1、saturationKp=6）与规则暂定标准一致，表达式正确。"
+            },
+            {
+                "description": "时段t的调频市场需求容量",
+                "type": "连续变量",
+                "math_expression": "Q^{dem}_{t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.5(1)、3.6(1)分时段调频市场需求的相关规定，是出清的核心输入参数，表述正确。"
+            },
+            {
+                "description": "时段t的调频市场结算价格（边际机组申报价格）",
+                "type": "连续变量",
+                "math_expression": "P^{reg}_{t} = P^{bid}_{m,t} \\quad \\text{where } m \\text{ is the marginal unit}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.3、4.1.1条关于分时段调频市场结算价格的相关规定，是收益计算的核心参数，表述正确。"
+            },
+            {
+                "description": "调频资源i在时段t的调频收益",
+                "type": "连续变量",
+                "math_expression": "R^{reg}_{i,t} = DR_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{reg}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合细则4.1.1条调频收益的计算公式，表达式与规则要求一致。"
+            },
+            {
+                "description": "调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{base}_{i} = \\begin{cases} 0.35 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 0 \\\\ 0.25 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则2.1.2条关于非供热、供热机组基本调峰能力的规定，表达式正确。"
+            },
+            {
+                "description": "调频资源i的装机容量",
+                "type": "连续变量",
+                "math_expression": "C^{cap}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "是计算基本调峰能力、调频预留容量的必要基础参数，表述正确。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界",
+                "type": "连续变量",
+                "math_expression": "Q^{min}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2条调频资源容量按现货市场申报可调范围确定的规定，为外生给定参数，表述正确。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'之上限",
+                "type": "连续变量",
+                "math_expression": "Q^{max}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2条调频资源容量按现货市场申报可调范围确定的规定，为外生给定参数，表述正确。"
+            },
+            {
+                "description": "调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）",
+                "type": "参数",
+                "math_expression": "R^{up}_{i} \\quad (\\text{单位：MW/min})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.5(2)、3.6(2)关于AGC调节性能中调节速率指标计算的相关规定，该参数为机组固有技术参数，属于调频性能指标计算的必要输入，不属于调频市场出清决策变量，表述正确。"
+            },
+            {
+                "description": "调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。",
+                "type": "参数",
+                "math_expression": "\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\text{ 及申报可调范围间接反映}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则相关规定，调频市场规则未将向下爬坡率作为显式模型参数，机组调节速率特性已通过历史调频性能指标中的调节速率指标及现货市场申报可调范围间接体现，表述正确。"
+            },
+            {
+                "description": "日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。",
+                "type": "外生参数（由现货市场SCUC确定）",
+                "math_expression": "T^{min,on}_{i} \\quad (\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.9条调频市场在SCUC确定机组组合后开展的规定，该参数为现货市场SCUC约束参数，在调频市场中为外生给定常数，表述正确。"
+            },
+            {
+                "description": "最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。",
+                "type": "不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）",
+                "math_expression": "\\text{无} \\quad \\left(\\text{该参数不出现于本规则调频市场优化模型中}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.9条规定，调频市场出清不涉及机组组合约束，该参数不属于调频市场规则定义的变量或参数，表述正确。"
+            },
+            {
+                "description": "调频服务供应商i的原始报价（申报价格）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/兆瓦})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2、3.5(4)条调频服务供应商原始报价的相关规定，表述正确。"
+            },
+            {
+                "description": "该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。",
+                "type": "规则未涉及",
+                "math_expression": "\\text{规则文本未定义该参数}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则相关规定，调频市场出清以申报价格和历史调频性能指标为基础，未涉及空载成本参数，表述正确。"
+            },
+            {
+                "description": "规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。",
+                "type": "连续变量",
+                "math_expression": "C^{start}_{i} \\quad (\\text{规则未定义，不属于调频市场优化变量})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.9、3.5条规定，调频市场在SCUC确定机组组合后开展，出清不涉及启动成本决策，表述正确。"
+            },
+            {
+                "description": "调频资源i的调频申报价格（原始报价）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2条调频申报价格单位、申报要求的相关规定，表述正确。"
+            },
+            {
+                "description": "时段t的调频申报价格上限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,max}_{t} = \\begin{cases} 15 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 15 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2条分时段调频申报价格上限的规定，所有时段报价上限均为15元/MW，表达式正确。"
+            },
+            {
+                "description": "时段t的调频申报价格下限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,min}_{t} = \\begin{cases} 5 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 10 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合细则3.2条分时段调频申报价格下限的规定，凌晨、早高峰、后夜时段下限为5元/MW，中午、晚高峰时段下限为10元/MW，表达式正确。"
+            },
+            {
+                "description": "调频资源i是否为供热机组标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{heat}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则2.1.2条供热、非供热机组基本调峰能力区分的相关规定，参数定义正确。"
+            },
+            {
+                "description": "调频资源i是否列入煤电容量电价适用名单标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{coal}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则3.2条关于列入煤电容量电价适用名单的机组强制申报要求的相关规定，参数定义正确。"
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源i在时段t的调频申报价格",
+                "type": "连续变量",
+                "math_expression": "P^{bid}_{i,t} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确规定了调频服务供应商需申报调频报价，单位为元/兆瓦。该变量定义与规则一致。"
+            },
+            {
+                "description": "调频资源i在时段t的排序价格",
+                "type": "连续变量",
+                "math_expression": "P^{sort}_{i,t} = \\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(4)节定义了排序价格的计算公式：C_i^R / λ(Kp_i)。该数学表达式与规则完全一致，其中C_i^R对应申报价格，λ(Kp_i)对应归一化历史调频性能指标。"
+            },
+            {
+                "description": "调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^R \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节规定'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'。该变量定义符合规则描述。"
+            },
+            {
+                "description": "调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^{R,-} \\quad (\\text{单位：MW})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本未在调频市场出清部分明确定义'下调容量'作为独立的变量或参数。调频容量由可调范围上下限共同界定，规则第3.9节提及SCED为调频机组保留必要的上调容量和下调容量，但这是现货市场行为，非调频市场出清变量。"
+            },
+            {
+                "description": "调频资源i在时段t的中标调频容量",
+                "type": "连续变量",
+                "math_expression": "Q^{reg}_{i,t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(6)节描述了中标调频资源的确定过程，并使用了P_i^R表示调频资源i的调频容量。中标容量是出清结果，符合规则逻辑。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量",
+                "type": "参数",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.9节明确指出'调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展'。因此，机组运行状态在调频市场出清时是外生给定的边界条件，符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(5)-(6)节描述了按排序价格由低到高确定中标调频资源的过程。中标决策变量是优化模型中实现此逻辑的合理数学表达。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量",
+                "type": "0-1参数",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本未区分'运行状态'与'在线状态'。第3.9节明确调频市场在SCUC确定'机组组合'后开展，这意味着机组的启停状态（即是否在线并网）已由现货市场决定。变量u_{i,t}已表达了此含义，w_{i,t}的引入可能造成冗余或概念混淆。"
+            },
+            {
+                "description": "调频资源i在时段t第j次AGC动作的调节深度",
+                "type": "连续变量",
+                "math_expression": "\\Delta_{i,t,j} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1节定义了调节深度D_{i,j}^R，并用于计算调频收益。该变量定义与规则一致。"
+            },
+            {
+                "description": "调频资源i在时段t的实际总调节深度",
+                "type": "连续变量",
+                "math_expression": "DR_{i,t} = \\sum_{j \\in J} |\\Delta_{i,t,j}| \\quad (\\text{单位：MW})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.1.1节计算调频收益时使用的调节深度是'该时段内调频资源i实际的调节深度DR'，公式为D^R = Σ_{j=1}^{n} D_{i,j}^R。规则未明确要求对每次调节深度取绝对值。实际调节深度应为各次调节深度（有正负方向）的代数和，而非绝对值之和。"
+            },
+            {
+                "description": "调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。",
+                "type": "连续变量",
+                "math_expression": "K_{pd}^{i} = \\begin{cases} \\displaystyle \\frac{1}{n} \\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\quad \\text{（被调用）} \\\\ 1, & n = 0 \\quad \\text{（未被调用）} \\end{cases} \\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\cdot K_{ij}^{precision} \\cdot K_{ij}^{response}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该定义与规则第3.5(2)节对调节性能日平均值K_{pd}^i的计算公式完全一致，包括K_{p,ij}的定义（三指标乘积）以及n=0时取1的规定。"
+            },
+            {
+                "description": "调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5",
+                "type": "连续变量",
+                "math_expression": "K^{norm}_{i,t} = \\begin{cases} 1 & \\text{if } K^{hist}_{i,t} \\geq 6 \\\\ 0.5 + 0.5 \\cdot \\frac{K^{hist}_{i,t} - 1}{5} & \\text{if } 1 \\leq K^{hist}_{i,t} < 6 \\\\ 0.1 & \\text{if } K^{hist}_{i,t} < 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该数学表达式精确对应了规则第3.5(3)节给出的归一化公式，包括分段条件和具体数值（Kp_min=1, Kp_saturation=6）。"
+            },
+            {
+                "description": "时段t的调频市场需求容量",
+                "type": "连续变量",
+                "math_expression": "Q^{dem}_{t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(1)节定义了调频需求P_{demand}^R，是市场出清的重要输入参数。"
+            },
+            {
+                "description": "时段t的调频市场结算价格（边际机组申报价格）",
+                "type": "连续变量",
+                "math_expression": "P^{reg}_{t} = P^{bid}_{m,t} \\quad \\text{where } m \\text{ is the marginal unit}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.4节明确'中标调频服务供应商按照其申报价格结算'，第3.5(6)节定义了边际调频资源。结算价格等于边际机组的申报价格，符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的调频收益",
+                "type": "连续变量",
+                "math_expression": "R^{reg}_{i,t} = DR_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{reg}_{t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.1.1节给出的调频收益计算公式为：调节深度 × 性能指标折算值K_结算 × 结算价格。变量描述中使用了K^{settle}_{i,t}，但未在提供的列表中明确定义该'性能指标折算值'的计算方法（规则中给出了基于当日最大性能系数和折算比例λ的复杂公式）。因此，该表达式结构正确，但关键参数K^{settle}_{i,t}的定义缺失，导致不完全符合。"
+            },
+            {
+                "description": "调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{base}_{i} = \\begin{cases} 0.35 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 0 \\\\ 0.25 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2节明确规定了非供热机组和承担供热任务的供热机组的基本调峰能力下限（装机容量的35%和25%）。该定义与规则一致。"
+            },
+            {
+                "description": "调频资源i的装机容量",
+                "type": "连续变量",
+                "math_expression": "C^{cap}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "装机容量是计算基本调峰能力的基础参数，隐含在规则第2.1.2节中。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界",
+                "type": "连续变量",
+                "math_expression": "Q^{min}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节规定'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'。下限是定义调频容量的必要组成部分。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'之上限",
+                "type": "连续变量",
+                "math_expression": "Q^{max}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "同下限，上限也是定义调频容量的必要组成部分，符合规则第3.2节描述。"
+            },
+            {
+                "description": "调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）",
+                "type": "参数",
+                "math_expression": "R^{up}_{i} \\quad (\\text{单位：MW/min})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.5(2)节定义了调节性能指标K_{p,ij}，其中包含调节速率指标K_{rate,ij}。该指标衡量的是'实际调节速率与其应该达到的标准速率相比达到的程度'，是一个比值，而非机组的绝对物理爬坡速率R^{up}_{i}。规则未将绝对爬坡速率作为显式模型参数。"
+            },
+            {
+                "description": "调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。",
+                "type": "参数",
+                "math_expression": "\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\text{ 及申报可调范围间接反映}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "分析正确。规则未在调频市场模型中显式定义向下爬坡率作为变量或参数。调节能力主要通过历史性能指标和申报容量范围体现。"
+            },
+            {
+                "description": "日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。",
+                "type": "外生参数（由现货市场SCUC确定）",
+                "math_expression": "T^{min,on}_{i} \\quad (\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.9节明确调频市场在SCUC确定机组组合'后'开展。这意味着SCUC的约束（如最小启停时间）已在前期解决，其结果（机组状态）作为调频市场的输入。规则文本未在调频市场部分提及或要求考虑最小连续运行时间T^{min,on}_{i}作为其模型的参数或约束。"
+            },
+            {
+                "description": "最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。",
+                "type": "不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）",
+                "math_expression": "\\text{无} \\quad \\left(\\text{该参数不出现于本规则调频市场优化模型中}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "分析正确。规则未在调频市场部分定义或使用最小停机时间参数。"
+            },
+            {
+                "description": "调频服务供应商i的原始报价（申报价格）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/兆瓦})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(4)节使用了C_i^R表示调频服务供应商i的原始报价。该定义与规则符号和含义一致。"
+            },
+            {
+                "description": "该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。",
+                "type": "规则未涉及",
+                "math_expression": "\\text{规则文本未定义该参数}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "分析正确。规则全文未提及'空载成本'。调频市场出清基于申报价格，而非物理成本。"
+            },
+            {
+                "description": "规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。",
+                "type": "连续变量",
+                "math_expression": "C^{start}_{i} \\quad (\\text{规则未定义，不属于调频市场优化变量})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "分析逻辑正确（规则未定义且不属于调频市场变量），但变量类型标注为'连续变量'与其描述'规则未定义，不属于调频市场优化变量'矛盾。描述本身符合规则，但类型标注不准确。"
+            },
+            {
+                "description": "调频资源i的调频申报价格（原始报价）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "同第19项，与规则第3.5(4)节符号和定义一致。"
+            },
+            {
+                "description": "时段t的调频申报价格上限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,max}_{t} = \\begin{cases} 15 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 15 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.2节表格给出了各时段的报价范围。对于中午低谷时段(12:00-16:00)和晚高峰时段(16:00-21:00)，报价范围是10-15元/兆瓦，上限为15元/兆瓦，表达式正确。但对于凌晨(00:00-06:00)、早高峰(06:00-12:00)、后夜(21:00-24:00)时段，报价范围是5-15元/兆瓦，上限也是15元/兆瓦。表达式将这三个时段的上限也设为15，虽然数值正确，但分段条件（t ∈ {1,2,5} 和 t ∈ {3,4}）在数值结果上无区别，未能清晰反映规则中五个时段分为两类报价范围（5-15和10-15）的设定。数学表达式未准确映射规则的分段描述。"
+            },
+            {
+                "description": "时段t的调频申报价格下限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,min}_{t} = \\begin{cases} 5 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 10 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该数学表达式正确反映了规则第3.2节表格中五个时段的报价下限：凌晨、早高峰、后夜时段为5元/兆瓦，中午和晚高峰时段为10元/兆瓦。"
+            },
+            {
+                "description": "调频资源i是否为供热机组标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{heat}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2节区分了供热机组和非供热机组的基本调峰能力要求。该标识是实施该区别的必要参数。"
+            },
+            {
+                "description": "调频资源i是否列入煤电容量电价适用名单标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{coal}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节规定'所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清'。该标识是实施此强制申报规则的必要参数。"
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源i在时段t的调频申报价格",
+                "type": "连续变量",
+                "math_expression": "P^{bid}_{i,t} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确允许调频服务供应商分时段申报调频报价，并规定申报价格单位为元/兆瓦，符合市场规则对申报价格的定义。"
+            },
+            {
+                "description": "调频资源i在时段t的排序价格",
+                "type": "连续变量",
+                "math_expression": "P^{sort}_{i,t} = \\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(4)节明确给出排序价格计算公式：'将各调频服务供应商的申报价格，除以其归一化的历史调频性能指标，得到其排序价格'，数学表达式与规则一致。"
+            },
+            {
+                "description": "调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^R \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确规定'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'，描述正确指出该参数来源于现货市场申报，非调频市场决策变量。"
+            },
+            {
+                "description": "调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^{R,-} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "基于规则第3.2节对可调范围上下限的定义，下调容量作为可调范围下限的数学表达，符合市场规则对调频资源容量边界的界定逻辑。"
+            },
+            {
+                "description": "调频资源i在时段t的中标调频容量",
+                "type": "连续变量",
+                "math_expression": "Q^{reg}_{i,t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5节描述了调频市场出清确定中标调频资源的过程，使用连续变量表示中标调频容量符合市场出清计算逻辑。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量",
+                "type": "参数",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.9节明确规定'调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展'，描述正确指出该状态由现货市场确定，对调频市场为外生给定参数。"
+            },
+            {
+                "description": "调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(5)(6)节描述了按排序价格确定中标优先次序及边际调频资源的逻辑，使用0-1变量表示中标状态符合市场出清建模要求。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量",
+                "type": "0-1参数",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.9节支持该参数为现货市场SCUC确定的外生边界条件，描述准确说明其不属于调频市场优化决策变量范畴。"
+            },
+            {
+                "description": "调频资源i在时段t第j次AGC动作的调节深度",
+                "type": "连续变量",
+                "math_expression": "\\Delta_{i,t,j} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1节明确使用调节深度概念，并规定其单位，符合费用计量中对单次调节深度的定义。"
+            },
+            {
+                "description": "调频资源i在时段t的实际总调节深度",
+                "type": "连续变量",
+                "math_expression": "DR_{i,t} = \\sum_{j \\in J} |\\Delta_{i,t,j}| \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1节明确给出总调节深度计算公式为各次调节深度之和，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。",
+                "type": "连续变量",
+                "math_expression": "K_{pd}^{i} = \\begin{cases} \\displaystyle \\frac{1}{n} \\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\quad \\text{（被调用）} \\\\ 1, & n = 0 \\quad \\text{（未被调用）} \\end{cases} \\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\cdot K_{ij}^{precision} \\cdot K_{ij}^{response}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(2)节详细描述了调节性能日平均值计算公式，包括被调用（n>0）取算术平均、未被调用（n=0）取值为1的处理方式，以及单次性能指标为三者的乘积，与规则完全一致。"
+            },
+            {
+                "description": "调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5",
+                "type": "连续变量",
+                "math_expression": "K^{norm}_{i,t} = \\begin{cases} 1 & \\text{if } K^{hist}_{i,t} \\geq 6 \\\\ 0.5 + 0.5 \\cdot \\frac{K^{hist}_{i,t} - 1}{5} & \\text{if } 1 \\leq K^{hist}_{i,t} < 6 \\\\ 0.1 & \\text{if } K^{hist}_{i,t} < 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(3)节明确给出了归一化处理的分段函数公式，包括饱和值6、最小值1及中间段的线性插值计算，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "时段t的调频市场需求容量",
+                "type": "连续变量",
+                "math_expression": "Q^{dem}_{t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(1)节明确需要'确定次日各时段调频需求R_{demand}^P'，并规定其暂定为直调发电需求最大值的5%~15%，符合规则对需求容量的定义。"
+            },
+            {
+                "description": "时段t的调频市场结算价格（边际机组申报价格）",
+                "type": "连续变量",
+                "math_expression": "P^{reg}_{t} = P^{bid}_{m,t} \\quad \\text{where } m \\text{ is the marginal unit}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(6)节明确'各调频服务供应商按照申报价格进行结算'，且通过边际调频资源确定中标边界，边际机组申报价格即为结算价格，符合规则结算机制。"
+            },
+            {
+                "description": "调频资源i在时段t的调频收益",
+                "type": "连续变量",
+                "math_expression": "R^{reg}_{i,t} = DR_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{reg}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1节明确调频收益计算公式为'调节深度×性能指标折算值×结算价格'，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{base}_{i} = \\begin{cases} 0.35 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 0 \\\\ 0.25 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2节明确规定'非供热机组...基本调峰能力不低于其装机容量的35%；承担供热任务的供热机组的基本调峰能力需不低于装机容量的25%'，分段函数与规则完全一致。"
+            },
+            {
+                "description": "调频资源i的装机容量",
+                "type": "连续变量",
+                "math_expression": "C^{cap}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2节在描述基本调峰能力时明确引用装机容量作为计算基准，符合规则对机组容量参数的使用。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界",
+                "type": "连续变量",
+                "math_expression": "Q^{min}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确调频资源容量'按照其现货市场申报的可调范围上、下限确定'，描述正确指出该参数来源于现货市场申报，非调频市场决策变量。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'之上限",
+                "type": "连续变量",
+                "math_expression": "Q^{max}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确可调范围上限确定调频资源容量，描述正确指出该参数为现货市场给定的外生参数。"
+            },
+            {
+                "description": "调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）",
+                "type": "参数",
+                "math_expression": "R^{up}_{i} \\quad (\\text{单位：MW/min})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(2)节计算调节速率指标需基于实际调节速率数据，描述正确指出该参数为机组固有技术属性，用于性能指标计算且非市场出清决策变量，符合规则对性能评估的逻辑。"
+            },
+            {
+                "description": "调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。",
+                "type": "参数",
+                "math_expression": "\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\text{ 及申报可调范围间接反映}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "描述准确指出规则未显式定义向下爬坡率这一独立参数，并正确说明机组调节能力通过历史性能指标及申报范围间接体现，符合规则实际内容。"
+            },
+            {
+                "description": "日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。",
+                "type": "外生参数（由现货市场SCUC确定）",
+                "math_expression": "T^{min,on}_{i} \\quad (\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.9节明确调频市场在SCUC确定机组组合后开展，描述正确指出该参数为现货市场确定的外生给定参数，不属于调频市场优化变量。"
+            },
+            {
+                "description": "最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。",
+                "type": "不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）",
+                "math_expression": "\\text{无} \\quad \\left(\\text{该参数不出现于本规则调频市场优化模型中}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "描述准确指出最小停机时间属于现货市场SCUC参数，规则第3.9节明确调频市场在SCUC之后开展，不涉及机组组合决策，因此该参数确实不属于本规则定义的调频市场变量或参数。"
+            },
+            {
+                "description": "调频服务供应商i的原始报价（申报价格）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/兆瓦})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5(4)节使用符号R_iC表示原始报价（即申报价格），与调频申报价格定义一致，符合规则符号使用。"
+            },
+            {
+                "description": "该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。",
+                "type": "规则未涉及",
+                "math_expression": "\\text{规则文本未定义该参数}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "描述正确指出规则未定义空载成本等物理成本参数，调频市场出清基于申报价格而非物理成本，符合规则第3.5节以申报价格为基础的市场出清机制。"
+            },
+            {
+                "description": "规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。",
+                "type": "连续变量",
+                "math_expression": "C^{start}_{i} \\quad (\\text{规则未定义，不属于调频市场优化变量})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "描述准确指出规则未定义启动成本，且调频市场出清不涉及启停决策（由现货市场SCUC预先确定），符合规则第3.5节和第3.9节对市场出清边界条件的设定。"
+            },
+            {
+                "description": "调频资源i的调频申报价格（原始报价）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节和第3.5(4)节明确调频服务供应商需申报调频报价，且使用类似符号表示原始报价，符合规则对申报价格的定义。"
+            },
+            {
+                "description": "时段t的调频申报价格上限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,max}_{t} = \\begin{cases} 15 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 15 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确给出各时段报价上限均为15元/MW（凌晨、早高峰、后夜为5-15，中午、晚高峰为10-15），分段定义与规则报价范围表完全一致。"
+            },
+            {
+                "description": "时段t的调频申报价格下限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,min}_{t} = \\begin{cases} 5 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 10 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确给出凌晨、早高峰、后夜时段报价下限为5元/MW，中午、晚高峰时段为10元/MW，分段函数与规则报价范围表完全一致。"
+            },
+            {
+                "description": "调频资源i是否为供热机组标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{heat}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2节明确区分供热机组和非供热机组的不同基本调峰能力要求（25% vs 35%），使用0-1标识区分符合规则对机组类型的分类逻辑。"
+            },
+            {
+                "description": "调频资源i是否列入煤电容量电价适用名单标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{coal}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2节明确规定'所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报'，该标识用于区分强制申报机组，符合规则对市场准入的特殊要求。"
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源i在时段t的调频申报价格",
+                "type": "连续变量",
+                "math_expression": "P^{bid}_{i,t} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确调频服务供应商分时段申报调频报价，申报价格单位为元/兆瓦，符合市场交易设定。"
+            },
+            {
+                "description": "调频资源i在时段t的排序价格",
+                "type": "连续变量",
+                "math_expression": "P^{sort}_{i,t} = \\frac{P^{bid}_{i,t}}{K^{norm}_{i,t}}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(4)及3.6(4)明确排序价格计算公式为申报价格除以归一化历史调频性能指标，数学表达式与规则一致。"
+            },
+            {
+                "description": "调频资源i在时段t的调频容量，由现货市场申报的可调范围上、下限确定（非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^R \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，属于已知边界条件，描述与表达式符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的下调容量（根据现货市场申报的可调范围下限确定，非调频市场申报变量）",
+                "type": "连续变量",
+                "math_expression": "P_{i,t}^{R,-} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节指出调频资源容量由现货市场申报的可调范围上下限确定，下调容量作为其组成部分，符合规则对容量边界的界定。"
+            },
+            {
+                "description": "调频资源i在时段t的中标调频容量",
+                "type": "连续变量",
+                "math_expression": "Q^{reg}_{i,t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "调频市场出清需确定各中标资源的调频容量，以满足时段调频需求，符合规则3.5(6)及3.6(6)的出清逻辑。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组运行状态，为外生给定的0-1参数（1表示运行，0表示停机），调频市场在其基础上开展出清，不作为调频市场优化的决策变量",
+                "type": "参数",
+                "math_expression": "u_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节明确调频市场在日前现货市场SCUC确定机组组合后开展，机组启停状态为外生给定条件，不作为调频市场决策变量，符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的中标决策变量（0-1变量），表示调频资源i在时段t是否被选中中标提供调频服务",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5及3.6节描述了按排序价格由低到高确定中标优先次序及边际资源的过程，引入0-1中标决策变量符合出清优化建模逻辑。"
+            },
+            {
+                "description": "由日前现货市场安全约束机组组合（SCUC）确定的调频资源i在时段t的机组在线状态，在调频市场中作为已知边界条件（1表示机组在线，0表示停机），不属于调频市场出清优化问题的决策变量",
+                "type": "0-1参数",
+                "math_expression": "w_{i,t} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与第6项同理，规则3.9节明确机组组合由日前现货市场SCUC确定，在线状态在调频市场中为已知边界参数，符合规则描述。"
+            },
+            {
+                "description": "调频资源i在时段t第j次AGC动作的调节深度",
+                "type": "连续变量",
+                "math_expression": "\\Delta_{i,t,j} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节明确定义了每次AGC动作的调节深度，单位为MW，是计算调频收益的基础数据，符合规则。"
+            },
+            {
+                "description": "调频资源i在时段t的实际总调节深度",
+                "type": "连续变量",
+                "math_expression": "DR_{i,t} = \\sum_{j \\in J} |\\Delta_{i,t,j}| \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节规定总调节深度为日内各次调节深度之和，数学表达式准确反映了该计量规则。"
+            },
+            {
+                "description": "调频资源i的调节性能日平均值，反映该资源一天内n次AGC调节过程中的性能指标平均值。其中单次AGC调节性能指标K_{p,ij}为调节速率、调节精度与响应时间三者的乘积；当该资源日内被调用（n>0）时，取各次性能指标的算术平均值，当该资源日内未被调用（n=0）时，取值为1。该日平均值作为历史调频性能指标，用于计算调频市场出清中的排序价格。",
+                "type": "连续变量",
+                "math_expression": "K_{pd}^{i} = \\begin{cases} \\displaystyle \\frac{1}{n} \\sum_{j=1}^{n} K_{p,ij}, & n > 0 \\quad \\text{（被调用）} \\\\ 1, & n = 0 \\quad \\text{（未被调用）} \\end{cases} \\text{，其中 } K_{p,ij} = K_{ij}^{rate} \\cdot K_{ij}^{precision} \\cdot K_{ij}^{response}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "数学表达式与规则3.5(2)及3.6(2)中调节性能日平均值及单次AGC调节性能指标的计算公式完全一致。"
+            },
+            {
+                "description": "调频资源i在时段t的归一化历史调频性能指标，用于计算排序价格。根据规则3.5(3)，当历史调频性能指标大于等于饱和值Kp_saturation(暂定为6)时取1；小于最小值Kp_min(暂定为1)时取0.1；在两者之间时按线性插值计算，公式为0.5+0.5×(K^{hist}_{i,t}-1)/5",
+                "type": "连续变量",
+                "math_expression": "K^{norm}_{i,t} = \\begin{cases} 1 & \\text{if } K^{hist}_{i,t} \\geq 6 \\\\ 0.5 + 0.5 \\cdot \\frac{K^{hist}_{i,t} - 1}{5} & \\text{if } 1 \\leq K^{hist}_{i,t} < 6 \\\\ 0.1 & \\text{if } K^{hist}_{i,t} < 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "表达式精准还原了规则3.5(3)及3.6(3)中历史调频性能指标归一化处理的分段函数定义及暂定参数值（min=1, saturation=6）。"
+            },
+            {
+                "description": "时段t的调频市场需求容量",
+                "type": "连续变量",
+                "math_expression": "Q^{dem}_{t} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(1)及3.6(1)明确定义了各时段调频市场需求容量，为出清计算的边界条件，符合规则。"
+            },
+            {
+                "description": "时段t的调频市场结算价格（边际机组申报价格）",
+                "type": "连续变量",
+                "math_expression": "P^{reg}_{t} = P^{bid}_{m,t} \\quad \\text{where } m \\text{ is the marginal unit}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则3.4节、3.5(6)节及3.6(6)节明确规定“各调频服务供应商按照申报价格进行结算”，即采用按报价结算（Pay-as-Bid）机制，而非统一边际价格结算。该变量定义为边际机组申报价格与规则不符。"
+            },
+            {
+                "description": "调频资源i在时段t的调频收益",
+                "type": "连续变量",
+                "math_expression": "R^{reg}_{i,t} = DR_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{reg}_{t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则4.1.1节规定调频收益计算公式结构正确，但结合规则3.4节“按申报价格结算”的规定，公式中的价格项应为该资源自身的申报价格（P^{bid}_{i,t}）而非统一市场结算价格，故表达式需修正为按自身报价结算。"
+            },
+            {
+                "description": "调频资源i的基本调峰能力下限（非供热机组为35%装机容量，供热机组为25%装机容量）",
+                "type": "连续变量",
+                "math_expression": "Q^{base}_{i} = \\begin{cases} 0.35 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 0 \\\\ 0.25 \\cdot C^{cap}_{i} & \\text{if } \\delta^{heat}_{i} = 1 \\end{cases}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2节明确规定了不同类型机组的基本调峰能力下限比例，数学表达式准确反映了该准入技术要求。"
+            },
+            {
+                "description": "调频资源i的装机容量",
+                "type": "连续变量",
+                "math_expression": "C^{cap}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "装机容量是计算基本调峰能力下限的基础参数，规则2.1.2节多次提及，符合市场准入技术要求。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围下限（对应机组最小技术出力），由现货市场申报确定且不参与调频市场优化的外生给定参数，用于界定调频资源的容量边界",
+                "type": "连续变量",
+                "math_expression": "Q^{min}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确调频资源容量边界由现货市场申报的可调范围上下限确定，该参数作为外生给定边界条件符合规则。"
+            },
+            {
+                "description": "调频资源i的现货市场申报可调范围上限，为外生给定参数，对应规则第3.2节中'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'之上限",
+                "type": "连续变量",
+                "math_expression": "Q^{max}_{i} \\quad (\\text{单位：MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "同第18项，符合规则3.2节关于调频资源容量边界由现货市场申报可调范围确定的规定。"
+            },
+            {
+                "description": "调频资源i的向上调节速率技术参数（机组固有爬坡能力参数，用于计算AGC调节性能指标中的调节速率指标K_{ij}^{rate}，非市场出清决策变量）",
+                "type": "参数",
+                "math_expression": "R^{up}_{i} \\quad (\\text{单位：MW/min})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(2)提及调节速率指标是性能考核的组成部分，向上调节速率属于机组固有技术参数，用于计算性能指标，描述符合规则逻辑。"
+            },
+            {
+                "description": "调频资源i的向下爬坡率。规则文本未在调频市场出清、结算或性能考核章节中将其作为显式模型参数、约束条件或决策变量定义；机组的上下调节能力通过历史调频性能指标中的调节速率指标（K_{rate,ij}）及现货市场申报可调范围间接体现，向下爬坡率属于机组固有物理属性，非市场优化模型变量。",
+                "type": "参数",
+                "math_expression": "\\text{规则未显式定义该符号；机组调节速率特性由历史调频性能指标 } K_{rate,i,j} \\text{ 及申报可调范围间接反映}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本未将向下爬坡率作为显式优化参数，机组调节能力通过历史性能指标及申报范围间接体现，该描述客观符合规则现状。"
+            },
+            {
+                "description": "日前现货市场安全约束机组组合（SCUC）确定的机组最小连续运行时间约束。根据规则第3.9条，调频市场在SCUC确定运行日机组组合后开展，机组启停状态已预先确定，因此该参数对调频市场出清为外生给定的固定参数，不属于调频市场优化决策变量范畴。",
+                "type": "外生参数（由现货市场SCUC确定）",
+                "math_expression": "T^{min,on}_{i} \\quad (\\text{单位：时段数，由日前现货市场SCUC确定，在调频市场出清中视为已知常数})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节明确调频市场在SCUC确定机组组合后开展，机组最小连续运行时间属于现货市场机组组合约束，在调频市场中为外生固定参数，符合规则。"
+            },
+            {
+                "description": "最小停机时间为日前现货市场安全约束机组组合（SCUC）的约束参数，不属于山西电力二次调频辅助服务市场规则中的变量或参数。根据规则第3.9条，调频市场在日前现货市场SCUC确定运行日机组组合后开展，调频市场出清不涉及机组组合约束，规则文本亦未在调频市场出清部分提及该参数。",
+                "type": "不适用（属现货市场SCUC参数，非本规则调频市场变量/参数）",
+                "math_expression": "\\text{无} \\quad \\left(\\text{该参数不出现于本规则调频市场优化模型中}\\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节明确机组启停由日前现货市场SCUC决定，最小停机时间不属于调频市场出清优化变量或参数，标注为不适用符合规则界定。"
+            },
+            {
+                "description": "调频服务供应商i的原始报价（申报价格）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/兆瓦})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符号C_i^R及单位与规则3.5(4)及3.6(4)中计算排序价格时使用的原始报价定义完全一致。"
+            },
+            {
+                "description": "该参数在《山西电力二次调频辅助服务市场交易实施细则》中未定义。规则中调频市场出清以调频服务供应商的申报价格和历史调频性能指标为基础，采用排序价格由低到高依次出清，目标函数虽提及供应成本最小化，但其成本构成直接采用市场申报价格，并未涉及机组空载成本等物理成本参数。",
+                "type": "规则未涉及",
+                "math_expression": "\\text{规则文本未定义该参数}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.3节虽提及以供应成本最小化为目标，但实际出清仅基于申报价格排序（3.4节），未涉及机组空载成本等物理成本参数，描述符合规则。"
+            },
+            {
+                "description": "规则文本未定义调频资源i的启动成本。根据第3.9条，调频市场在日前现货市场安全约束机组组合（SCUC）确定运行日机组组合后开展，机组启停状态由现货市场决定；第3.5条明确调频市场出清仅基于申报价格和归一化历史性能指标排序，不涉及启动成本决策。若考虑该成本，应视为外生给定参数，不属于调频市场优化模型的决策变量。",
+                "type": "连续变量",
+                "math_expression": "C^{start}_{i} \\quad (\\text{规则未定义，不属于调频市场优化变量})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.9节明确机组组合由现货市场SCUC确定，调频市场出清不涉及机组启停决策，故启动成本不属于本市场优化变量，描述准确。"
+            },
+            {
+                "description": "调频资源i的调频申报价格（原始报价）",
+                "type": "连续变量",
+                "math_expression": "C_i^R \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与第1项、第24项含义一致，符合规则3.2节及3.5(4)节关于调频申报价格的定义。"
+            },
+            {
+                "description": "时段t的调频申报价格上限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,max}_{t} = \\begin{cases} 15 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 15 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节报价范围表明确所有时段申报价格上限均为15元/兆瓦，数学表达式与规则一致。"
+            },
+            {
+                "description": "时段t的调频申报价格下限",
+                "type": "连续变量",
+                "math_expression": "P^{bid,min}_{t} = \\begin{cases} 5 & t \\in \\{1,2,5\\} \\text{ (凌晨、早高峰、后夜)} \\\\ 10 & t \\in \\{3,4\\} \\text{ (中午、晚高峰)} \\end{cases} \\quad (\\text{单位：元/MW})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节报价范围表明确规定了不同时段的价格下限（凌晨/早高峰/后夜为5元，中午/晚高峰为10元），表达式准确无误。"
+            },
+            {
+                "description": "调频资源i是否为供热机组标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{heat}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2节根据是否承担供热任务区分基本调峰能力要求，引入供热标识参数符合规则对市场准入技术条件的分类管理逻辑。"
+            },
+            {
+                "description": "调频资源i是否列入煤电容量电价适用名单标识（0-1参数）",
+                "type": "0-1变量",
+                "math_expression": "\\delta^{coal}_{i} \\in \\{0,1\\}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确列入煤电容量电价适用名单的机组具有强制申报义务及特殊出清处理规则，引入该标识参数符合规则要求。"
+            }
+        ]
+    }
+}

@@ -1,0 +1,546 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in clause 3.14.2 specifies that during an administered price period the spot price is set to the administered price cap or floor when the uncapped price would exceed those limits, and this capped price is then used for settlement. The provided calculation_method and math_expression incorrectly apply a min/max only when delta_AP is active and otherwise use the uncapped SP; this does not match the rule's requirement that the administered price replaces the spot price for the entire administered price period."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.2(d2) requires that if an ancillary service price exceeds the administered price cap during an administered price period, it must be set to the cap. The provided expression only partially applies the cap when delta_AP is active and otherwise uses the uncapped price, which does not fully align with the rule text that the cap replaces the price for the administered price period."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This matches clause 3.14.5A(d) exactly, which defines the compensation C as max(0, CO - RD) where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR) and RD is the sum of trading amounts under clauses 3.15.6 and 3.15.6A."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This is consistent with clause 3.14.5B(a), which allows a claim for the amount by which direct costs exceed the sum of compensation under 3.14.5A, the RE trading amount, and any other compensation received."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.6(b) and (d) require that compensation is paid only if total costs (direct plus opportunity) exceed total spot market revenue for the eligibility period, and the amount is the difference. The provided expression pays the full (DC + OC) without subtracting spot market revenue or checking the exceedance condition, making it inconsistent with the rule text."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This matches the definition of benchmark cost BC = (FC × E) + VOC used in clause 3.14.5A(e) for determining BVG in the market suspension compensation calculation."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This is consistent with the definition of direct costs in clause 3.14.5B(d) and (d1), which include fuel costs, incremental maintenance, incremental manning, and other direct costs incurred to supply energy, ancillary services or wholesale demand response during a market suspension pricing schedule period."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This matches clause 3.14.5A(c), which requires interest on compensation amounts at the average bank bill rate from the original payment due date under clauses 3.15.16/3.15.17 until payment under clause 3.15.10C."
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states in 3.14.2(d1) that during an administered price period, if the spot price exceeds the administered price cap, AEMO must set it to the administered price cap, and if it is less than the administered floor price, AEMO must set it to the administered floor price. The mathematical expression correctly applies the min/max functions to cap and floor the spot price during administered price periods."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states in 3.14.2(d2) that if within an administered price period an ancillary service price exceeds the administered price cap, AEMO must set that ancillary service price to the administered price cap. The mathematical expression correctly applies the min function to cap the ancillary service price during administered price periods."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in 3.14.5A(d) defines the compensation C = CO - RD, where CO = (SOG * BVG) + (MWE * BVAS) + (MWDR * BVDR), and if C is negative, it is deemed to be zero. The mathematical expression correctly represents this calculation."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in 3.14.5B(a) states that a claimant may claim an amount equal to the amount by which its direct costs exceed the sum of compensation under 3.14.5A, the claimant's 'RE' as calculated under 3.14.5A(d), and any other compensation received. The mathematical expression correctly represents this calculation."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in 3.14.6(b) and (d) states that compensation is based on direct costs and opportunity costs, provided that total costs exceed total revenue from the spot market during the eligibility period. The mathematical expression correctly represents the sum of direct and opportunity costs."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in 3.14.5A(e) defines benchmark costs BC = (FC * E) + VOC, where FC is fuel cost, E is efficiency, and VOC is variable operating cost. The mathematical expression correctly calculates the total cost by multiplying this by sent out generation."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in 3.14.5B(d) and (d1) defines direct costs as fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred. The mathematical expression correctly represents the sum of these direct costs during market suspension periods."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in 3.14.5A(c) states that the amount of compensation due must include interest computed at the average bank bill rate. This is an addition to the compensation payment (a profit/revenue component for the claimant), not a cost incurred by the claimant in the optimization objective. The type is incorrectly labeled as 'cost'."
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.2(d1) requires the spot price during an administered price period to be capped at the administered price cap or floored at the administered floor price, so the basic capping/flooring logic is aligned. However, the rule also requires consequential adjustment of prices at other regional reference nodes connected by regulated interconnectors under clause 3.14.2(e), which is not represented. In addition, the rule is about AEMO setting spot prices, not directly a participant objective term, so the formulation is only partially aligned with the market-rule calculation."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.2(d2) states that within an administered price period an ancillary service price that exceeds the administered price cap must be set to that cap, so the cap treatment is consistent in principle. But the rule does not define ancillary service settlement revenue simply as price times enabled MW without service-specific settlement detail, and the expression uses MWE with units/aggregation not directly matching the precise settlement formulation in the rule text. Therefore it is not fully consistent."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The description follows clause 3.14.5A(d) at a high level: C = CO - RD, with CO made up of SOG×BVG, MWE×BVAS, and MWDR×BVDR, and negative C deemed zero. However, the rule defines compensation payable to each Market Suspension Compensation Claimant, whereas the expression sums across generators inside each period and subtracts a single RD_m, which may not preserve claimant-level calculation. The formulation also omits that BVG, BVAS and BVDR are determined under clauses 3.14.5A(e), (f) and (f1) using class/region-specific benchmark values and methodology. Hence only partial consistency."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5B(a) provides for a claim equal to the amount by which direct costs exceed the sum of compensation under 3.14.5A, the claimant's amount referred to in 3.14.5A(d) (the text says RE in the clause), and any other compensation. So the basic structure is broadly reflected. But the rule makes this a claimant-level claims process subject to eligibility exclusions in clause 3.14.5B(b), AEMO assessment, and potential independent expert determination; it is not an automatic settlement term. The expression also uses generator-level indexing and a term RE_g without a clear rule-based definition in the provided objective. Therefore only partial consistency."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.6(b) makes compensation eligibility conditional on total costs exceeding total revenue from the spot market during the eligibility period, and clause 3.14.6(d) states compensation must be based on direct costs and opportunity costs in accordance with compensation guidelines. The item omits the crucial subtraction/comparison against total revenue and effectively awards all direct plus opportunity costs whenever the indicator is active. It also ignores the detailed claimant categories and AEMC determination process. Therefore it is not fully consistent."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines benchmark cost BC = (FC × E) + VOC for the purpose of calculating benchmark values used in market suspension compensation, with FC, E and VOC taken from equivalent ISP database inputs. The mathematical expression matches that benchmark-cost form multiplied by sent out generation. However, the rule text does not establish this as a general operating cost term in an optimization objective; it only uses it for benchmark compensation calculations. So the calculation form is drawn from the rule, but its interpretation as an objective cost component is not fully supported."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.14.5B(d) and (d1) define direct costs as fuel, incremental maintenance, incremental manning, and other direct costs reasonably incurred in supplying energy, market ancillary services, or wholesale demand response during market suspension pricing schedule periods. Thus the textual content is broadly consistent. But the rule defines these costs for compensation-claim assessment, not as a direct market objective term, and the expression collapses all direct-cost categories into DC without showing the rule-based decomposition or claimant-specific treatment. Hence only partial consistency."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(c) states that the amount of compensation due to a Market Suspension Compensation Claimant must include interest on that amount computed at the average bank bill rate over the specified period. Therefore interest is part of compensation payable to the claimant, not a cost borne by the claimant in the objective. Labeling it as a cost component is inconsistent with the rule direction, and the simplified expression may not reflect the exact interest computation convention. Hence partially inconsistent."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.2(d1) which specifies that during administered price periods, spot prices above the administered price cap are set to the cap, spot prices below the administered floor price are set to the floor, and normal spot price calculation applies outside administered price periods. The type 'depends' is correct as spot prices can be negative, leading to negative revenue."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The calculation method and mathematical expression are consistent with clause 3.14.2(d2) which caps ancillary service prices at the administered price cap during administered price periods, but the type 'profit' is incorrect: ancillary service prices can be negative (consistent with the administered floor price framework for energy, and general market price possibility of negative values), so the component can be negative and should be type 'depends'."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Fully consistent with clause 3.14.5A(d) which defines compensation C as max(0, CO-RD), with CO calculated as the sum of SOG×BVG, MWE×BVAS, and MWDR×BVDR, and RD as the sum of trading amounts payable during the market suspension period. The type 'profit' is correct as compensation cannot be negative."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The core calculation of additional compensation as the excess of direct costs over the sum of base compensation, RE, and other compensation is consistent with clause 3.14.5B(a), but the mathematical expression omits the deduction of administrative fees specified in clause 3.14.5B(e), making the expression incomplete. The type 'profit' is correct as additional compensation cannot be negative."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The description is consistent with clause 3.14.6(b) which requires that compensation is only payable when total costs (direct + opportunity) exceed total spot market revenue during the eligibility period, but the mathematical expression fails to subtract the total spot market revenue received during the period, leading to an overstatement of compensation. The type 'profit' is correct as compensation cannot be negative."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Fully consistent with clause 3.14.5A(e) which defines the benchmark cost BC as (FC × E) + VOC, using equivalent inputs from the ISP database. The type 'cost' is correct as these are always negative components in the objective."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Fully consistent with clause 3.14.5B(d) and (d1) which define direct costs during market suspension periods as including fuel, incremental maintenance, incremental manning, and other reasonable direct costs incurred to supply energy, ancillary services, or demand response. The type 'cost' is correct as these are always negative components in the objective."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The description of the interest calculation is consistent with clause 3.14.5A(c), but the type 'cost' is incorrect: clause 3.14.5A(c) specifies that this interest is added to the compensation payable to the claimant, so it is a positive (profit) component for the market participant receiving compensation, not a cost."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in clauses 3.14.1(a)-(b) defines the administered price cap as $600/MWh and the administered floor price as its negative. Clause 3.14.2(d1) specifies that during an administered price period, if the spot price exceeds the cap it must be set to the cap, and if below the floor, set to the floor. The calculation method and mathematical expression correctly reflect this logic."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(d2) states that during an administered price period, if an ancillary service price exceeds the administered price cap, it must be set to the cap. The calculation method and expression correctly apply a min() operator with the cap, consistent with the rule."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines compensation C = CO - RD, with CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), and states that if C is negative it is deemed zero. The calculation method and math expression match this exactly."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5B(a) defines the claimable amount as direct costs exceeding (base compensation + RD + other compensation). However, the math expression uses 'C_m' (which already equals CO - RD) instead of explicitly separating RD. More critically, the rule requires claims to be submitted, reviewed, and approved by AEMO (or an independent expert), and may be denied if deemed unreasonable (3.14.5B(f)-(g)). The objective treats additional compensation as automatically included if positive, which is inconsistent with the discretionary and procedural nature of the rule."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While clause 3.14.6(b) states compensation is only payable if total costs exceed total spot market revenue, the math expression omits this condition and directly adds DC + OC. Furthermore, clause 3.14.6(h)-(s) establishes a multi-step process involving AEMC assessment, public consultation (for opportunity cost claims), and discretionary approval. The objective assumes compensation is automatically granted, which contradicts the rule’s procedural and conditional framework."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines benchmark cost BC = (FC × E) + VOC, using inputs from the ISP database, and these represent actual cost components. The calculation method and expression correctly model these as costs proportional to generation."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d) and (d1) explicitly list fuel costs, incremental maintenance, incremental manning, and other direct costs as eligible components of direct costs during market suspension pricing schedule periods. The description and expression align with this definition."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(c) states that compensation amounts include interest computed at the average bank bill rate from the original payment due date (under 3.15.16/17) to the actual payment date (under 3.15.10C). This is correctly reflected as a cost (opportunity cost of delayed receipt) in the objective."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.2(d1)) specifies that during an administered price period, if the spot price exceeds the administered price cap, AEMO must set it to the administered price cap; if it is less than the administered floor price, it must be set to the administered floor price. The calculation method and mathematical expression correctly reflect this capping and flooring mechanism for revenue calculation."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.2(d2)) states that during an administered price period, if an ancillary service price exceeds the administered price cap, AEMO must set that ancillary service price to the administered price cap. The calculation method and mathematical expression correctly implement this cap for ancillary service revenue."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.5A(d)) defines the compensation formula C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), and if C is negative it is deemed zero. The calculation method and mathematical expression accurately represent this formula."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (clause 3.14.5B(a)) defines the claim amount as the amount by which direct costs exceed the sum of: (1) compensation under 3.14.5A, (2) the claimant's 'RD' (not 'RE' as stated in the description), and (3) any other compensation. The description incorrectly refers to 'RE' instead of 'RD' (which is defined in clause 3.14.5A(d) as the sum of trading amounts). The mathematical expression uses 'C_m' and 'RE_g' which are not clearly defined in the context of the rule's variables."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.6(b) and (d)) states that eligible claimants can receive compensation based on direct costs and opportunity costs when total costs exceed total revenue during the eligibility period, as per the compensation guidelines. The calculation method and mathematical expression correctly capture this concept."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.5A(e)) defines benchmark cost BC = (FC × E) + VOC, where FC, E, and VOC are equivalent inputs published in the ISP database. This is used for compensation calculations, and the expression correctly represents these cost components as a negative term in the objective."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.5B(d) and (d1)) defines direct costs for market suspension compensation claims to include fuel costs, incremental maintenance, incremental manning, and other direct costs. These are legitimate cost components that would be subtracted in an optimization objective."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (clause 3.14.5A(c)) states that compensation due to a Market Suspension Compensation Claimant must include interest computed at the average bank bill rate from the day payment was required under clauses 3.15.16 and 3.15.17 to the day payment is required under clause 3.15.10C. However, this interest is added to the compensation amount (a positive inflow to the claimant), not a cost to the claimant. Therefore, it should not appear as a cost (negative) in the optimization objective from the claimant's perspective. The description and type are incorrect."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.2(d1) which requires that during administered price periods, spot prices exceeding the administered price cap ($600/MWh) be set to the cap, and spot prices less than the administered floor price (negative $600/MWh) be set to the floor price, with normal pricing applying otherwise."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.2(d2) which requires that ancillary service prices exceeding the administered price cap during administered price periods be set to the administered price cap."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.5A(d) which defines compensation C = CO - RD, where CO is calculated as (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), and C is deemed zero if negative."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.5B(a) which allows claims for the amount by which direct costs exceed the sum of base compensation under 3.14.5A, RE, and other compensation received."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.14.6(b) and (d), compensation is payable when total costs exceed total revenue from the spot market, and the amount is based on direct costs and opportunity costs representing the shortfall (costs minus revenue), not the full costs. Since spot market revenue during price limit events is included separately in the objective, the compensation component should reflect the net amount (max(0, (DC + OC) - Revenue)) to avoid overcompensation, rather than the full DC + OC."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.5A(e) which references fuel cost (FC), efficiency (E), and variable operating cost (VOC) as inputs for determining benchmark costs, representing the actual generation costs incurred."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.5B(d) and (d1) which define direct costs for market suspension pricing schedule periods to include fuel costs, incremental maintenance, incremental manning, and other direct costs reasonably incurred."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.14.5A(c), interest on compensation is payable to the Market Suspension Compensation Claimant (additional revenue received due to delayed payment), therefore the type should be 'profit' rather than 'cost'."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Spot market settlement revenue during administered price periods capped at administered price cap ($600/MWh) or administered floor price (negative $600/MWh), and during normal periods at the calculated spot price",
+                "type": "depends",
+                "calculation_method": "During administered price periods: if spot price exceeds administered price cap, revenue is capped at administered price cap multiplied by sent out generation; if spot price is less than administered floor price, revenue is floored at administered floor price multiplied by sent out generation; during non-administered price periods: calculated spot price multiplied by sent out generation",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min\\left(\\max\\left(SP_{r(g),t}, AFP\\right), APC\\right) + (1-\\delta_{t}^{AP}) \\cdot SP_{r(g),t} \\right] \\cdot SOG_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) sets the administered price cap at $600/MWh and clause 3.14.1(b) sets the administered floor price as the negative of the administered price cap. Clause 3.14.2(d1) states that during an administered price period, if the spot price exceeds the administered price cap, AEMO must set it to the administered price cap, and if it is less than the administered floor price, AEMO must set it to the administered floor price. The calculation method and mathematical expression correctly reflect these capping and flooring mechanisms applied to sent out generation."
+            },
+            {
+                "description": "Ancillary service settlement revenue during administered price periods capped at administered price cap ($600/MWh)",
+                "type": "profit",
+                "calculation_method": "During administered price periods: minimum of ancillary service price and administered price cap multiplied by the sum of relevant market ancillary services enabled; during normal periods: ancillary service price multiplied by the sum of relevant market ancillary services enabled",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} \\left[ \\delta_{t}^{AP} \\cdot \\min(ASP_{r(g),t}, APC) + (1-\\delta_{t}^{AP}) \\cdot ASP_{r(g),t} \\right] \\cdot MWE_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.2(d2) states that during an administered price period, if the ancillary service price exceeds the administered price cap, AEMO must set it to the administered price cap. However, there is no corresponding floor price provision for ancillary service prices (unlike spot prices under clause 3.14.2(d1)). The calculation method and expression are consistent with the cap. However, the type is labeled 'profit' (always positive), but ancillary service prices could in principle be zero or the revenue component could be zero, making 'profit' a reasonable label. More critically, the rule only specifies a cap (not a floor) for ancillary service prices, and the expression correctly reflects only a cap (min function), so the expression itself is consistent. The type label 'profit' is potentially inconsistent since ancillary service revenue is not guaranteed to always be positive, but the mathematical expression and calculation method are consistent with clause 3.14.2(d2)."
+            },
+            {
+                "description": "Base compensation payment during market suspension pricing schedule periods as calculated under clause 3.14.5A",
+                "type": "profit",
+                "calculation_method": "Compensation amount C calculated as CO minus RD, where CO is deemed costs calculated as (SOG multiplied by BVG) plus (MWE multiplied by BVAS) plus (MWDR multiplied by BVDR), and RD is the sum of trading amounts payable during the market suspension pricing schedule period; if C is negative it is deemed to be zero",
+                "math_expression": "\\sum_{m \\in M} \\delta_{m}^{S} \\cdot \\max\\left(0, \\sum_{g \\in G} \\left(SOG_{g,m} \\cdot BVG_{c(g),r(g)} + MWE_{g,m} \\cdot BVAS + MWDR_{g,m} \\cdot BVDR\\right) - RD_{m}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the compensation formula C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), and states that where C is a negative number it is deemed to be zero. The calculation method and mathematical expression correctly reflect this formula, including the max(0, ...) function to enforce the non-negative constraint, and the summation over market suspension pricing schedule periods."
+            },
+            {
+                "description": "Additional compensation payment for market suspension pricing schedule periods under clause 3.14.5B for direct costs exceeding base compensation",
+                "type": "profit",
+                "calculation_method": "Amount by which direct costs of supplying energy, market ancillary services or wholesale demand response exceed the sum of base compensation under 3.14.5A, the Market Suspension Compensation Claimant's RE, and any other compensation received, subject to administrative fees and independent expert review for claims equal to or greater than $50,000",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\gamma_{g}^{B} \\cdot \\max\\left(0, DC_{g,m} - C_{m} - RE_{g} - OtherComp_{g,m}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5B(a) states that the additional compensation is the amount by which direct costs exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the Market Suspension Compensation Claimant's 'RE' as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. The calculation method correctly identifies these three deductions. However, the math expression uses 'C_m' (the net compensation after RD deduction) rather than the gross CO amount, and 'RE_g' separately, which may double-count the RD deduction since C = CO - RD already incorporates RD. Additionally, clause 3.14.5A(d) uses 'RD' (sum of trading amounts) as the deduction term, not 'RE', though the description references 'RE'. The expression also does not account for the administrative fees that AEMO may recover under clause 3.14.5B(e), and the binary indicator γ oversimplifies the eligibility and determination process described in clause 3.14.5B(f) and (g)."
+            },
+            {
+                "description": "Compensation payment for price limit events under clause 3.14.6 including direct costs and opportunity costs",
+                "type": "profit",
+                "calculation_method": "Total of direct costs and opportunity costs incurred during the eligibility period where total costs exceed total revenue from the spot market during that period, calculated in accordance with the compensation guidelines",
+                "math_expression": "\\sum_{e \\in E} \\sum_{g \\in G} \\gamma_{g,e}^{PL} \\cdot (DC_{e} + OC_{e})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.6(b) states that eligibility for compensation requires that total costs during the eligibility period exceed total revenue received from the spot market during that period. Clause 3.14.6(d) states compensation must be based on direct costs and opportunity costs. The calculation method correctly identifies these elements. However, the mathematical expression does not capture the condition that total costs must exceed total spot market revenue (i.e., there is no max(0, TotalCosts - TotalRevenue) structure). The expression simply sums (DC + OC) with a binary eligibility indicator, which does not reflect the excess-over-revenue condition required by clause 3.14.6(b). Furthermore, the compensation amount should reflect the excess of total costs over total revenue, not simply the sum of direct and opportunity costs."
+            },
+            {
+                "description": "Generation fuel costs and variable operating costs",
+                "type": "cost",
+                "calculation_method": "Fuel cost (FC) multiplied by efficiency (E) plus variable operating cost (VOC) multiplied by sent out generation, using the equivalent inputs published in the ISP database",
+                "math_expression": "\\sum_{g \\in G} \\sum_{t \\in T} (FC_{g} \\cdot E_{g} + VOC_{g}) \\cdot SOG_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The formula BC = (FC × E) + VOC is defined in clause 3.14.5A(e) as the benchmark cost for calculating BVG (benchmark value for generation), which is used specifically in the market suspension compensation calculation. This formula is not presented in the rule text as a general operational cost formula for the optimization objective. The rule text uses this formula only in the context of calculating benchmark values for compensation purposes, not as a direct cost component in a generator's profit maximization problem. Applying it as a general generation cost in the optimization objective misrepresents its intended use in the rules."
+            },
+            {
+                "description": "Incremental direct costs during market suspension pricing schedule periods including incremental maintenance, incremental manning, and other direct costs",
+                "type": "cost",
+                "calculation_method": "Fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable the generating unit or bidirectional unit to supply energy or market ancillary services during the market suspension pricing schedule period, or to enable wholesale demand response unit to supply wholesale demand response",
+                "math_expression": "\\sum_{g \\in G} \\sum_{m \\in M} \\delta_{m}^{S} \\cdot DC_{g,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d) defines direct costs for generating units or bidirectional units as fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs reasonably incurred to enable supply during the market suspension pricing schedule period. Clause 3.14.5B(d1) provides the equivalent definition for wholesale demand response units. The calculation method and mathematical expression correctly capture these direct costs during market suspension pricing schedule periods, with the indicator δ_m^S correctly limiting the cost to suspension periods."
+            },
+            {
+                "description": "Interest costs on delayed compensation payments",
+                "type": "cost",
+                "calculation_method": "Interest computed at the average bank bill rate beginning on the day payment was required to be made under clauses 3.15.16 and 3.15.17 and ending on the day payment is required to be made pursuant to clause 3.15.10C",
+                "math_expression": "\\sum_{payments} r_{BB} \\cdot \\Delta t_{delay} \\cdot PaymentAmount",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(c) states that the compensation amount due to a Market Suspension Compensation Claimant must include interest computed at the average bank bill rate from the day payment was required under clauses 3.15.16 and 3.15.17 to the day payment is required under clause 3.15.10C. This interest is described as an addition to the compensation received by the claimant (i.e., a revenue/profit item for the claimant), not a cost. The optimization objective labels this as a 'cost' type, which is inconsistent with the rule text where interest accrues in favor of the Market Suspension Compensation Claimant. Additionally, the mathematical expression uses a simple linear approximation (r_BB × Δt × PaymentAmount) which may not accurately reflect compound interest calculations."
+            }
+        ]
+    }
+}

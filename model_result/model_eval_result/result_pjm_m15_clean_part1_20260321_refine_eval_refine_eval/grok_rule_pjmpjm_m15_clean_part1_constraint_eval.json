@@ -1,0 +1,994 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{{offer,inc}}_{{u,s}} \\leq C^{{offer,inc}}_{{u,s+1}}, \\quad \\frac{{C^{{offer,inc}}_{{u,s+1}}-C^{{offer,inc}}_{{u,s}}}}{{Q_{{s+1}}-Q_s}} \\leq \\frac{{C^{{offer,inc}}_{{u,s+2}}-C^{{offer,inc}}_{{u,s+1}}}}{{Q_{{s+2}}-Q_{{s+1}}}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.1 states that the slope must be monotonically increasing for generator offer curves used in determining incremental and total production costs."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{{inc}}_{{u,s}} = HR_{{u,s}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{maint}}_{{u}} + C^{{op}}_{{u}} + C^{{emiss}}_{{u,f}} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 1.7.4 and 2.3 state that incremental energy cost consists of the unit's incremental heat rate (adjusted by the performance factor) times the fuel cost plus operating costs, maintenance adders, emissions allowances, tax credits, and energy market opportunity costs."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{{NL}}_{{u}} = Q^{{NL}}_{{u}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{maint}}_{{u}} + C^{{op}}_{{u}} + C^{{emiss}}_{{u,f}} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.3 states that no-load cost consists of the unit's no-load heat (adjusted by the performance factor) times the fuel cost plus operating costs, maintenance adders, and emissions allowances."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{{start}}_{{u,t}} = Q^{{start}}_{{u,t}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{op,start}}_{{u}} + C^{{maint,start}}_{{u}} + C^{{emiss}}_{{u,f}} + C^{{ss}}_{{u}} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 1.7.2 and 2.4 state that start cost consists of start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adders, emissions allowances, and station service power cost, varying by hot, intermediate, and cold conditions based on offline time."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{{maint}}_{{u}} \\leq C^{{allowable,maint}}_{{u}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 specifies that only variable maintenance expenses (major and minor) directly resulting from electric production based on operating hours or starts may be included; fixed costs, time-based preventative maintenance, and non-production-related expenses are explicitly unallowable."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{{u,f}} = \\begin{{cases}} \\text{{calculated value}} & \\text{{if updated per rule}} \\\\ 1.0 & \\text{{if updating heat input curve}} \\end{{cases}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1.2 requires performance factors for nuclear and steam units to be reviewed and updated at least every 12 months, and for CT, diesel, and CC units at least once during 12 months or the year reaching 1,000 running hours (not to exceed five years); performance factor is set to 1.0 when updating the heat input curve instead."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{{inc}}_u, 100) \\text{{ if }} C^{{inc}}_u < 2000 \\text{{ else }} 0, \\quad C^{{inc}}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.9 explicitly limits the ten percent adder to the lesser of 10% or $100/MWh for incremental energy offers below $2000/MWh (with the sum not exceeding $2000/MWh) and sets the adder to zero for offers above $2000/MWh."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{{u,f}} + b_{{u,f}} Q + c_{{u,f}} Q^2 \\quad \\forall Q \\geq Q^{{phys,min}}_u",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 requires heat input curves to be developed from design, test, or historical data above the physical minimum level, fitted as a second-order polynomial via linear regression, and allows consistent use of either net or gross MW values throughout the cost development process."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{{fuel}}_{{u,f}} \\text{{ consistent with approved Fuel Cost Policy}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2 requires a PJM-approved Fuel Cost Policy for non-zero cost-based offers and explicitly prohibits inclusion of gas pipeline penalties and ratable take gas balancing charges in cost-based offers."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{{emiss}}_{{u,f}} \\text{{ included only after PJM approval using approved rates}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.5 states that the emissions allowance adder may be included only after the Fuel Cost Policy is approved by PJM, must use approved emissions rates and compliance period data, and rates must be submitted through the COA module."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{{start}}_{{u,t}} \\in \\mathbb{{R}}, \\ C^{{NL}}_{{u}} \\in \\mathbb{{R}}, \\ C^{{inc}}_{{u,s}} \\in \\mathbb{{R}}, \\ \\alpha_u \\geq 0 \\quad (\\text{{with }} C^{{fuel}}_{{u}} \\text{{ possibly }} <0 \\text{{ for biomass/solid waste/landfill units}}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{{and total offer }} \\geq 0 \\text{{ optional}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly states that units firing solid waste, biomass, or landfill gas shall include the cost of such fuel even when negative, but cost offers for such units are not required to be less than zero. Tax credits are listed as part of incremental energy cost in 1.7.4 and opportunity costs in 2.3.1."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{{u,f}} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 defines Performance Factor as the ratio of actual fuel burn to theoretical fuel burn (can be <1.0 if more efficient). Section 2.1.3 allows superseding with engineering judgment if estimated and used >3 months, with documentation maintained."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{{fixed}}_u = 0 \\text{{ (no fixed costs in offer components)}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6.1 states only expenses incurred as a result of electric production (variable with starts or run hours) qualify; fixed costs and costs not directly attributable (e.g., 2.6.1.3 unallowable expenses) cannot be included in Maintenance Adders or offers."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{{u}}^{{maint/op}} = \\left( \\frac{{\\sum_{{hist}} allowable\\ costs}}{{\\sum_{{hist}} metric}} \\right) \\times I_{{HW}}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6.4 specifies rolling 10- or 20-year (or all available for immature units) maintenance history; Section 2.6.8 allows 1-5 years or 12-60 months for operating costs. Section 2.6.3 and 2.2.3 permit Handy-Whitman escalation only when term exceeds 12 months."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{{u,f}} = \\sum_{{f \\in F}} w_f \\cdot \\text{{cost}}_f \\quad \\text{{where }} w_f = \\frac{{\\text{{consumption}}_f}}{{\\sum \\text{{consumption}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 requires units that co-fire multiple fuels to weight average the cost on a per MMBtu basis. It also requires units receiving RECs/PTCs that submit non-zero offers to identify how they are accounted for in the approved Fuel Cost Policy."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{{\\text{{update}},u}} \\leq t^{{\\text{{allowed}}}}_{{\\text{{update}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 states the method of calculation of fuel cost may be updated no more frequently than once every 12 months unless required per 2.2.1. Section 2.1.2 specifies Performance Factor review frequencies, and Section 2.6 requires annual submission of Maintenance Adders/Operating Costs."
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{offer,inc}_{u,s} \\leq C^{offer,inc}_{u,s+1}, \\quad \\frac{C^{offer,inc}_{u,s+1}-C^{offer,inc}_{u,s}}{Q_{s+1}-Q_s} \\leq \\frac{C^{offer,inc}_{u,s+2}-C^{offer,inc}_{u,s+1}}{Q_{s+2}-Q_{s+1}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.1 states that 'the slope must be monotonically increasing', which is correctly represented by the mathematical expression."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{inc}_{u,s} = HR_{u,s} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.4 and 2.3 state that incremental energy cost consists primarily of the cost of fuel (incremental heat rate * performance factor * fuel cost) plus operating costs, maintenance adders, emissions allowances, tax credits, and energy market opportunity costs. The mathematical expression accurately reflects this."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{NL}_{u} = Q^{NL}_{u} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.3 and 2.5.3 state that No-Load Cost is the no-load fuel cost multiplied by the Performance Factor, multiplied by the Total Fuel-Related Cost, which includes maintenance and operating cost adders. The expression is consistent with the rule text."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{start}_{u,t} = Q^{start}_{u,t} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{op,start}_{u} + C^{maint,start}_{u} + C^{emiss}_{u,f} + C^{ss}_{u} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.2 and 2.4.1 define Start-up Cost as consisting of fuel cost (start heat input * performance factor * fuel cost), operating costs, maintenance adders, emissions allowances/adders, and station service power cost. The expression correctly models this."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{maint}_{u} \\leq C^{allowable,maint}_{u}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6.1 and 2.6.1.3 specify that only allowable maintenance expenses that vary with electric production can be included, and unallowable fixed or time-based costs are excluded. The inequality correctly bounds the maintenance cost."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{u,f} = \\begin{cases} \\text{calculated value} & \\text{if updated per rule} \\\\ 1.0 & \\text{if updating heat input curve} \\end{cases}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1.2 states that Market Sellers can choose to update the heat input curve instead of using performance factors, in which case the performance factor is set to 1. The expression correctly captures this logic."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{inc}_u, 100) \\text{ if } C^{inc}_u < 2000 \\text{ else } 0, \\quad C^{inc}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.9 explicitly defines the rules for the 10% adder, limiting it to the lesser of 10% or $100/MWh for offers < $2000/MWh, ensuring the sum does not exceed $2000/MWh, and setting it to $0 for offers > $2000/MWh. The mathematical expression perfectly aligns with these rules."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{u,f} + b_{u,f} Q + c_{u,f} Q^2 \\quad \\forall Q \\geq Q^{phys,min}_u",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 states that the heat input curve is typically a second-order polynomial and must be developed using data points above the physical minimum level. The expression correctly models this."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{fuel}_{u,f} \\text{ consistent with approved Fuel Cost Policy}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2 and 2.2.2 require a PJM-approved Fuel Cost Policy and explicitly exclude gas pipeline penalties and balancing charges. The constraint correctly reflects this requirement."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{emiss}_{u,f} \\text{ included only after PJM approval using approved rates}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.5 states that the emission allowance adder may be included in the unit's TFRC once the Fuel Cost Policy has been approved by PJM and must use approved rates. The constraint is consistent with this rule."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{start}_{u,t} \\in \\mathbb{R}, \\ C^{NL}_{u} \\in \\mathbb{R}, \\ C^{inc}_{u,s} \\in \\mathbb{R}, \\ \\alpha_u \\geq 0 \\quad (\\text{with } C^{fuel}_{u} \\text{ possibly } <0 \\text{ for biomass/solid waste/landfill units}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{and total offer } \\geq 0 \\text{ optional}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in Section 2.2.2 states that units firing solid waste, bio-mass, or landfill gas shall include the cost of such fuel when calculating the average even when the cost of such fuel is negative, and cost offers for such units are not required to be less than zero. The mathematical expression correctly reflects this."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{u,f} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 defines the Performance Factor as the calculated ratio of actual fuel burn to theoretical fuel burn. As a ratio of physical quantities, it must be positive. The constraint is consistent with the text."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{fixed}_u = 0 \\text{ (no fixed costs in offer components)}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 states 'Fixed costs cannot be included.' The constraint correctly reflects this rule."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{u}^{maint/op} = \\left( \\frac{\\sum_{hist} allowable\\ costs}{\\sum_{hist} metric} \\right) \\times I_{HW}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 details the calculation of maintenance adders and operating costs based on historical periods and allowable variable costs, and mentions the use of the Handy-Whitman Index for escalation when the term exceeds 12 months. The mathematical expression captures this logic."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{u,f} = \\sum_{f \\in F} w_f \\cdot \\text{cost}_f \\quad \\text{where } w_f = \\frac{\\text{consumption}_f}{\\sum \\text{consumption}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 states 'Units that co-fire more than one fuel shall weight average the cost of the fuel on a per MMBtu basis.' The constraint accurately represents this requirement."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{\\text{update},u} \\leq t^{\\text{allowed}}_{\\text{update}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 states 'The method of calculation of fuel cost may be updated by the Market Seller no more frequently than once every 12 months...'. The constraint correctly models the update frequency limitation."
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{offer,inc}_{u,s} \\leq C^{offer,inc}_{u,s+1}, \\quad \\frac{C^{offer,inc}_{u,s+1}-C^{offer,inc}_{u,s}}{Q_{s+1}-Q_s} \\leq \\frac{C^{offer,inc}_{u,s+2}-C^{offer,inc}_{u,s+1}}{Q_{s+2}-Q_{s+1}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text explicitly requires in Section 1.7.1 that the slope of the generator offer curve be monotonically increasing. However, it does not explicitly require both offer values and successive segment slopes to satisfy the stated inequalities in all cases. The added condition on incremental offer levels and second-order slope progression is stronger and more specific than the rule text, which only states monotonic increase of slope."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{inc}_{u,s} = HR_{u,s} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 1.7.4 and 2.3 state that incremental energy cost consists primarily of incremental heat rate adjusted by performance factor times fuel cost, and also includes operating costs, maintenance adders, emissions allowances, tax credits, and energy market opportunity costs. This expression captures the principal required components from the rule text, though it omits tax credits; the stated formulation remains aligned with the rule's core cost construction."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{NL}_{u} = Q^{NL}_{u} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 1.7.3 and 2.5.1 define no-load cost as no-load heat adjusted by the performance factor times fuel cost, plus operating costs, maintenance adders, and emissions allowances. The mathematical expression matches this definition."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{start}_{u,t} = Q^{start}_{u,t} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{op,start}_{u} + C^{maint,start}_{u} + C^{emiss}_{u,f} + C^{ss}_{u} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 1.7.2 and 2.4 define start-up cost as including start fuel adjusted by performance factor times fuel cost, operating costs, maintenance adders, emissions-related costs, and station service power cost. The rule also notes hot/intermediate/cold categories for offline time; the formula is consistent with the listed cost components even though the category logic is not explicitly modeled."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{maint}_{u} \\leq C^{allowable,maint}_{u}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 states that only maintenance expenses that vary directly with electric production, such as starts or run hours, are allowable, and fixed or time-based preventive expenses are not allowed. The inequality correctly represents that included maintenance cost cannot exceed allowable maintenance cost."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{u,f} = \\begin{cases} \\text{calculated value} & \\text{if updated per rule} \\\\ 1.0 & \\text{if updating heat input curve} \\end{cases}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1.2 requires periodic performance factor updates by unit type and explicitly states that when a Market Seller updates the heat input curve instead of using performance factors, the performance factor is set to one. The expression is consistent with that rule."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{inc}_u, 100) \\text{ if } C^{inc}_u < 2000 \\text{ else } 0, \\quad C^{inc}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 2.9 applies this limitation specifically to incremental energy offers by MW step or segment, not as a single unit-level value. The rule also allows a ten percent adder in start-up and no-load offers, while this formulation only addresses incremental offers. Therefore the expression is directionally correct for incremental energy but incomplete and not fully aligned with the segment-level application in the rule text."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{u,f} + b_{u,f} Q + c_{u,f} Q^2 \\quad \\forall Q \\geq Q^{phys,min}_u",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 2.1 explains that a typical heat input curve is a second-order polynomial and that curves can also be developed from historical data, performance test data, or OEM documentation. Section 2.1.1 further allows either net or gross MW values so long as consistency is maintained. The expression is too restrictive because it makes the quadratic form mandatory rather than one permissible typical form, and it uses physical minimum whereas the rule specifies data during times above the physical minimum and ideally including economic minimum and maximum points."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{fuel}_{u,f} \\text{ consistent with approved Fuel Cost Policy}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2 requires a PJM-approved Fuel Cost Policy for non-zero cost-based offers above the temporary methodology and states that gas pipeline penalties and certain balancing charges cannot be included. The statement is consistent with the rule text."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{emiss}_{u,f} \\text{ included only after PJM approval using approved rates}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.5 provides that emissions allowance adders may be included once the Fuel Cost Policy has been approved by PJM and must use approved emissions rates, type of emissions adders, and compliance-period information. The statement aligns with the rule."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{start}_{u,t} \\in \\mathbb{R}, \\ C^{NL}_{u} \\in \\mathbb{R}, \\ C^{inc}_{u,s} \\in \\mathbb{R}, \\ \\alpha_u \\geq 0 \\quad (\\text{with } C^{fuel}_{u} \\text{ possibly } <0 \\text{ for biomass/solid waste/landfill units}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{and total offer } \\geq 0 \\text{ optional}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text does support that blanket non-negativity does not apply to all cost components: Section 2.2.2 allows negative fuel cost for units firing solid waste, biomass, or landfill gas, and Section 2.3 states tax credits and opportunity costs may affect incremental costs. However, the expression is not fully aligned with the manual because it introduces a generic nonnegative adder term \\(\\alpha_u \\ge 0\\) without grounding in a specific rule, and the phrase 'total offer >= 0 optional' is too broad. The manual only states that offers for units firing solid waste, biomass, or landfill gas are not required to be less than zero; it does not impose a general optional nonnegativity rule for all total offers."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{u,f} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 defines Performance Factor as a ratio of actual fuel burn to theoretical or tested heat input, which implies a positive value. Section 2.1.2 also states that if a Market Seller updates the heat input curve instead of using performance factors, the performance factor is set to one, confirming positivity. The note that it may be overridden by engineering judgment with documentation for extended periods is consistent with Section 2.1.3."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{fixed}_u = 0 \\text{ (no fixed costs in offer components)}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 explicitly states that only expenses incurred as a result of electric production based on operating hours, starts, or combinations thereof qualify for inclusion, and fixed costs cannot be included. Section 2.6.1 and 2.6.8 further require allowable maintenance and operating costs to be directly related to electric production."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{u}^{maint/op} = \\left( \\frac{\\sum_{hist} allowable\\ costs}{\\sum_{hist} metric} \\right) \\times I_{HW}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text supports the general idea that maintenance adders and operating costs are based on allowable variable costs over historical periods and normalized by the corresponding metric; it also allows Handy-Whitman escalation when the calculation term exceeds twelve months. However, the expression is too simplified and partly inaccurate because the escalation is conditional and should not always be represented as multiplication by a single index term. Also, maintenance and operating costs have different allowed historical windows and submission structures in Sections 2.6.4 and 2.6.8, so combining them into one single formula obscures important distinctions."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{u,f} = \\sum_{f \\in F} w_f \\cdot \\text{cost}_f \\quad \\text{where } w_f = \\frac{\\text{consumption}_f}{\\sum \\text{consumption}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 2.2.2 states that units that co-fire more than one fuel shall weight average the cost of the fuel on a per MMBtu basis, so the weighted-average concept is correct. It also states that RECs/PTCs must be identified in the Fuel Cost Policy for units submitting non-zero cost-based offers. However, the formula labels the result as TFRC, while the rule specifically refers to weighting average the cost of fuel, not necessarily the entire Total Fuel Related Cost. The notation should therefore apply to the fuel-cost component rather than TFRC as a whole."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{\\text{update},u} \\leq t^{\\text{allowed}}_{\\text{update}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text does impose timing and frequency limits on certain updates, such as fuel cost calculation methods being updated no more frequently than once every 12 months unless required by Section 2.2.1, monthly fuel cost reviews within 40 days, annual or monthly operating cost reviews depending on method, and performance factor update schedules by unit type. However, the inequality direction is not generally correct: if updates are restricted to be no more frequent than an allowed frequency, the interval between updates should generally be greater than or equal to a minimum allowed interval, not less than or equal to one. The expression is therefore mathematically mis-specified even though the general idea matches the manual."
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{offer,inc}_{u,s} \\leq C^{offer,inc}_{u,s+1}, \\quad \\frac{C^{offer,inc}_{u,s+1}-C^{offer,inc}_{u,s}}{Q_{s+1}-Q_s} \\leq \\frac{C^{offer,inc}_{u,s+2}-C^{offer,inc}_{u,s+1}}{Q_{s+2}-Q_{s+1}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.1 explicitly states that the slope of the offer curve must be monotonically increasing. The mathematical expression correctly captures both the non-decreasing incremental cost condition and the non-decreasing slope condition across segments."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{inc}_{u,s} = HR_{u,s} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.4 and Section 2.3 state that incremental energy cost consists primarily of the incremental heat rate adjusted by performance factor times fuel cost, plus operating costs, maintenance adders, emissions allowances, tax credits, and energy market opportunity costs. The mathematical expression correctly captures all these components."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{NL}_{u} = Q^{NL}_{u} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.3 and Section 2.5.3 define No-Load Cost as the no-load heat adjusted by performance factor times fuel cost, plus operating costs, maintenance adders, and emissions allowances. The mathematical expression correctly reflects these components as stated in the rule text."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{start}_{u,t} = Q^{start}_{u,t} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{op,start}_{u} + C^{maint,start}_{u} + C^{emiss}_{u,f} + C^{ss}_{u} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.2 and Section 2.4 define Start-up Cost as consisting primarily of start heat input adjusted by performance factor times fuel cost, plus operating costs, maintenance adders, emissions allowances, and station service power cost. The expression also correctly accounts for hot/intermediate/cold temperature conditions via the index t."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{maint}_{u} \\leq C^{allowable,maint}_{u}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 and 2.6.1 clearly state that only expenses incurred as a result of electric production based on operating hours, starts, or a combination thereof qualify for inclusion in the maintenance adder. Fixed costs and time-based preventative maintenance (Section 2.6.1.3) cannot be included. The inequality correctly bounds the maintenance adder to allowable costs."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{u,f} = \\begin{cases} \\text{calculated value} & \\text{if updated per rule} \\\\ 1.0 & \\text{if updating heat input curve} \\end{cases}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1.2 states that the Performance Factor for nuclear and steam units shall be reviewed at least once every twelve months, and for CT, diesel, and CC units at least once during twelve months or when 1,000 accumulated running hours are reached, not to exceed five years. It also states that when a Market Seller chooses to update the heat input curve instead of using performance factors, the performance factor is set to one (1). The expression correctly captures both scenarios."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{inc}_u, 100) \\text{ if } C^{inc}_u < 2000 \\text{ else } 0, \\quad C^{inc}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.9 explicitly states that for incremental energy offers less than $2,000/MWh, the ten percent adder is limited to the lesser of 10% or $100/MWh, and the sum shall not exceed $2,000/MWh. For offers greater than $2,000/MWh, the adder is limited to $0/MWh. The mathematical expression correctly captures all these conditions."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{u,f} + b_{u,f} Q + c_{u,f} Q^2 \\quad \\forall Q \\geq Q^{phys,min}_u",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 states that in the typical case, the heat input curve is a second-order polynomial, and Section 2.1.1 states that heat input curves must be developed using data points during times when the resource was operating above its physical minimum level. The expression correctly represents the polynomial form and the domain restriction above physical minimum."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{fuel}_{u,f} \\text{ consistent with approved Fuel Cost Policy}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2 states that a Market Seller may only submit a non-zero cost-based offer greater than the temporary cost offer methodology if it has a PJM-approved Fuel Cost Policy. Section 2.2.2 explicitly prohibits gas pipeline penalties and gas balancing charges from ratable take gas from being included in cost-based offers. The constraint correctly reflects these requirements."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{emiss}_{u,f} \\text{ included only after PJM approval using approved rates}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.5 states that the emission allowance adder may be included in the unit's TFRC only once the Fuel Cost Policy has been approved by PJM, and that emissions rates must be submitted to PJM and the MMU and changed if no longer accurate. The constraint correctly reflects the requirement for prior PJM approval before inclusion of emissions adders."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{{start}}_{{u,t}} \\in \\mathbb{{R}}, \\ C^{{NL}}_{{u}} \\in \\mathbb{{R}}, \\ C^{{inc}}_{{u,s}} \\in \\mathbb{{R}}, \\ \\alpha_u \\geq 0 \\quad (\\text{{with }} C^{{fuel}}_{{u}} \\text{{ possibly }} <0 \\text{{ for biomass/solid waste/landfill units}}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{{and total offer }} \\geq 0 \\text{{ optional}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly states that units firing solid waste, biomass, or landfill gas shall include the cost of such fuel even when negative, but cost offers for such units are not required to be less than zero. Section 2.3 and 1.7.4 confirm that incremental energy cost includes tax credits and opportunity costs which may reduce costs. The description and expression correctly capture that individual components may be negative while the overall offer need not be forced below zero."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{{u,f}} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 defines Performance Factor as the ratio of actual fuel burn to theoretical or tested fuel burn, which is inherently a positive value. Section 2.1.3 allows engineering judgment to supersede the calculated performance factor, with documentation required if estimated values are used for more than three months. The constraint PF > 0 is consistent with its definition as a ratio of fuel burn quantities."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{{fixed}}_u = 0 \\text{{ (no fixed costs in offer components)}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 explicitly states 'Fixed costs cannot be included' in the Maintenance Adder, and Section 2.6.1 specifies that allowable expenses are maintenance costs that vary directly with electric production such as run hours or starts. Section 2.6.1.3 lists unallowable expenses as those not a function of starts or run hours. The constraint correctly reflects that fixed costs must be excluded from cost-based offers."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{{u}}^{{maint/op}} = \\left( \\frac{{\\sum_{{hist}} allowable\\ costs}}{{\\sum_{{hist}} metric}} \\right) \\times I_{{HW}}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6.4 specifies that a unit may choose a 10-year or 20-year rolling historical period, or all available history if less than 20 years is available. Section 2.6.8 specifies operating costs may be calculated on a fixed or rolling average of 1-5 years or 12-60 months. Section 2.6.3 identifies the Handy-Whitman Index for escalation, and Section 2.6.8 states escalation is permitted when the term exceeds 12 months. The formula correctly captures these provisions."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{{u,f}} = \\sum_{{f \\in F}} w_f \\cdot \\text{{cost}}_f \\quad \\text{{where }} w_f = \\frac{{\\text{{consumption}}_f}}{{\\sum \\text{{consumption}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly states 'Units that co-fire more than one fuel shall weight average the cost of the fuel on a per MMBtu basis.' It also states that Market Sellers receiving RECs and/or PTCs that plan to submit a non-zero cost-based offer shall identify how RECs/PTCs are accounted for in the Fuel Cost Policy. The mathematical expression correctly represents the weighted average fuel cost on a per MMBtu basis."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{{\\text{{update}},u}} \\leq t^{{\\text{{allowed}}}}_{{\\text{{update}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly states 'The method of calculation of fuel cost may be updated by the Market Seller no more frequently than once every 12 months, on a rolling basis, unless required to be changed per Section 2.2.1.' Section 2.6 also specifies that Market Sellers may only change the format of the major maintenance adder or operating costs once per calendar year. The constraint correctly captures these update frequency limitations."
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{offer,inc}_{u,s} \\leq C^{offer,inc}_{u,s+1}, \\quad \\frac{C^{offer,inc}_{u,s+1}-C^{offer,inc}_{u,s}}{Q_{s+1}-Q_s} \\leq \\frac{C^{offer,inc}_{u,s+2}-C^{offer,inc}_{u,s+1}}{Q_{s+2}-Q_{s+1}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text only specifies that the slope of the generator offer curve must be monotonically increasing, which only requires the incremental cost per MWh to be non-decreasing across segments, i.e., $C^{offer,inc}_{u,s} \\leq C^{offer,inc}_{u,s+1}$. The additional constraint on the second derivative (monotonicity of the slope itself) is not required by the rule text."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{inc}_{u,s} = HR_{u,s} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text explicitly states that incremental energy cost consists of (incremental heat rate adjusted by performance factor multiplied by fuel cost) plus operating costs, maintenance adders, emissions allowances, tax credits, and energy market opportunity costs, which matches the mathematical expression."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{NL}_{u} = Q^{NL}_{u} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text specifies that no-load cost is calculated as (no-load heat adjusted by performance factor multiplied by fuel cost) plus operating costs, maintenance adders, and emissions allowances, which is consistent with the expression."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{start}_{u,t} = Q^{start}_{u,t} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{op,start}_{u} + C^{maint,start}_{u} + C^{emiss}_{u,f} + C^{ss}_{u} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text states that start-up cost includes start fuel (adjusted by performance factor) multiplied by fuel cost, plus operating costs, maintenance adders, emissions allowances, and station service power costs, and may vary with offline time (hot/intermediate/cold conditions), which matches the expression."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{maint}_{u} \\leq C^{allowable,maint}_{u}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text explicitly limits maintenance adders to allowable major and minor maintenance expenses that vary directly with electric production (starts or run hours), and prohibits fixed or time-based unallowable costs, so the maintenance cost cannot exceed the allowable amount as specified."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{u,f} = \\begin{cases} \\text{calculated value} & \\text{if updated per rule} \\\\ 1.0 & \\text{if updating heat input curve} \\end{cases}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text specifies that performance factors must be updated at the required frequencies (12 months for nuclear/steam units, up to 5 years for CT/CC units subject to running hour limits), and that if a market seller chooses to update the heat input curve instead of using performance factors, the performance factor is set to 1.0, which matches the expression."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{inc}_u, 100) \\text{ if } C^{inc}_u < 2000 \\text{ else } 0, \\quad C^{inc}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text explicitly states that for incremental energy offers less than $2000/MWh, the 10% adder is limited to the lesser of 10% of the incremental cost or $100/MWh, the total of incremental cost plus adder cannot exceed $2000/MWh, and the adder is $0 for offers above $2000/MWh, which matches the constraints."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{u,f} + b_{u,f} Q + c_{u,f} Q^2 \\quad \\forall Q \\geq Q^{phys,min}_u",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While the rule text notes that the typical heat input curve is a second-order polynomial, it also allows for stepped/block curves derived from discrete measured points, so the heat input curve is not required to be a second-order polynomial for all cases. The expression incorrectly restricts the curve to this single functional form."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{fuel}_{u,f} \\text{ consistent with approved Fuel Cost Policy}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text requires that fuel costs must be consistent with a PJM-approved Fuel Cost Policy, and explicitly prohibits including gas pipeline penalties and ratable take gas balancing charges in fuel costs, which aligns with the constraint."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{emiss}_{u,f} \\text{ included only after PJM approval using approved rates}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text specifies that emissions allowance adders may only be included in cost-based offers after PJM approval of the associated Fuel Cost Policy and emissions rates, which matches the constraint."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{start}_{u,t} \\in \\mathbb{R}, \\ C^{NL}_{u} \\in \\mathbb{R}, \\ C^{inc}_{u,s} \\in \\mathbb{R}, \\ \\alpha_u \\geq 0 \\quad (\\text{with } C^{fuel}_{u} \\text{ possibly } <0 \\text{ for biomass/solid waste/landfill units}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{and total offer } \\geq 0 \\text{ optional}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This constraint aligns with Section 2.2.2 of the rule text, which states that units firing solid waste, biomass, or landfill gas may have negative fuel costs when calculating the weighted average fuel cost, but their cost offers are not required to be less than zero. Tax credits and opportunity costs are also allowed to reduce incremental costs per Section 2.3, and no blanket non-negativity requirement applies to all individual cost components in the rules."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{u,f} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Per Section 2.1 of the rule text, Performance Factor is the ratio of actual fuel burn to theoretical or tested heat input, which must be a positive real number (as fuel burn values are positive). The rule also allows the use of estimated performance factors via engineering judgment, with documentation required if used for more than 3 months, which is consistent with the constraint description."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{fixed}_u = 0 \\text{ (no fixed costs in offer components)}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 explicitly states that only variable costs directly attributable to electric production qualify for inclusion in cost-based offers, and fixed costs cannot be included. This constraint matches this requirement."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{u}^{maint/op} = \\left( \\frac{\\sum_{hist} allowable\\ costs}{\\sum_{hist} metric} \\right) \\times I_{HW}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description correctly references the historical period requirements for maintenance and operating costs per Section 2.6, but the mathematical expression incorrectly applies the Handy-Whitman escalation factor to the total maintenance/operating cost. Per the rules, escalation is applied only to the historical cost values when the calculation term exceeds 12 months, not multiplied directly with the ratio of total allowable costs to production metric. Additionally, the expression does not differentiate between maintenance and operating cost calculation requirements as specified in the rules."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{u,f} = \\sum_{f \\in F} w_f \\cdot \\text{cost}_f \\quad \\text{where } w_f = \\frac{\\text{consumption}_f}{\\sum \\text{consumption}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 requires that units co-firing multiple fuels use a weighted average cost per MMBtu based on fuel consumption, and that units receiving RECs/PTCs account for these in their approved Fuel Cost Policy, which matches this constraint."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{\\text{update},u} \\leq t^{\\text{allowed}}_{\\text{update}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly states that the method of calculating fuel cost may be updated no more frequently than once every 12 months unless required per Section 2.2.1, and other offer components (e.g., performance factors, maintenance adders) also have specified maximum update frequencies in the rules, which aligns with this constraint."
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{offer,inc}_{u,s} \\leq C^{offer,inc}_{u,s+1}, \\quad \\frac{C^{offer,inc}_{u,s+1}-C^{offer,inc}_{u,s}}{Q_{s+1}-Q_s} \\leq \\frac{C^{offer,inc}_{u,s+2}-C^{offer,inc}_{u,s+1}}{Q_{s+2}-Q_{s+1}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.1 states that 'the slope must be monotonically increasing,' which directly supports the mathematical expression requiring non-decreasing incremental costs and non-decreasing slopes between segments."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{inc}_{u,s} = HR_{u,s} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.4 and Section 2.3 define incremental energy cost as including fuel cost (via incremental heat rate adjusted by performance factor), plus operating costs, maintenance adders, emissions allowances, and opportunity costs, matching the expression exactly."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{NL}_{u} = Q^{NL}_{u} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{maint}_{u} + C^{op}_{u} + C^{emiss}_{u,f} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.3 and Section 2.5.1 state that no-load cost includes fuel cost (based on no-load heat adjusted by performance factor), plus operating costs, maintenance adders, and emissions allowances, which aligns with the given formula."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{start}_{u,t} = Q^{start}_{u,t} \\cdot PF_{u,f} \\cdot P^{fuel}_{u,f} + C^{op,start}_{u} + C^{maint,start}_{u} + C^{emiss}_{u,f} + C^{ss}_{u} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.2 and Section 2.4.1 define start-up cost as including fuel (adjusted by performance factor), operating costs, maintenance adders, emissions allowances, and station service power cost, consistent with the expression."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{maint}_{u} \\leq C^{allowable,maint}_{u}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While Section 2.6.1 and 2.6.1.3 correctly restrict maintenance costs to those varying with production and exclude fixed/time-based costs, the mathematical expression 'C^{maint}_{u} \\leq C^{allowable,maint}_{u}' is vague and does not enforce exclusion—it only caps it. A correct formulation would require equality to the sum of only allowable components, not an inequality."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{u,f} = \\begin{cases} \\text{calculated value} & \\text{if updated per rule} \\\\ 1.0 & \\text{if updating heat input curve} \\end{cases}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1.2 explicitly states that Performance Factors must be updated at specified intervals or the heat input curve may be updated instead, in which case the Performance Factor is set to 1. This matches the conditional definition in the expression."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{inc}_u, 100) \\text{ if } C^{inc}_u < 2000 \\text{ else } 0, \\quad C^{inc}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.9 provides exact rules: for offers under $2000/MWh, the adder is the lesser of 10% or $100, and the total cannot exceed $2000; for offers above $2000, the adder is zero. The expression captures both conditions accurately."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{u,f} + b_{u,f} Q + c_{u,f} Q^2 \\quad \\forall Q \\geq Q^{phys,min}_u",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 2.1 states that heat input curves are 'typically' second-order polynomials but can also be developed from discrete test points (e.g., for stepped offers). The expression assumes a quadratic form universally, which is inconsistent with the allowance for non-polynomial (e.g., piecewise) representations in stepped offers (Section 2.3.2)."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{fuel}_{u,f} \\text{ consistent with approved Fuel Cost Policy}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2 requires a PJM-approved Fuel Cost Policy and explicitly prohibits inclusion of gas pipeline penalties and certain balancing charges. The constraint correctly ties fuel cost to the approved policy framework."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{emiss}_{u,f} \\text{ included only after PJM approval using approved rates}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.5 mandates that emissions allowance adders require PJM approval and must be based on documented, approved emissions rates and compliance periods, which the constraint accurately reflects."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{start}_{u,t} \\in \\mathbb{R}, \\ C^{NL}_{u} \\in \\mathbb{R}, \\ C^{inc}_{u,s} \\in \\mathbb{R}, \\ \\alpha_u \\geq 0 \\quad (\\text{with } C^{fuel}_{u} \\text{ possibly } <0 \\text{ for biomass/solid waste/landfill units}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{and total offer } \\geq 0 \\text{ optional}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly states that units firing solid waste, biomass, or landfill gas may have negative fuel costs, and cost offers for such units are not required to be less than zero. Additionally, Section 2.3 and 2.4 indicate that cost components include variable elements like tax credits and opportunity costs that can reduce incremental costs, supporting that individual components may be negative while the overall structure remains valid."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{u,f} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 defines Performance Factor as the ratio of actual to theoretical fuel burn, which inherently must be positive (as both numerator and denominator represent physical fuel quantities). Section 2.1.3 allows engineering judgment overrides but still implies positivity, and Section 2.1.5 uses ratios of fuel quantities, which are non-negative and typically positive in operation."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{fixed}_u = 0 \\text{ (no fixed costs in offer components)}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6.1.3 explicitly prohibits inclusion of costs not tied to starts or run hours (e.g., time-based preventative maintenance, building HVAC), and Section 2.6 states that only expenses incurred as a result of electric production based on operating hours, starts, or combinations qualify. This aligns with excluding fixed costs from cost-based offers."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{u}^{maint/op} = \\left( \\frac{\\sum_{hist} allowable\\ costs}{\\sum_{hist} metric} \\right) \\times I_{HW}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While Sections 2.6.4 and 2.6.8 correctly describe the use of rolling historical periods and division by production metrics, the mathematical expression oversimplifies by combining maintenance and operating costs into a single formula. Maintenance adders (Section 2.6) and operating costs (Section 2.6.8) have distinct allowable cost definitions, update frequencies, and metric bases (e.g., maintenance may use $/Start or $/ESH, while operating costs are limited to $/MMBtu or $/MWh). The expression also does not reflect that escalation (Handy-Whitman Index) applies separately and conditionally to each component, not as a unified multiplier."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{u,f} = \\sum_{f \\in F} w_f \\cdot \\text{cost}_f \\quad \\text{where } w_f = \\frac{\\text{consumption}_f}{\\sum \\text{consumption}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly requires that units co-firing multiple fuels 'shall weight average the cost of the fuel on a per MMBtu basis,' which matches the given weighted average formulation. It also mandates that units receiving RECs/PTCs must identify their accounting in the Fuel Cost Policy, which is acknowledged in the description."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{\\text{update},u} \\leq t^{\\text{allowed}}_{\\text{update}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 states: 'The method of calculation of fuel cost may be updated by the Market Seller no more frequently than once every 12 months, on a rolling basis, unless required to be changed per Section 2.2.1.' This directly supports the constraint that update intervals must respect allowed maximum frequencies."
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{{offer,inc}}_{{u,s}} \\leq C^{{offer,inc}}_{{u,s+1}}, \\quad \\frac{{C^{{offer,inc}}_{{u,s+1}}-C^{{offer,inc}}_{{u,s}}}}{{Q_{{s+1}}-Q_s}} \\leq \\frac{{C^{{offer,inc}}_{{u,s+2}}-C^{{offer,inc}}_{{u,s+1}}}}{{Q_{{s+2}}-Q_{{s+1}}}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text states 'the slope must be monotonically increasing' (Section 1.7.1), which means the incremental cost per MW should not decrease as output increases. The mathematical expression correctly captures monotonicity of incremental costs (C_inc) but also imposes convexity (increasing slope) which is a stronger condition than monotonicity. Monotonicity only requires C_inc_{s+1} ≥ C_inc_s, not that the slope between segments is increasing. The second inequality is overly restrictive."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{{inc}}_{{u,s}} = HR_{{u,s}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{maint}}_{{u}} + C^{{op}}_{{u}} + C^{{emiss}}_{{u,f}} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text defines incremental energy cost as primarily fuel cost (incremental heat rate × performance factor × fuel cost) plus operating costs, maintenance adders, emissions allowances, tax credits, and energy market opportunity costs (Sections 1.7.4, 2.3). The mathematical expression includes most components but misses tax credits. Also, maintenance and operating adders may be specified per MWh, $/MMBtu, etc., and may vary by segment; the expression uses constants C_maint_u, C_op_u which may not capture segment-specific variations. The fuel cost P_fuel_{u,f} should be Total Fuel Related Cost (TFRC) per Section 2.2.3, which includes fuel cost, emission allowance cost, maintenance cost, and operating cost; using P_fuel alone may double-count if C_emiss, C_maint, C_op are added separately."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{{NL}}_{{u}} = Q^{{NL}}_{{u}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{maint}}_{{u}} + C^{{op}}_{{u}} + C^{{emiss}}_{{u,f}} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 2.5.1 states no-load cost includes fuel cost (no-load heat × performance factor × fuel cost) plus operating costs, maintenance adders, and emissions allowances. However, fuel cost should be Total Fuel Related Cost (TFRC) per Section 2.5.3, which already includes emission allowance cost, maintenance cost, and operating cost. The expression uses P_fuel (basic fuel cost) and adds separate adders, potentially double-counting. Also, no-load cost may be zero for block-loaded units (Section 2.5.3), which is not captured."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{{start}}_{{u,t}} = Q^{{start}}_{{u,t}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{op,start}}_{{u}} + C^{{maint,start}}_{{u}} + C^{{emiss}}_{{u,f}} + C^{{ss}}_{{u}} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Start-up cost definitions vary for units with/without soak process (Section 2.4.1). The expression includes start fuel, operating costs, maintenance adder, emissions, and station service, which aligns with components. However, fuel cost should be Total Fuel Related Cost (TFRC) per Section 2.4.1, not just P_fuel. Also, performance factor may be separate for start fuel (Section 2.1.5), and station service rate is based on 12-month rolling average off-peak energy prices (Section 2.4.1). The expression uses C_ss_u as a constant, but it should be calculated with station service consumption and a rate."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{{maint}}_{{u}} \\leq C^{{allowable,maint}}_{{u}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 specifies that maintenance expenses must be variable with production (starts or run hours) and excludes fixed or time-based preventative maintenance. The inequality correctly restricts maintenance adder to allowable expenses."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{{u,f}} = \\begin{{cases}} \\text{{calculated value}} & \\text{{if updated per rule}} \\\\ 1.0 & \\text{{if updating heat input curve}} \\end{{cases}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1.2 states performance factors must be updated at specified frequencies (12 months for nuclear/steam, up to 5 years for CT/CC) and that if a Market Seller updates the heat input curve instead, the performance factor is set to one. The mathematical expression captures this conditional assignment."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{{inc}}_u, 100) \\text{{ if }} C^{{inc}}_u < 2000 \\text{{ else }} 0, \\quad C^{{inc}}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 2.9 states: for incremental energy offers less than $2000/MWh, the ten percent adder is limited to the lesser of 10% or $100/MWh, and the sum (incremental cost + adder) shall not exceed $2000/MWh. For offers greater than or equal to $2000/MWh, the adder is $0. The expression correctly limits adder to min(0.1*C_inc, 100) when C_inc < 2000, and 0 otherwise, and imposes C_inc + α ≤ 2000. However, the rule says 'less than $2000/MWh' for the first condition, and 'greater than $2000/MWh' for zero adder; the expression uses 'if C_inc < 2000 else 0', which matches 'less than' but does not specify behavior at exactly $2000/MWh. At exactly $2000, the adder should be $0 per the example table where incremental cost 2005 has adder $0. The expression should use 'if C_inc < 2000 else 0' which is acceptable as it gives 0 at 2000. The second inequality C_inc + α ≤ 2000 is correct but redundant when C_inc ≥ 2000 and α=0."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{{u,f}} + b_{{u,f}} Q + c_{{u,f}} Q^2 \\quad \\forall Q \\geq Q^{{phys,min}}_u",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 states heat input curves are typically second-order polynomials developed from data above physical minimum, using historical, test, or OEM data, and must be consistent in net/gross MW basis. The mathematical expression correctly represents a quadratic heat input curve valid for output ≥ physical minimum."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{{fuel}}_{{u,f}} \\text{{ consistent with approved Fuel Cost Policy}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2 requires Market Sellers to have a PJM-approved Fuel Cost Policy, and fuel costs must be calculated per that policy, excluding gas pipeline penalties and balancing charges. The expression states P_fuel must be consistent with approved policy, which aligns."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{{emiss}}_{{u,f}} \\text{{ included only after PJM approval using approved rates}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.5 states emission allowance adders may be included only after PJM approval, using approved emissions rates and compliance period data. The expression correctly reflects this requirement."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{{start}}_{{u,t}} \\in \\mathbb{{R}}, \\ C^{{NL}}_{{u}} \\in \\mathbb{{R}}, \\ C^{{inc}}_{{u,s}} \\in \\mathbb{{R}}, \\ \\alpha_u \\geq 0 \\quad (\\text{{with }} C^{{fuel}}_{{u}} \\text{{ possibly }} <0 \\text{{ for biomass/solid waste/landfill units}}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{{and total offer }} \\geq 0 \\text{{ optional}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text (Section 2.2.2) states that cost offers for units firing solid waste, biomass, or landfill gas are not required to be less than zero, but it does not explicitly state that fuel costs for these units may be negative. The text says 'Units that fire solid waste, bio-mass, or landfill gas shall include the cost of such fuel when calculating the average even when the cost of such fuel is negative.' This implies the fuel cost component can be negative, but the overall cost offer is not required to be negative. The description correctly captures this nuance, but the mathematical expression is ambiguous and overly broad (e.g., 'total offer ≥ 0 optional' is not clearly defined). The rule does not explicitly state that tax credits and opportunity costs may reduce incremental costs, though it is implied in Section 2.3. The expression includes α_u ≥ 0 without defining α_u, which is unclear."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{{u,f}} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 2.1) defines Performance Factor as the calculated ratio of actual fuel burn to theoretical fuel burn. It can be less than 1.0 if the unit is more efficient than design. The inequality PF > 0 is correct because a negative performance factor would not make physical sense. The description also correctly notes that engineering judgment may be applied with documentation if estimated value is used for more than three months (Section 2.1.3)."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{{fixed}}_u = 0 \\text{{ (no fixed costs in offer components)}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 2.6) explicitly states that fixed costs cannot be included in maintenance adders. Section 2.6.1.3 lists unallowable expenses that are not a function of starts or run hours, such as buildings, HVAC, etc., which are fixed costs. The description and mathematical expression correctly reflect this constraint."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{{u}}^{{maint/op}} = \\left( \\frac{{\\sum_{{hist}} allowable\\ costs}}{{\\sum_{{hist}} metric}} \\right) \\times I_{{HW}}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description accurately summarizes the rules from Sections 2.6.4 (maintenance period), 2.6.8 (operating costs period), and 2.6.3 (escalation index). However, the mathematical expression is incomplete and ambiguous. It does not specify the different periods for maintenance vs. operating costs, nor does it define 'allowable costs' or 'metric' precisely. The rule text provides detailed criteria for allowable costs (Section 2.6.1) and metrics (starts, hours, MWh, etc.). The expression also includes escalation index I_HW conditionally, which is correct per Section 2.6.3, but the condition 'if term > 12 mo.' is not explicitly stated in the rule; escalation is permitted when the term of calculation exceeds twelve months (Section 2.6.8). Overall, the expression lacks necessary detail and precision."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{{u,f}} = \\sum_{{f \\in F}} w_f \\cdot \\text{{cost}}_f \\quad \\text{{where }} w_f = \\frac{{\\text{{consumption}}_f}}{{\\sum \\text{{consumption}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 2.2.2) states: 'Units that co-fire more than one fuel shall weight average the cost of the fuel on a per MMBtu basis.' The mathematical expression correctly represents a weighted average based on consumption. The description also correctly notes that RECs/PTCs must be accounted for per approved Fuel Cost Policy (Section 2.2.2)."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{{\\text{{update}},u}} \\leq t^{{\\text{{allowed}}}}_{{\\text{{update}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 2.2.2) states: 'The method of calculation of fuel cost may be updated by the Market Seller no more frequently than once every 12 months, on a rolling basis, unless required to be changed per Section 2.2.1.' Other components like performance factors and maintenance adders also have update frequencies (e.g., Section 2.1.2). The description and inequality correctly capture this constraint, though the mathematical expression is generic, it appropriately represents the limitation on update frequency."
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Offer curve must be monotonically increasing; slope of incremental offer curve must be monotonically increasing across all segments",
+                    "type": "inequality",
+                    "math_expression": "C^{{offer,inc}}_{{u,s}} \\leq C^{{offer,inc}}_{{u,s+1}}, \\quad \\frac{{C^{{offer,inc}}_{{u,s+1}}-C^{{offer,inc}}_{{u,s}}}}{{Q_{{s+1}}-Q_s}} \\leq \\frac{{C^{{offer,inc}}_{{u,s+2}}-C^{{offer,inc}}_{{u,s+1}}}}{{Q_{{s+2}}-Q_{{s+1}}}} \\quad \\forall u \\in U, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 1.7.1 states that the slope of the offer curve must be monotonically increasing. The mathematical expression correctly enforces that the incremental cost curve is non-decreasing and that its slope (marginal cost progression) is monotonically increasing across segments."
+                },
+                {
+                    "description": "Incremental energy cost must equal incremental heat rate (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, emissions adder, and opportunity costs",
+                    "type": "equality",
+                    "math_expression": "C^{{inc}}_{{u,s}} = HR_{{u,s}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{maint}}_{{u}} + C^{{op}}_{{u}} + C^{{emiss}}_{{u,f}} + OC_u \\quad \\forall u \\in U, s \\in S, f \\in F",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 2.3 states that incremental energy cost includes 'operating costs, Maintenance Adders, emissions allowances, tax credits, and energy market opportunity costs.' The constraint correctly captures most components but omits tax credits, which are explicitly listed as a separate component in the cost calculation according to the manual."
+                },
+                {
+                    "description": "No-load cost must equal no-load heat input (adjusted by performance factor) times fuel cost plus maintenance adder, operating cost adder, and emissions allowances",
+                    "type": "equality",
+                    "math_expression": "C^{{NL}}_{{u}} = Q^{{NL}}_{{u}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{maint}}_{{u}} + C^{{op}}_{{u}} + C^{{emiss}}_{{u,f}} \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.5.1 and 2.5.3 define No-Load Cost as no-load heat input adjusted by performance factor times fuel cost, plus operating costs, Maintenance Adders, and emissions allowances. The mathematical expression accurately reflects this calculation."
+                },
+                {
+                    "description": "Start-up cost must equal start fuel (adjusted by performance factor) times fuel cost plus operating costs, maintenance adder, emissions, and station service, respecting hot/intermediate/cold definitions",
+                    "type": "equality",
+                    "math_expression": "C^{{start}}_{{u,t}} = Q^{{start}}_{{u,t}} \\cdot PF_{{u,f}} \\cdot P^{{fuel}}_{{u,f}} + C^{{op,start}}_{{u}} + C^{{maint,start}}_{{u}} + C^{{emiss}}_{{u,f}} + C^{{ss}}_{{u}} \\quad \\forall u \\in U, t \\in T, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.4.1 defines Start-up Cost as including start fuel (adjusted by performance factor) times fuel cost, plus operating costs, maintenance adders, emissions allowances, and station service costs. The expression correctly aggregates these components as specified in the manual."
+                },
+                {
+                    "description": "Only allowable maintenance expenses (major and minor as defined) that vary with production (starts or run hours) may be included in maintenance adder; unallowable fixed or time-based costs are excluded",
+                    "type": "inequality",
+                    "math_expression": "C^{{maint}}_{{u}} \\leq C^{{allowable,maint}}_{{u}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6.1 specifies that only maintenance expenses that vary directly with electric production (starts or run hours) are allowable, while fixed costs and time-based preventative maintenance are unallowable. The constraint correctly limits maintenance costs to allowable amounts."
+                },
+                {
+                    "description": "Performance Factor must be updated at required frequency (12 months for steam/nuclear, up to 5 years for CT/CC with running hour limit) or set to 1.0 if updating heat input curve",
+                    "type": "equality",
+                    "math_expression": "PF_{{u,f}} = \\begin{{cases}} \\text{{calculated value}} & \\text{{if updated per rule}} \\\\ 1.0 & \\text{{if updating heat input curve}} \\end{{cases}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1.2 requires Performance Factors to be updated at specified frequencies (12 months for nuclear/steam units; 12 months or 1,000 running hours for CT/CC units), and allows setting the factor to 1.0 when updating heat input curves instead. The piecewise expression correctly captures these alternative methodologies."
+                },
+                {
+                    "description": "Ten percent adder is limited to lesser of 10% or $100/MWh for incremental offers below $2000/MWh, and zero for offers above $2000/MWh; total offer cannot exceed $2000/MWh when adder is applied",
+                    "type": "inequality",
+                    "math_expression": "\\alpha_u \\leq \\min(0.1 \\cdot C^{{inc}}_u, 100) \\text{{ if }} C^{{inc}}_u < 2000 \\text{{ else }} 0, \\quad C^{{inc}}_u + \\alpha_u \\leq 2000 \\quad \\forall u \\in U",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.9 explicitly limits the ten percent adder to the lesser of 10% or $100/MWh for offers below $2,000/MWh (with the sum not exceeding $2,000/MWh), and sets the adder to $0 for offers above $2,000/MWh. The mathematical expression accurately implements these limitations."
+                },
+                {
+                    "description": "Heat input curve must be developed from data above physical minimum, using design/test/historical data, fitted as second-order polynomial or from measured points, and consistent for net or gross MW basis",
+                    "type": "equality",
+                    "math_expression": "HI_u(Q) = a_{{u,f}} + b_{{u,f}} Q + c_{{u,f}} Q^2 \\quad \\forall Q \\geq Q^{{phys,min}}_u",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 and 2.1.1 require heat input curves to be developed using data above the physical minimum level, typically fitted as a second-order polynomial (or based on design/test data), and maintained on a consistent net or gross MW basis. The expression correctly represents the polynomial form with the appropriate domain restriction."
+                },
+                {
+                    "description": "Fuel Cost Policy must be PJM-approved; only costs consistent with approved policy, excluding gas pipeline penalties and balancing charges, may be included",
+                    "type": "equality",
+                    "math_expression": "P^{{fuel}}_{{u,f}} \\text{{ consistent with approved Fuel Cost Policy}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2 requires Market Sellers to have a PJM-approved Fuel Cost Policy, and Section 2.2.2 explicitly prohibits the inclusion of gas pipeline penalties and ratable take gas balancing charges in cost-based offers. The constraint correctly enforces compliance with the approved policy."
+                },
+                {
+                    "description": "Emissions allowance adder may only be included after approval and must use approved emissions rates and compliance period data",
+                    "type": "equality",
+                    "math_expression": "C^{{emiss}}_{{u,f}} \\text{{ included only after PJM approval using approved rates}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.5 states that emissions allowance adders may only be included in the cost-based offer after the Fuel Cost Policy (including emissions rates) has been approved by PJM, and requires using approved emissions rates and compliance period data. The constraint correctly reflects this approval requirement."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Cost components (start-up, no-load, incremental costs, adders) are generally expected to be non-negative; however, fuel costs for units firing solid waste, biomass, or landfill gas may be negative (per Section 2.2.2), though overall cost offers for such units are not required to be less than zero. Tax credits and opportunity costs may also reduce certain incremental costs. Blanket non-negativity does not apply to all individual components.",
+                    "type": "inequality",
+                    "math_expression": "C^{start}_{u,t} \\in \\mathbb{R}, C^{NL}_{u} \\in \\mathbb{R}, C^{inc}_{u,s} \\in \\mathbb{R}, \\alpha_u \\geq 0 \\quad (\\text{with } C^{fuel}_{u} \\text{ possibly } <0 \\text{ for biomass/solid waste/landfill units}) \\quad \\forall u \\in U, t \\in T, s \\in S \\quad \\text{and total offer } \\geq 0 \\text{ optional}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 explicitly states that for units firing solid waste, biomass, or landfill gas, the cost of such fuel shall be included even when negative, though cost offers for such units are not required to be less than zero. Section 2.3 and 2.3.1 note that incremental energy cost calculations include tax credits and energy market opportunity costs, which may reduce costs."
+                },
+                {
+                    "description": "Performance Factor is a positive real number (ratio of actual to theoretical fuel burn, can be <1.0 if unit more efficient than design; may be adjusted via engineering judgment with documentation if estimated value used >3 months)",
+                    "type": "inequality",
+                    "math_expression": "PF_{u,f} > 0 \\quad \\forall u \\in U, f \\in F",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.1 defines Performance Factor as the calculated ratio of actual fuel burn to theoretical fuel burn, which must be positive. Section 2.1.3 permits engineering judgment to supersede calculated performance factors, provided documentation is maintained if the estimate exceeds three months."
+                },
+                {
+                    "description": "Cost-based offer cannot include fixed costs or costs not directly attributable to electric production",
+                    "type": "inequality",
+                    "math_expression": "C^{fixed}_u = 0 \\text{ (no fixed costs in offer components)}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.6 explicitly prohibits fixed costs from inclusion in cost-based offers, stating that only expenses incurred as a result of electric production based on operating hours, starts, or combinations thereof qualify. Section 2.6.1.3 lists unallowable expenses including fixed costs and costs not a function of starts or run hours."
+                },
+                {
+                    "description": "Maintenance adders (major/minor) and operating costs calculated from allowable variable costs over rolling historical period (10 or 20 calendar years or all available history for immature units for maintenance; 1-5 years or 12-60 months for operating costs), divided by matching production metric (starts/hours/MWh/ESH/MMBtu per adder format), with Handy-Whitman escalation applied only if term exceeds 12 months",
+                    "type": "equality",
+                    "math_expression": "C_{u}^{maint/op} = \\left( \\frac{\\sum_{hist} allowable\\ costs}{\\sum_{hist} metric} \\right) \\times I_{HW}\\ (if\\ term > 12\\ mo.)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 2.6.4 and 2.6.7 specify rolling historical periods of 10 or 20 calendar years (or all available history for immature units) for maintenance costs. Section 2.6.8 specifies operating costs may use 1-5 year or 12-60 month rolling averages. Sections 2.6.3 and 2.6.8 permit escalation using the Handy-Whitman Index only when the calculation term exceeds twelve months."
+                },
+                {
+                    "description": "For units with multiple fuels, costs must be weighted by fuel consumption on a per MMBtu basis; RECs/PTCs must be accounted for per approved Fuel Cost Policy",
+                    "type": "equality",
+                    "math_expression": "TFRC_{u,f} = \\sum_{f \\in F} w_f \\cdot \\text{cost}_f \\quad \\text{where } w_f = \\frac{\\text{consumption}_f}{\\sum \\text{consumption}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 requires that units co-firing more than one fuel shall weight average the cost of the fuel on a per MMBtu basis. It also requires units receiving Renewable Energy Credits (RECs) and/or Production Tax Credits (PTCs) to identify how these are accounted for in the unit's Fuel Cost Policy."
+                },
+                {
+                    "description": "Offer components can only be updated at frequencies allowed by the manual (e.g., fuel cost method no more than once every 12 months unless required)",
+                    "type": "inequality",
+                    "math_expression": "\\Delta t_{\\text{update},u} \\leq t^{\\text{allowed}}_{\\text{update}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 2.2.2 states that the method of calculation of fuel cost may be updated no more frequently than once every 12 months on a rolling basis, unless required to be changed per Section 2.2.1. Section 2.1.2 also specifies update frequency requirements for Performance Factors."
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,226 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确规定中标调频资源收益=实际调节深度×性能指标折算值×结算价格；4.1.2规定供不应求时对未申报资源按历史性能排序调用并按价格上限计算补偿费用，与calculation_method和math_expression完全一致，表达式中u^{reg}、Q^{reg}、K^{perf}、P^{reg}_{settle}、P^{bid,max}及强制调用标识的处理均正确。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确规定调频市场月度总费用优先由外送电量承担，剩余费用按发电侧未参与现货电能量市场的总上网电量和用户侧总用电量比例分摊，发电侧承担部分由未参与现货电能量市场交易的经营主体按月度上网电量比例分摊，与calculation_method和math_expression完全一致。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.10、3.11、4.1.1明确规定性能不达标（含性能指标≤1、最大可调节范围偏差>10%、不跟踪AGC指令、事后筛查不合格等）将取消当日或对应时段调频收益，与calculation_method完全一致；math_expression通过二元标识x^{penalty}扣除原收益R^{reg}的处理方式正确。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.1.1明确：中标调频资源收益=该时段实际调节深度DR×该时段当日性能指标折算值K结算×该时段调频市场结算价格；第4.1.2明确：当供不应求或调频容量不足时，对未申报资源依历史性能排序调用，并按价格上限计算补偿费用。该项 calculation_method 基本符合上述规则。但 math_expression 中同时使用了中标变量u^{reg}与强制调用变量x^{force}相乘，意味着若强制调用资源不是中标资源且u^{reg}=0，则其补偿收益会被错误计为0，这与规则第4.1.2对未申报、被调用资源仍应获得补偿不一致。此外，规则收益基础是“实际调节深度DR”和“性能指标折算值K结算”，表达式中的Q^{reg}、K^{perf}虽可对应，但未明确K^{perf}是否为规则要求的折算后结算性能指标，表述不够严格。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.2.1规定：调频市场月度总费用先由外送电量承担，剩余费用在省内按“发电侧未参与电能量市场的总上网电量”和“用户侧总用电量”比例分摊至发电侧和用户侧；其中发电侧承担部分由未参与现货电能量市场交易的经营主体按月度上网电量比例分摊。该项 calculation_method 仅覆盖了发电侧分摊部分，若优化对象确为发电侧主体，则这一点可接受。但 math_expression 使用了对i求和，而单项优化目标描述的是某主体自身应分摊金额；对所有i求和后结果会变为全部发电侧主体合计分摊费用，不再是单个主体成本，存在对象层级不清的问题。此外，规则还明确居民生活、农业生产电量及光伏扶贫项目上网电量暂免承担费用，该表达式未体现相关豁免条件，因此不完全符合。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.10规定：不跟踪AGC指令、调频性能指标不合格、不满足基本调峰能力要求时，实时退出调频状态，取消该机组当日调频收益及相关补偿；第3.11规定：当日被抽查性能不达标的中标机组，当日不获得调频收益；第3.10还规定事后筛查不满足要求的机组，取消其当日调频里程收益。该项 calculation_method 仅部分覆盖了规则中的扣减情形，遗漏了“不满足基本调峰能力要求”“试验期间不获得收益”等情形，而且将“对应时段或当日调频收益”混合处理，不够精确。math_expression 按时段逐项扣减R^{reg}_{i,t,s}，无法准确体现规则中多次出现的“取消当日调频收益”这一整日维度的处理，也无法区分“取消当日全部调频收益”与“仅取消当日里程收益”的不同处罚范围，因此不完全符合。"
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则4.1.1规定调频收益=实际调节深度DR × 性能指标折算值K结算 × 结算价格，中标调频资源按申报价格结算（规则3.4），计算方法和数学表达式的正常中标部分基本符合。但规则4.1.2规定供不应求时强制调用按'价格上限为标准计算补偿费用'，并未明确仍需乘以性能指标折算值K结算；数学表达式中强制调用部分 $x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s}$ 仍乘以 $K^{perf}_{i,t,s}$，与规则4.1.2的表述不完全一致，规则对强制调用的性能折算处理没有明确要求，因此该部分计算方法存疑。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1规定：调频市场月度总费用优先由外送电量承担，剩余费用按发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊，发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊。数学表达式中 $C^{reg}_{total,m} \\cdot (1-r^{trans}_m)$ 表示扣除外送承担后的剩余费用，乘以 $r^{gen}_m$ 为发电侧承担部分，再按 $Q^{non\\_spot}_{i,m}$ 占比分摊，与规则描述一致。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则3.10规定，机组不跟踪AGC指令、性能指标不合格、不满足基本调峰能力要求时，取消'当日调频收益及相关补偿'，处罚粒度为'当日'而非单个时段；规则3.11规定，性能抽查不达标或调频收益里程事后筛查不达标时，取消'当日调频里程收益'。数学表达式以时段 $s$ 为最小粒度进行扣除，与规则中部分场景下按'当日'整体取消收益的要求不完全一致，可能低估惩罚范围。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《山西电力二次调频辅助服务市场交易实施细则》4.1.1规定，正常中标的调频资源收益为实际调节深度×性能指标折算值×时段结算价格；4.1.2规定调频市场供不应求被强制调用的按对应时段价格上限计算补偿，该项描述、计算方法及数学表达式均符合规则要求。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《山西电力二次调频辅助服务市场交易实施细则》4.2.1规定，调频市场月度总费用优先由外送电量承担，剩余费用省内发电侧承担部分由未参与现货电能量市场交易的经营主体按月度上网电量比例分摊，该项描述、计算方法及数学表达式均符合规则要求。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《山西电力二次调频辅助服务市场交易实施细则》3.10、3.11规定，调频机组存在不跟踪AGC指令、调频性能指标不达标、实际最大可调范围与申报范围偏差超10%等情况的，取消对应时段或当日调频收益，该项描述、计算方法及数学表达式均符合规则要求。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则4.1.1，调频收益等于实际调节深度乘以当日性能指标折算值再乘以调频市场结算价格；根据规则4.1.2，未申报资源被强制调用时按价格上限为标准计算补偿费用。该项优化目标的计算方法和数学表达式完全符合规则文本的描述。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则4.2.1，调频市场费用优先由外送电量承担后，剩余费用在省内按比例分摊至发电侧和用户侧，其中发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊。该项优化目标的计算方法和数学表达式完全符合规则文本的描述。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "根据规则3.10和3.11，当机组不跟踪AGC指令、调频性能指标不合格或被抽查性能不达标时，应“取消该机组当日调频收益”。而该项优化目标的数学表达式中，惩罚标识变量带有时间段下标s，表示仅扣除对应时段的收益，未体现规则中明确要求的取消“当日”全部调频收益的惩罚机制。"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则4.1.1条明确规定调频收益计算公式为：'该时段内调频资源 i 的调频收益=该时段内调频资源 i 实际的调节深度 DR×该时段内调频资源 i 当日的性能指标折算值 K 结算×该时段内调频市场结算价格'。该计算方法中，性能指标折算值K结算是一个基于当日所有机组性能折算后的值，并非直接使用实际性能指标。修正后的描述和表达式使用了'实际性能指标折算值'和$K^{perf}_{i,t,s}$，但未体现规则中描述的以当日最大实际性能系数为基准进行折算的过程（即$K_{结算} = \\frac{K_{实际}}{\\lambda}$，且$\\lambda = \\frac{2}{\\max(K_{实际})}$）。因此，计算方法描述和数学表达式未能准确反映规则中性能指标折算的结算机制。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1条明确描述了调频市场费用的分摊流程：'调频市场月度总费用等于当月每天调频市场收益之和。调频市场所产生的费用优先按照...由外送电量承担后，剩余费用在省内按照发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊至发电侧和用户侧。发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊。' 该计算方法描述和数学表达式准确地反映了这一规则：先扣除外送承担部分($1-r^{trans}_m$)，再乘以发电侧承担比例($r^{gen}_m$)，最后按未参与现货市场的月度上网电量比例($\\frac{Q^{non\\_spot}_{i,m}}{\\sum Q^{non\\_spot}_{i',m}}$)进行分摊。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.10条和3.11条规定了多种性能不达标情况下的收益扣除机制：'当值调度员发现某调频机组不跟踪AGC指令、调频性能指标不合格、不满足调频机组基本调峰能力要求时，实时退出该机组调频状态，取消该机组当日调频收益'；'对于事后筛查不满足要求的调频机组，取消其当日调频里程收益'；'中标调频机组性能不达标包含两种情况：一是调频性能指标不达标；二是实际最大可调节范围与申报的可调节上下限范围偏差超过10%'。该计算方法描述涵盖了规则中提到的多种不达标原因，数学表达式也正确地表示了对原应得收益($R^{reg}_{i,t,s}$)的扣除。"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则第4.1.1条，调频收益明确等于实际调节深度乘以性能指标折算值再乘以调频市场结算价格；第3.4条规定中标调频服务供应商按照申报价格结算；第4.1.2条规定供不应求时未申报资源被调度机构调用按价格上限计算补偿。该目标项的计算逻辑与数学表达式完整、准确地还原了规则中的正常中标结算与强制调用补偿机制。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则第4.2.1条，调频市场月度总费用优先由外送电量承担，剩余费用在省内分摊，其中发电侧承担部分明确由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊。该目标项的计算方法与数学表达式严格遵循了规则规定的费用分摊层级与比例计算逻辑。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则第3.10条与第3.11条，当机组不跟踪AGC指令、调频性能指标不合格、实际最大可调节范围与申报偏差超过10%，或性能抽查/事后筛查不达标时，调度机构将取消该机组当日或对应时段的调频收益。该目标项准确涵盖了规则中明确的考核触发条件，收益扣减逻辑与数学表达式正确反映了市场惩罚机制。"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "调频市场中标结算收益",
+                "type": "profit",
+                "calculation_method": "调频资源在对应交易时段中标后，收益为该时段内实际调节深度乘以该时段实际性能指标折算值再乘以该时段调频市场结算价格；若调频市场供不应求时被调度机构强制调用，收益为该时段内实际调节深度乘以对应时段申报价格上限再乘以该时段实际性能指标折算值",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} u^{reg}_{i,t,s} \\cdot Q^{reg}_{i,t,s} \\cdot K^{perf}_{i,t,s} \\cdot \\left( (1-x^{force}_{i,t,s}) \\cdot P^{reg}_{settle,t,s} + x^{force}_{i,t,s} \\cdot P^{bid,max}_{t,s} \\right)$，其中$x^{force}_{i,t,s} \\in \\{0,1\\}$为强制调用标识（1=强制调用，0=正常中标）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则4.1.1条，调频收益计算公式为：调频收益=实际调节深度×性能指标折算值×结算价格，与描述中正常中标结算方式一致。根据规则4.1.2条，当调频市场供不应求时，对未申报资源按价格上限为标准计算补偿费用，描述中强制调用情形下的收益计算（调节深度×价格上限×性能指标折算值）符合按价格上限补偿的原则，且性能指标折算机制适用于所有调频资源。数学表达式准确区分了正常中标和强制调用两种情形。"
+            },
+            {
+                "description": "分摊的调频市场费用",
+                "type": "cost",
+                "calculation_method": "调频市场月度总费用优先由外送电量承担后，剩余费用的发电侧承担部分，由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊的金额",
+                "math_expression": "$\\sum_{i \\in I} C^{reg}_{total,m} \\cdot (1-r^{trans}_m) \\cdot r^{gen}_m \\cdot \\frac{Q^{non\\_spot}_{i,m}}{\\sum_{i' \\in I} Q^{non\\_spot}_{i',m}}$，其中$m$为月度下标，$C^{reg}_{total,m}$为月度调频总费用，$r^{trans}_m$为外送电量承担比例，$r^{gen}_m$为剩余费用发电侧承担比例",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则4.2.1条，调频市场月度总费用由外送电量优先承担后，剩余费用按发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊，其中发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊。描述和数学表达式准确反映了这一分摊机制：先扣除外送承担部分$(1-r^{trans}_m)$，再按发电侧分担比例$r^{gen}_m$计算发电侧总承担额，最后按未参与现货主体的上网电量占比进行内部分摊。"
+            },
+            {
+                "description": "性能不达标扣除的收益",
+                "type": "cost",
+                "calculation_method": "因调频性能指标不达标、实际最大可调节范围与申报可调上下限偏差超过10%、不跟踪AGC指令等原因被取消的对应时段或当日调频收益",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{s \\in S} x^{penalty}_{i,t,s} \\cdot R^{reg}_{i,t,s}$，其中$x^{penalty}_{i,t,s} \\in \\{0,1\\}$为性能不达标标识（1=需扣除收益，0=无需扣除），$R^{reg}_{i,t,s}$为对应时段原调频收益",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则3.10条，当机组不跟踪AGC指令、调频性能指标不合格时，取消该机组当日调频收益；根据规则3.11条，性能抽查不达标（包括性能指标不达标或实际可调节范围与申报偏差超过10%）的机组当日不获得调频收益。描述准确涵盖了这些扣除收益的情形。数学表达式通过二元变量$x^{penalty}_{i,t,s}$标识需扣除收益的时段（若当日被惩罚，则当日所有时段该变量取值为1），乘以对应时段原收益$R^{reg}_{i,t,s}$，准确量化了因性能不达标导致的收益损失。"
+            }
+        ]
+    }
+}

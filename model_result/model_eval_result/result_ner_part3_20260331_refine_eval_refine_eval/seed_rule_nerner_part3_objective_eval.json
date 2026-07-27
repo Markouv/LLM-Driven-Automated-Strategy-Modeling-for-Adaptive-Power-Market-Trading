@@ -1,0 +1,610 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in clauses 3.13.4(m)-(p), 3.14.2(d1)-(e) and 3.14.5(a)-(b) requires spot prices (including during administered price periods and market suspensions) to be used to settle energy transactions for scheduled and semi-scheduled generators; the described calculation and expression correctly implement this revenue component."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4A, 3.13.4(m), 3.14.2(d2) and 3.14.5(a)-(b) require ancillary service prices (capped or set to suspension schedule values when applicable) to determine payments to enabled providers; the described method and expression match the rule."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(s)-(u), 3.14.2 and 3.14.5 require wholesale demand response to be settled at the prevailing spot price (subject to administered price or suspension pricing rules); the calculation and expression are consistent with these provisions."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b)-(d) explicitly defines eligibility and the compensation objective as the excess of total costs (direct plus opportunity) over spot-market revenue during a price-limit event; the described determination and expression implement the rule."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5A(a)-(g) and 3.14.5B(a)-(g) prescribe exactly this compensation structure (base benchmarked amount plus any approved additional direct-cost claim) for Market Suspension Compensation Claimants; the method and expression match the rule text."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in clause 3.14.5A(e) defines the benchmark cost (BC) formula solely for the purpose of calculating compensation payable to Market Suspension Compensation Claimants; it does not prescribe or require the use of that benchmark formula as the variable cost component of a generator's operational profit-maximisation objective. Actual incurred fuel and VOM costs are used for operational decisions, but the rule does not link the benchmark formula to the optimisation objective itself."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) and (f) explicitly define the ancillary-service component of deemed incurred costs (MWE × BVAS) that enters the compensation formula CO; the described summation and expression correctly implement that component of the rule."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d1) and 3.14.6(d) define the eligible direct costs (fuel, incremental maintenance, manning and other reasonable direct costs) that a Demand Response Service Provider may claim in compensation calculations; the described summation implements those provisions exactly."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(e) and 3.14.6(8) expressly allow AEMO and the AEMC to recover administrative fees from claimants; inclusion of these fees as a cost component is therefore consistent with the rule text."
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the spot market revenue calculation, including adjustments for administered price periods and market suspension pricing schedules as per clauses 3.14.2 and 3.14.5(b) of the rule text."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the ancillary service revenue calculation, including adjustments for administered price periods and market suspension pricing schedules as per clauses 3.14.2(d2) and 3.14.5(b) of the rule text."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the wholesale demand response revenue calculation, including adjustments for administered price periods and market suspension pricing schedules as per clauses 3.14.2 and 3.14.5(b) of the rule text."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the compensation calculation for administered price cap/floor events as per clause 3.14.6, which is based on the excess of total incurred costs over total spot market revenue."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the compensation calculation for market suspension pricing schedule periods as per clauses 3.14.5A(d) and 3.14.5B of the rule text."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the variable generation costs calculation, consistent with the benchmark cost formula in clause 3.14.5A(e) of the rule text."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the ancillary services component of the deemed incurred costs as per clause 3.14.5A(d) of the rule text."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the eligible direct costs for wholesale demand response provision as per clause 3.14.5B(d1) of the rule text."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects the administrative fees for compensation claims as per clauses 3.14.5B(e) and 3.14.6(8) of the rule text."
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text provides for spot prices to continue under normal dispatch, be capped/floored during administered price periods under clause 3.14.2(d1), and be set using the market suspension pricing schedule during suspension when central dispatch is impracticable under clause 3.14.5(b). Revenue as spot price times dispatched generation is consistent with the settlement logic implied by the rules."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text supports ancillary service prices being capped under clause 3.14.2(d2) and set by market suspension pricing schedule under clause 3.14.5(b). However, clause 3.14.5A(d) defines enabled ancillary services MWE in MW and BVAS in $/MWh, implying a time-duration conversion is needed for compensation-related valuation, and in settlement contexts ancillary service revenue normally depends on enabled quantity over interval duration. The provided math expression multiplies price by MW only, without an interval-duration factor, so the mathematical expression is dimensionally incomplete."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A and clause 3.14.6 explicitly recognize wholesale demand response and compensation relating to it, and spot prices during administered price periods and suspensions are governed by clauses 3.14.2 and 3.14.5. Using spot price times wholesale demand response settlement quantity in MWh is consistent with the rule text."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) states eligibility requires total costs during the eligibility period to exceed total revenue received from the spot market during that period, and clause 3.14.6(d) says compensation must be based on direct and opportunity costs. The expression captures the excess of eligible costs over revenue, subject to eligibility, which is consistent at a high level with the rule text."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) gives the base compensation formula C = CO - RD with negative values deemed zero. Clause 3.14.5B allows additional compensation for direct costs exceeding the sum of base compensation, revenue and other compensation, subject to claim and approval. The objective item is consistent as a high-level representation."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in clause 3.14.5A(e) defines benchmark cost BC = (FC × E) + VOC for compensation purposes only, where FC is in $/GJ, E is in GJ/MWh, and VOC is in $/MWh. The item mixes benchmark compensation methodology with 'actual incurred costs for operational planning', which is not specified in the provided rule text. Also, the expression uses η_g without clearly matching the rule's efficiency term E, so the linkage to the rule formula is not exact."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the ancillary services term in CO as MWE × BVAS, where MWE is the sum of enabled services in MW during the market suspension pricing schedule period, and clause 3.14.5A(f) defines BVAS = BC_av × (0.15/n). The provided item adds an explicit interval-duration factor Δ_t, which may be reasonable operationally, but it is not the formula stated in the rule and risks double-counting if BVAS already embeds interval conversion via n. Also, BVAS in the rules is class-based rather than service-type-specific as written here."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5B(d1) does define direct costs for wholesale demand response during market suspension pricing schedule periods. However, clause 3.14.6 does not provide the same explicit component list for demand response direct costs and instead relies on compensation guidelines for direct and opportunity costs. Therefore, applying the clause 3.14.5B(d1) direct-cost decomposition generically to both market suspension and administered price limit events is broader than what the rule text expressly states."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) allows AEMO to recover an administrative fee for claims under clause 3.14.5B, and clause 3.14.6(8) allows the AEMC to recover costs from a claimant for compensation claims under clause 3.14.6. Treating these as costs is consistent with the rule text."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in clause 3.14.2 specifies that spot prices are capped at the administered price cap or floored at the administered floor price during administered price periods, and clause 3.14.5(b) specifies that spot prices are set by the market suspension pricing schedule when central dispatch is impracticable during market suspension. The calculation method and math expression correctly reflect revenue as the product of spot price and dispatched generation volume summed over all regions and trading intervals."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(d2) specifies that ancillary service prices are capped at the administered price cap during administered price periods, and clause 3.14.5(b) specifies that ancillary service prices are set by the market suspension pricing schedule when central dispatch is impracticable. The math expression correctly represents ancillary service revenue as the product of ancillary service price and enabled volume summed over regions, providers, service types, and trading intervals."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Wholesale demand response is settled using spot prices per clause 3.14.5A(d) (RD includes trading amounts from clauses 3.15.6 and 3.15.6A). The spot price is subject to administered price cap/floor adjustments per clause 3.14.2 and market suspension pricing schedule per clause 3.14.5(b). The math expression correctly represents wholesale demand response revenue as the product of spot price and dispatched volume summed over regions and trading intervals."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) specifies that eligible claimants can receive compensation provided that total costs during the eligibility period exceed total spot market revenue received. Clause 3.14.6(d) states compensation must be based on direct costs and opportunity costs. The math expression correctly captures the compensation as the maximum of zero and the excess of total incurred costs over spot market revenue, conditional on eligibility."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the compensation formula C = CO - RD (deemed to be zero if negative), where CO is the deemed incurred costs based on benchmark values for generation, ancillary services, and wholesale demand response, and RD is the sum of trading amounts payable to the claimant during the suspension period. Clause 3.14.5B allows additional compensation claims for excess direct costs beyond the base compensation. The math expression correctly represents total compensation as base compensation plus any additional approved compensation."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines the benchmark cost formula BC = (FC × E) + VOC, where FC is fuel cost in $/GJ, E is efficiency in GJ/MWh, and VOC is variable operating cost in $/MWh. The math expression correctly represents variable generation costs as the product of generation volume and the sum of fuel cost per MWh (FC × η) and variable operating cost per MWh, summed over all regions, generators, and trading intervals."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the CO formula including the term MWE × BVAS, where MWE is the sum of enabled market ancillary services in MW during the suspension period and BVAS is the benchmark value for ancillary services in $/MWh. The math expression correctly represents this component by multiplying enabled ancillary service volume by BVAS and the trading interval duration, summed over all relevant dimensions."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d1) defines direct costs for wholesale demand response units as fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to enable the wholesale demand response unit to supply wholesale demand response during the market suspension pricing schedule period. Clause 3.14.6(d) similarly defines direct costs for administered price cap events. The math expression correctly represents these costs as the product of dispatched volume and per-unit direct costs summed over all relevant dimensions."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) specifies that AEMO may recover an administrative fee from Market Suspension Compensation Claimants to recoup costs of carrying out its functions under clause 3.14.5B, determined in accordance with the market suspension compensation methodology. Clause 3.14.6(8) specifies that the AEMC may recover costs incurred in carrying out its functions under clause 3.14.6 from claimants. The math expression correctly represents total administrative fees as the sum of fees payable to AEMO and the AEMC respectively."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects that spot prices are subject to the administered price cap/floor under clause 3.14.2(d1) during administered price periods and may be set to market suspension pricing schedule values under clause 3.14.5(b) when central dispatch is impracticable during a market suspension. The mathematical expression aligns with standard revenue calculation from dispatched energy at regional spot prices."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(d2) explicitly states that ancillary service prices exceeding the administered price cap during an administered price period must be set to the cap. Clause 3.14.5(b) allows ancillary service prices to be set via the market suspension pricing schedule when central dispatch is impracticable. The calculation method and expression correctly capture this."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Wholesale demand response is compensated based on the spot price (as confirmed by clauses 3.14.5A(a)(3) and 3.14.6(b)(1)). The spot price is subject to the administered price cap/floor under clause 3.14.2 and market suspension pricing under clause 3.14.5(b). The method and expression are consistent with the rules."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) establishes eligibility for compensation when total costs exceed spot market revenue during the eligibility period. Clause 3.14.6(d) confirms compensation is based on direct and opportunity costs. The expression correctly models compensation as the positive difference between incurred costs and spot revenue, conditional on eligibility."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines base compensation as C = CO - RD, with negative values set to zero. Clause 3.14.5B allows additional compensation claims for direct costs exceeding the sum of base compensation and revenue. The description and expression accurately reflect this two-tier compensation structure."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines benchmark cost BC = (FC × E) + VOC, where FC is fuel cost ($/GJ), E is efficiency (GJ/MWh), and VOC is variable operating cost ($/MWh). The product C^{fuel}_g * η_g represents fuel cost per MWh (since η_g is efficiency in GJ/MWh). This matches the rule’s cost structure used for compensation benchmarks and reflects real operational costs."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines CO = ... + (MWE × BVAS) + ..., where MWE is the sum of enabled ancillary services in MW over the period. Since BVAS is in $/MWh (per clause 3.14.5A(f)), multiplying MW by time (hours) yields MWh, making the unit consistent. The inclusion of Δ_t (interval duration) correctly converts MW to MWh, aligning with the rule’s formulation."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d1) explicitly lists eligible direct costs for wholesale demand response units, including fuel, incremental maintenance, manning, and other reasonable direct costs. Clause 3.14.6 also references direct costs for demand response providers. The calculation method and expression correctly model these costs as volume-weighted sums over eligible intervals."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) permits AEMO to recover administrative fees for processing claims under 3.14.5B, determined per the market suspension compensation methodology. Clause 3.14.6(8) (note: labeled as (8) but corresponds to paragraph (u) in structure) allows the AEMC to recover costs for processing claims under 3.14.6. The description and expression correctly identify both fee components."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references spot price determination (clause 3.13.4), administered price cap/floor adjustments (clause 3.14.2), and market suspension pricing (clause 3.14.5(b)) for revenue calculation during different market conditions."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references ancillary service price determination (clause 3.13.4), administered price cap adjustments (clause 3.14.2(d2)), and market suspension pricing (clause 3.14.5(b)) for ancillary service revenue calculation."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references spot price determination (clause 3.13.4) and administered price cap/floor adjustments (clause 3.14.2) for wholesale demand response revenue. The rules explicitly include demand response in compensation calculations (clause 3.14.5A)."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references clause 3.14.6 for compensation during administered price cap/floor events, including eligibility criteria (clause 3.14.6(b)), total cost calculation (direct + opportunity costs), and the compensation objective to maintain supply incentives."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references the base compensation formula in clause 3.14.5A(d) (C = CO - RD) and additional compensation claims process in clause 3.14.5B, including benchmark value calculations and direct cost substantiation requirements."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references the benchmark cost formula from clause 3.14.5A(e) (BC = (FC × E) + VOC) used for compensation calculations, and acknowledges that actual incurred costs would be used for operational planning."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references the benchmark value for ancillary services (BVAS) calculation from clause 3.14.5A(f) and the structure of the deemed incurred costs formula (CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR)) from clause 3.14.5A(d)."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references the definition of direct costs for wholesale demand response from clause 3.14.5B(d1) and applies to both market suspension compensation (clause 3.14.5B) and administered price cap compensation (clause 3.14.6) contexts."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly references administrative fees for market suspension claims (clause 3.14.5A(h)(3) and 3.14.5B(e)) and administered price cap claims (clause 3.14.6(8)), both of which are recoverable costs specified in the rules."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly specifies that spot revenue is adjusted for administered price caps/floors per clause 3.14.2 and uses market suspension pricing schedule values when central dispatch is impracticable during spot market suspension per clause 3.14.5(b), and the mathematical expression accurately captures the sum of applicable spot prices multiplied by dispatched generation volumes across regions, generators and trading intervals, consistent with the market rules."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly incorporates adjustments to ancillary service prices for the administered price cap per clause 3.14.2(d2) and market suspension pricing schedule values per clause 3.14.5(b), and the mathematical expression accurately represents the sum of applicable ancillary service prices multiplied by enabled ancillary service volumes across relevant dimensions, consistent with the market rules."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly applies the same administered price and market suspension pricing adjustments to wholesale demand response revenue as apply to energy sales per clauses 3.14.2 and 3.14.5(b), and the mathematical expression accurately captures the product of applicable spot prices and dispatched demand response volumes, consistent with the market rules."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly reflects that administered price event compensation is determined by the AEMC per clause 3.14.6 as the excess of total incurred costs (direct + opportunity) over spot market revenue for eligible claimants, and the mathematical expression accurately represents the eligible amount as the maximum of zero and the excess of incurred costs over spot revenue, consistent with the market rules."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly includes both base compensation per clause 3.14.5A(d) (calculated as the maximum of zero and the difference between deemed incurred costs CO and received revenue RD) and additional approved compensation for excess direct costs per clause 3.14.5B, and the mathematical expression accurately represents this structure, consistent with the market rules."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method aligns with the benchmark cost formula specified in clause 3.14.5A(e) for compensation purposes and covers actual variable generation costs for operational planning, and the mathematical expression accurately captures the product of dispatched generation volume and the sum of fuel cost (adjusted for efficiency) and variable operating cost per MWh, consistent with the market rules."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly follows the ancillary services component of deemed incurred costs for market suspension compensation specified in clause 3.14.5A(d), including multiplying enabled ancillary service volume (MW) by the benchmark value BVAS ($/MWh) and trading interval duration (hours) to get the correct cost amount, and the mathematical expression accurately represents this calculation, consistent with the market rules."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly incorporates the eligible direct cost components for wholesale demand response specified in clause 3.14.5B(d1) (for market suspension periods) and clause 3.14.6 (for administered price limit events), and the mathematical expression accurately captures the product of dispatched demand response volume and eligible per-MWh direct costs across relevant dimensions, consistent with the market rules."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method correctly includes administrative fees for market suspension additional compensation claims per clause 3.14.5A(h)(3) and AEMC processing fees for administered price cap compensation claims per clause 3.14.6(8), and the mathematical expression accurately represents the sum of these two fee components, consistent with the market rules."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from energy sales in the spot market",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched generation volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{gen}_{g,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(d1) requires AEMO to set spot prices to the administered price cap or floor during administered price periods, and clause 3.14.5(b) requires setting spot prices according to the market suspension pricing schedule when central dispatch is impracticable during suspension. The calculation method correctly reflects these price adjustment mechanisms."
+            },
+            {
+                "description": "Revenue from market ancillary services provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (ancillary service price per MW * enabled ancillary service volume in MW), adjusted for administered price cap during administered price periods as per clause 3.14.2(d2), and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} \\sum_{t \\in T} P^{as}_{r,s,t} Q^{as}_{a,r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(d2) explicitly requires AEMO to set ancillary service prices to the administered price cap during administered price periods if they exceed the cap. Clause 3.14.5(b) similarly applies the market suspension pricing schedule to ancillary service prices during suspension. The description accurately captures these rule requirements."
+            },
+            {
+                "description": "Revenue from wholesale demand response provision",
+                "type": "profit",
+                "calculation_method": "Sum over all trading intervals of (spot price per MWh * dispatched wholesale demand response volume in MWh), adjusted for administered price cap/floor during administered price periods as per clause 3.14.2, and set to market suspension pricing schedule values during spot market suspension if central dispatch is impracticable as per clause 3.14.5(b)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T} P^{spot}_{r,t} Q^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Wholesale demand response is subject to the same spot price mechanisms as energy sales. Clause 3.14.2 applies to spot prices generally, and clause 3.14.6(a) specifically defines price limit events for Demand Response Service Providers. The calculation method correctly incorporates administered price adjustments and suspension pricing per clauses 3.14.2 and 3.14.5(b)."
+            },
+            {
+                "description": "Compensation received during administered price cap/floor events",
+                "type": "profit",
+                "calculation_method": "Amount determined by the AEMC in accordance with clause 3.14.6, equal to the excess of total incurred costs (direct costs + opportunity costs) over total spot market revenue received during the eligibility period of the price limit event, if eligible per clause 3.14.6(b)",
+                "math_expression": "I^{eligible} \\cdot \\max(0, C^{incurred} - R^{spot})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) establishes eligibility for compensation when total costs exceed total revenue during a price limit event, and clause 3.14.6(d) specifies that compensation is based on direct costs and opportunity costs. The mathematical expression correctly represents the compensation amount as the excess of incurred costs over spot revenue, contingent on eligibility."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "Base compensation calculated as max(0, CO - RD) per clause 3.14.5A(d), plus additional compensation for excess direct costs if claimed and approved per clause 3.14.5B, where CO is deemed incurred costs based on benchmark values and RD is revenue received during the suspension period",
+                "math_expression": "\\max(0, CO - RD) + C^{additional}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the base compensation formula C = CO - RD, where C is deemed zero if negative (hence max(0, CO - RD)). Clause 3.14.5B(a) allows for additional compensation claims when direct costs exceed the sum of base compensation, revenue, and other compensation. The description and formula align precisely with these provisions."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals of (sent out generation volume in MWh * (fuel cost per MWh + variable operating cost per MWh)), calculated as per the benchmark cost formula in clause 3.14.5A(e) for compensation purposes and actual incurred costs for operational planning",
+                "math_expression": "\\sum_{r \\in R} \\sum_{g \\in G_r} \\sum_{t \\in T} Q^{gen}_{g,r,t} \\left( C^{fuel}_{g} \\eta_g + C^{vom}_{g} \\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines the benchmark cost (BC) as (FC × E) + VOC, where FC is fuel cost, E is efficiency (GJ/MWh), and VOC is variable operating cost. The mathematical expression correctly translates this into cost per MWh (fuel cost converted via efficiency plus variable O&M) multiplied by generation volume, consistent with the benchmark cost methodology in the rules."
+            },
+            {
+                "description": "Ancillary services component of the deemed incurred costs used to calculate compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods, as specified under clause 3.14.5A of the market rules",
+                "type": "cost",
+                "calculation_method": "Sum over all trading intervals in the market suspension pricing schedule period, regions, ancillary service providers and ancillary service types of the product of: (1) enabled market ancillary service volume in MW for the provider, region, service type and interval; (2) benchmark value for the relevant ancillary service type (BVAS) in $/MWh for the region; (3) duration of the trading interval in hours",
+                "math_expression": "\\sum_{t \\in T_{susp}} \\sum_{r \\in R} \\sum_{a \\in A_r} \\sum_{s \\in S} Q^{as}_{a,r,s,t} \\times BVAS_{r,s} \\times \\Delta_t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the deemed incurred costs (CO) as including the term (MWE × BVAS), where MWE is the sum of enabled market ancillary services in MW. Multiplying MW by BVAS ($/MWh) and duration (hours) yields the correct cost component for the compensation calculation, consistent with the formula in the rule."
+            },
+            {
+                "description": "Eligible direct wholesale demand response provision costs incurred by Demand Response Service Providers for compensation calculation purposes during eligible event periods (market suspension pricing schedule periods and administered price limit event eligibility periods), as specified in clauses 3.14.5B and 3.14.6 of the National Electricity Rules",
+                "type": "cost",
+                "calculation_method": "Sum over all eligible event trading intervals, all regions, and all wholesale demand response resources in each region of the product of the dispatched wholesale demand response volume (in MWh) of the resource in the interval and the eligible direct per MWh provision cost of the resource for that interval, where eligible direct per MWh costs include fuel costs, incremental maintenance costs, incremental manning costs, and other reasonable direct costs incurred to supply the demand response as defined in clause 3.14.5B(d1)",
+                "math_expression": "\\sum_{r \\in R} \\sum_{dr \\in DR_r} \\sum_{t \\in T_{event}} Q^{dr}_{dr,r,t} \\times C^{dr}_{dr,r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d1) defines direct costs for wholesale demand response to include fuel costs, incremental maintenance, incremental manning, and other reasonable direct costs. Clause 3.14.6 also covers compensation for Demand Response Service Providers during price limit events. The description correctly identifies these cost categories and their application in both market suspension and administered price event contexts."
+            },
+            {
+                "description": "Administrative fees for compensation claims",
+                "type": "cost",
+                "calculation_method": "Fees payable to AEMO for processing additional compensation claims under clause 3.14.5B, determined in accordance with the market suspension compensation methodology, plus any fees payable to the AEMC for processing administered price cap compensation claims under clause 3.14.6(8)",
+                "math_expression": "F^{suspension} + F^{admin}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(h)(3) requires AEMO's market suspension compensation methodology to specify administrative fees for claims under clause 3.14.5B. Clause 3.14.6(8) explicitly permits the AEMC to recover costs from claimants for processing compensation claims under that clause. The description accurately reflects these fee provisions."
+            }
+        ]
+    }
+}

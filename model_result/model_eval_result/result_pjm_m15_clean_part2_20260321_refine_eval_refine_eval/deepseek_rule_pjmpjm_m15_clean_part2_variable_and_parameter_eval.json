@@ -1,0 +1,1882 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in Sections 9-12 describes energy output for cost offer development including incremental energy cost, opportunity cost calculations, and optimization of generator dispatch subject to limits, where dispatched output is a core decision variable."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in Section 12 (including 12.7) describes constrained optimization over commitment decisions to maximize net revenue subject to environmental, run-hour, and minimum run-time limits."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.7 and 12.7 reference start-up costs and minimum run time logic in the opportunity cost optimization, where start decisions are explicitly modeled."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in Section 12.7 on the IMM Opportunity Cost Calculator uses commitment logic including start and shutdown decisions within the optimization subject to operational limits."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.1, 10.1, 11.1 and 12 reference fuel (or charging energy for storage) consumption in heat rate/efficiency calculations and incremental energy cost development."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.1 and 12.7.2 explicitly define BUSLMP as the hourly real-time LMP at the generation bus used in basis differentials and forward LMP forecasts."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.5, 12.6.4 and 12.7.3 define forward delivered fuel prices from futures or contracts, adjusted by delivery charges and used in opportunity cost calculations."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.1, 10.1, 11.1, 12.5.6 and 12.7.4 reference heat rates (or efficiency factors for storage) that can be seasonal or intra-month for cost offer and opportunity cost computations."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6 and 12.7.4 explicitly use unit SO2, CO2 and NOx emission rates (lbs/MMBtu) in the calculation of unit costs within opportunity cost forecasts."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.6 and 12.7.4 specify futures prices for SO2, CO2 and NOx emission allowances from Evolution Markets, converted to $/lb for inclusion in unit cost."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.6, 10.6, 11.6, 12.5.6 and Attachment B reference VOM in maintenance cost and total operating cost calculations for all unit types."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.6, 11.6 and 12.5.6 define maintenance costs including rolling historic maintenance cost divided by MWh and maintenance adders for use in cost offers."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.4 and 12.5.6 explicitly define the FMU adder for frequently mitigated units as a replacement for the usual 10 percent adder in cost-based offers."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.4, 10.4, 11.4 and 12.5.7 state start-up costs (station service for wind, zero for solar/batteries) and include them in unit dispatch cost and opportunity cost blocks."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.5, 10.5 and 11.5 explicitly state that wind units, solar units, batteries and flywheels do not have no-load costs (or set them to zero)."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.7, 12.6.6 and 12.7.9 reference unit-specific economic minimum and minimum runtime parameters in the opportunity cost optimization."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.7 and 12.7.4 use unit economic maximum in the constrained optimization for opportunity cost and margin calculations."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.7, 12.6.6 and 12.7.9 explicitly incorporate unit-specific minimum runtime parameter restrictions when calculating margins in blocks of hours."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.4 lists operating parameters including minimum downtime for the Opportunity Cost Calculator optimization."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.4 and 12.2.2 reference maximum starts as part of physical equipment limitations and operating parameters in the opportunity cost calculator."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.2.1, 12.7.1 and 12.7.6 define environmental or operational run-hour restrictions as limits in the optimization, with opportunity cost as the shadow price on the binding limit."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 states that the Fuel Cost Policy for wind units must include how the generator intends to account for Renewable Energy Credits (RECs)."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 states that the Fuel Cost Policy for wind units must include how the generator intends to account for Production Tax Credits (PTCs)."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.1 defines the efficiency factor for batteries and flywheels as the ratio of generation produced to the amount of electricity used to charge, analogous to a heat rate."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.2.2 states that operating costs for batteries and flywheels may include acids and lithium ion replacements."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 caps the cost to provide synchronized reserves from battery or flywheel resources at the expected value of the penalty for failing to provide Synchronized Reserve."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 uses the regulation offer (MW) in the denominator when calculating Energy Storage Unit Losses."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 defines the equation for Energy Storage Unit Losses using net energy consumed (MWh) when regulating multiplied by real-time bus LMP."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.1 and 12.6.1 explicitly compute the historical monthly or intra-month basis differential as the ratio of hourly bus LMP to hourly PJM Western Hub LMP for peak/off-peak periods."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.4 and 12.7.3 define historical daily fuel volatility scalars as the ratio of historical daily delivered fuel price to the monthly average, used to create fuel forecasts."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.4, 12.5.5, 12.6.4 and 12.7.8 reference fuel weights for dual-fuel units when combining prices or costs from each fuel type."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.2, 12.3, 12.5.8, 12.6.7 and 12.7 define and compute the opportunity cost adder (or component) that can be included in cost-based offers."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.1 and 12.7.6 state that the opportunity cost is the shadow price corresponding to the binding environmental or operational limit in the optimization."
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text discusses unit output in MW and MWh, and optimizing energy market revenue based on dispatched energy output."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text discusses unit commitment, minimum run times, and start-up costs, which require a binary commitment status variable."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions start-up costs and the number of starts, which necessitates a binary start-up decision variable."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Shut-down decisions are implicitly required to model minimum run times and down times as mentioned in the rule text."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text discusses heat input (MMBtu/hr) and fuel consumption rates, making this variable consistent."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Hourly Generator bus LMP forecast' as an input for calculating margins."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Daily generator-bus delivered fuel forecast' and 'Forward Delivered Fuel Price'."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Expected future full load seasonal (May-September/October-April) heat rate' and 'Expected future full heat rate intra-month'."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly lists 'Unit SO2, CO2 and NOx Emission Rates (lbs/MMBtu)' as inputs."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly lists 'Futures prices for SO2, CO2 and NOx from Evolution Markets ($/ton) modified to $/lb' as inputs."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'VOM' as an input and provides examples with VOM in $/MMBtu and $/ESH."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Maintenance Adder' as an input."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly defines 'Frequently mitigated unit (FMU)' and mentions 'FMU' as an input."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Unit-specific Start-up costs' as an input."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly states that wind, solar, batteries, and flywheels have zero no-load costs, and provides examples for calculating no-load costs for other units."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Economic Minimum' as an operating parameter."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Unit economic maximum' as an input."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Unit-specific minimum runtime parameter restriction'."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'minimum downtime' as an operating parameter."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'maximum weekly starts, maximum daily starts' as operating parameters."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly discusses 'externally imposed environmental run-hour restriction' and 'run hour limit'."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions that the Fuel Cost Policy should include how the generator intends to account for Renewable Energy Credits (RECs)."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions that the Fuel Cost Policy should include how the generator intends to account for Production Tax Credits (PTCs)."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly defines 'Efficiency factor' for batteries and flywheels as the ratio of generation produced to the amount of electricity used to charge."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Operating Costs may include, but are not limited to: acids and lithium ion replacements' for batteries and flywheels."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly states that the cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'regulation offer (MW)' in the calculation of Energy Storage Unit Losses."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'net energy consumed (MWh) when regulating' in the calculation of Energy Storage Unit Losses."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly describes calculating the 'historic, monthly average basis differential for both peak and off-peak hours' as the ratio of the hourly bus LMP to the hourly Western Hub LMP."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly describes creating a 'daily fuel volatility scalar' using historic daily delivered fuel prices."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions 'Fuel Weights if dual fuel' as an input."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly discusses calculating the 'Opportunity Cost Component' or 'opportunity cost adder' to be included in cost offers."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly defines opportunity cost as the 'shadow price corresponding to the binding environmental or operational limit'."
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text involves calculation of margins based on unit output and dispatch decisions, so this variable is fully consistent with the market rules."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text includes unit commitment related logic such as minimum run time and outage handling, so this variable is fully consistent with the market rules."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text includes start-up cost considerations for unit dispatch and margin calculation, so this variable is fully consistent with the market rules."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text includes unit commitment related logic such as minimum down time, so this variable is fully consistent with the market rules."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text involves fuel cost, heat rate and fuel consumption related calculations for unit cost, so this variable is fully consistent with the market rules."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5, 12.6 and 12.7 explicitly use hourly forecasted bus LMP for margin and opportunity cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5, 12.6 and 12.7 explicitly use forward delivered fuel price for unit operating cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6 and 12.6.5 explicitly reference expected future full load seasonal or intra-month heat rate for unit cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6 and 12.6.5 explicitly reference unit SO2, CO2 and NOx emission rates for unit cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6 and 12.6.5 explicitly reference futures prices for emission allowances, which need to be converted from $/ton to $/lb for unit cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6, 12.6.5 and Attachment B explicitly reference VOM cost as an input for unit operating cost calculation, which can be in $/MWh or $/hr, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6 and 12.6.5 explicitly reference maintenance adder as an input for unit cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6 and 12.6.5 explicitly reference FMU adder as an input for unit cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.4, 10.4, 11.4 and the opportunity cost calculation sections explicitly reference start-up cost as an input for dispatch and margin calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.5, 10.5, 11.5 explicitly state that wind, solar, batteries and flywheels have no no-load costs, and no-load cost is a core cost component for other units, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 explicitly references economic minimum as a required operating parameter for opportunity cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.7 explicitly references unit economic maximum as an input for margin calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.7, 12.6.6 and 12.7.9 explicitly reference unit minimum run time as an input for dispatch and margin calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 explicitly references minimum downtime as a required operating parameter for opportunity cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 explicitly references maximum weekly starts and maximum daily starts as required operating parameters for opportunity cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.2, 12.5 and 12.7 explicitly reference environmental and operational run-hour limits as core constraints for opportunity cost calculation, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 explicitly states that wind unit Fuel Cost Policy should account for Renewable Energy Credits, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 explicitly states that wind unit Fuel Cost Policy should account for Production Tax Credits, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.1 explicitly defines the efficiency factor for batteries and flywheels as the ratio of generation produced to the amount of electricity used to charge, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.2.2 explicitly states that operating costs for batteries and flywheels may include acids and lithium ion replacements, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 explicitly states that the cost to provide synchronous reserves from battery or flywheel resources is capped at the expected value of the penalty for failing to provide Synchronized Reserve, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 explicitly uses the regulation offer as an input in the Energy Storage Unit Losses calculation formula, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 explicitly uses net energy consumed when regulating as an input in the Energy Storage Unit Losses calculation formula, so this variable is fully consistent with the market rules."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.1, 12.6.1 and 12.7.2 explicitly define the basis differential as the ratio of hourly bus LMP to hourly Western Hub LMP, calculated per month and peak/off-peak classification, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.4, 12.5.5 and 12.7.3 explicitly define the daily fuel volatility scalar as the ratio of historical daily delivered fuel price to average monthly historical delivered fuel price, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.4, 12.5.5 and 12.6.4 explicitly reference fuel weights for dual-fuel units to combine fuel prices, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.6.7 and 12.7.6 explicitly define the opportunity cost adder as a component that can be included in the unit's cost-based offer, so this parameter is fully consistent with the market rules."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.1 explicitly defines the opportunity cost as the shadow price corresponding to the binding environmental or operational limit, which represents the marginal decrease in net revenue due to a one hour equivalent decrease in the limit, so this parameter is fully consistent with the market rules."
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This variable aligns with standard unit commitment and dispatch modeling and is consistent with the rule text’s focus on calculating costs based on dispatched energy output across various unit types."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The binary commitment status is essential for modeling unit availability and aligns with PJM’s cost development framework, which considers operational states for all unit types including wind, solar, and storage."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Start-up decisions are relevant for units with non-zero start-up costs. The rule text specifies that wind units have station service start-up costs, solar/battery/flywheel start-up costs are zero, but the variable remains valid for modeling thermal units and is not inconsistent with renewable/storage rules."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Shut-down variables support minimum up/down time logic and are standard in unit commitment formulations. While not explicitly mentioned in the rule text, they are implicitly required for modeling operational constraints consistent with PJM guidelines."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Wind and solar units do not consume fuel (Section 9.1, 10.1), and batteries/flywheels use 'fuel' to mean charging electricity, not MMBtu. Expressing fuel consumption in MMBtu is inconsistent for non-thermal units. A more general energy input unit or conditional definition would be needed for full consistency."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Bus LMP forecasts are explicitly used in Sections 12.5–12.7 for opportunity cost calculations and in Section 11.8 for energy storage losses. The parameter is correctly defined and consistent."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While appropriate for thermal units, this parameter is inconsistent for wind/solar (fuel cost = 0) and batteries/flywheels, where 'fuel cost' refers to electricity charging cost ($/MWh), not $/MMBtu. The unit MMBtu does not apply universally across all unit types described in the rule text."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Sections 9.1 and 10.1 state that heat rates are not applicable for wind and solar units. Section 11.1 replaces heat rate with an efficiency factor for batteries/flywheels. Using MMBtu/MWh as the unit for all units is inconsistent with the rule text."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Wind, solar, batteries, and flywheels produce no emissions from fuel combustion (as they don’t burn fuel). Emission rates in lbs/MMBtu are irrelevant for these units. The parameter is only applicable to thermal units, so its universal application is inconsistent."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Emission allowances are only relevant for units that emit pollutants (e.g., fossil units). Wind, solar, and storage units do not incur emission costs, so including this universally implies applicability where none exists per the rule text."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "VOM is referenced in Sections 12.5.6 and 12.6.5 as part of unit cost calculations and applies broadly, including to renewables and storage (e.g., wear and tear in Section 9.6). The flexible unit ($/MWh or $/hr) accommodates different unit types."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Maintenance costs are explicitly defined for wind (Section 9.6), solar, and storage (Section 11.6). The adder in $/MWh aligns with the rolling 12-month historic maintenance cost divided by MWh (Section 9.6)."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "FMU is defined in Section 12.4 and used in cost calculations (Sections 12.5.6, 12.6.5). It is a valid component of cost-based offers per PJM Manual 15."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Start-up costs are addressed for all unit types: station service cost for wind (Section 9.4), zero for solar/batteries/flywheels (Sections 10.4, 11.4). The parameter can be set to zero where applicable, so its inclusion is consistent."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly states that wind (Section 9.5), solar (Section 10.5), and batteries/flywheels (Section 11.5) have zero no-load costs. The parameter accounts for this by allowing zero values, consistent with the rule."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Minimum output is relevant for dispatch modeling and is implicitly required in opportunity cost calculations involving minimum run time (Sections 12.5.7, 12.6.6). Not contradicted by any rule section."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Maximum output is used in Sections 12.5.7 and 12.6.6 to normalize start-up costs and define dispatch limits. Consistent with PJM modeling practices."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Explicitly referenced in Sections 12.5.7 and 12.6.6 for block margin calculations. Required for accurate opportunity cost modeling per the rule text."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "While not explicitly detailed, minimum downtime is a standard operational constraint in unit commitment and is implied by the need to model realistic unit behavior consistent with PJM’s framework."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 lists 'maximum daily/weekly starts' as required operating parameters for opportunity cost calculation, confirming relevance and consistency."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Directly tied to Energy Market Opportunity Costs (Section 12.2.1) and Non-Regulatory Opportunity Costs (Section 12.2.2). Explicitly required as an input in Section 12.7.7."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 states that Fuel Cost Policy for wind must include how RECs are accounted for. Including REC as a parameter aligns with this requirement."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 explicitly mentions PTCs as part of wind unit fuel cost policy. Including PTC as a parameter is consistent with the rule."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.1 defines efficiency factor exactly as described. Performance factor is 1.0, but efficiency factor is the correct metric for storage, and this parameter matches the rule text."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.2.2 explicitly lists acids and lithium ion replacements as examples of operating costs for batteries/flywheels. The parameter is consistent."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 states that synchronized reserve cost for storage is capped at the expected penalty value, which is expressed in $/MWh. The parameter aligns with this rule."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Used in the Energy Storage Unit Losses formula in Section 11.8: denominator is 'regulation offer (MW)'. The parameter matches the rule text."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Explicitly appears in the Energy Storage Unit Losses equation in Section 11.8 as 'net energy consumed (MWh) when regulating'. The variable is correctly defined."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Defined in Sections 12.5.1 and 12.6.1 as the average ratio of hourly bus LMP to Western Hub LMP. The parameter accurately reflects this concept."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Described in Sections 12.5.4 and 12.7.3 as the ratio of historical daily fuel price to monthly average. Used to add volatility to fuel forecasts. Consistent with the rule."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.4 and 12.6.4 mention fuel weights for dual-fuel units when combining fuel prices. The parameter is consistent with this guidance."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Opportunity cost adders are central to Sections 12.1–12.7 and are explicitly allowed components of cost-based offers. The parameter is consistent."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.1 and 12.7.6 define opportunity cost as the shadow price of the binding limit, representing marginal value per hour-equivalent. The parameter matches this definition."
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text extensively discusses unit dispatch, energy output, and optimization over hours, making this variable fundamental and consistent."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Commitment status is central to unit dispatch logic, minimum runtime/downtime constraints, and start-up cost calculations described in the rule text."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Start-up decisions and costs are explicitly discussed (e.g., Sections 9.4, 10.4, 11.4, and in opportunity cost calculation steps)."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Shut-down logic is implied by commitment constraints and minimum downtime parameters mentioned in the rule text."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Fuel consumption is a key variable for calculating operating costs, heat rates, and emissions, as detailed in Sections 2.2, 11.2, and opportunity cost steps."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Forecasted bus LMPs are critical inputs for opportunity cost calculations (Sections 12.5.3, 12.6.3, 12.7.2) and margin calculations."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Forward delivered fuel prices are explicitly used in opportunity cost calculations (Sections 12.5.5, 12.6.4, 12.7.3) and unit cost development."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Heat rates are fundamental for converting fuel to energy and are discussed in Sections 2.1, 11.1, and opportunity cost steps (12.5.6, 12.6.5)."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Emission rates (SO2, CO2, NOx) are required for calculating emission costs in unit cost offers (Sections 12.5.6, 12.6.5)."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Emission allowance futures prices are explicitly mentioned as inputs in Sections 12.5.6 and 12.6.5."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "VOM costs are listed as components of unit operating costs in opportunity cost steps (12.5.6, 12.6.5) and in Attachment B examples."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Maintenance adder is explicitly referenced in Sections 12.5.6 and 12.6.5 as part of unit cost calculation."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "FMU adder is defined in Section 12.4 and included in unit cost calculations in Sections 12.5.6 and 12.6.5."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Start-up costs are discussed for various unit types (Sections 9.4, 10.4, 11.4) and are inputs in opportunity cost margin calculations (12.5.7, 12.6.6)."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "No-load costs are defined for conventional units and specified as zero for wind, solar, batteries, and flywheels (Sections 9.5, 10.5, 11.5). Attachment B provides calculation methods."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Economic minimum is a key operating parameter mentioned in opportunity cost steps (12.5.7, 12.6.6) and in unit dispatch logic."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Economic maximum is used in margin calculations and unit dispatch constraints (Sections 12.5.7, 12.6.6)."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Minimum run time restrictions are explicitly considered in opportunity cost margin calculations (Sections 12.5.7, 12.6.6) and in unit commitment logic."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Minimum downtime is listed as an operating parameter required for opportunity cost calculation in Section 12.7.7."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Maximum starts are listed as an operating parameter in Section 12.7.7 for physical equipment limitations."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Run-hour limits are the basis for opportunity costs (Sections 12.2, 12.5.8, 12.6.7) and are binding constraints in the optimization."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "RECs are mentioned as part of fuel cost policy for wind units in Section 9.2."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "PTCs are mentioned as part of fuel cost policy for wind units in Section 9.2."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Efficiency factor is defined for batteries and flywheels in Section 11.1 as analogous to heat rate."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Operating costs for batteries and flywheels are mentioned in Section 11.2.2."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Synchronized reserve cost cap is defined for batteries and flywheels in Section 11.7, based on expected penalty value."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Regulation offer is used in the Energy Storage Unit Losses calculation in Section 11.8."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Net energy consumed when regulating is a variable in the Energy Storage Unit Losses formula in Section 11.8."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Basis differential ratio is calculated and used to adjust Western Hub forwards to bus-specific forecasts in Sections 12.5.1 and 12.6.1."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Daily fuel volatility scalars are derived from historical data and applied to forward fuel prices in Sections 12.5.4 and 12.5.5."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Fuel weights for dual-fuel units are mentioned in Sections 12.5.4, 12.5.5, and 12.6.4 for combining fuel costs."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Opportunity cost adder is the final output of the opportunity cost calculation methodologies (Sections 12.5.8, 12.6.7, 12.7.6)."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Shadow price is defined as the marginal value of the binding limit in the IMM Opportunity Cost Calculator (Section 12.7.1) and is the opportunity cost."
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with unit dispatch calculations referenced in Section 12.5.7 (margin calculations based on unit output) and Section 12.6.6 for opportunity cost calculations."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with tracking unit commitment status required for minimum run time restrictions (Section 12.5.7, 12.7.9) and start-up cost application (Section 12.6.6)."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with start-up cost calculations for wind units (Section 9.4), solar units (Section 10.4), batteries/flywheels (Section 11.4), and opportunity cost methodologies (Section 12.5.7, 12.6.6)."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with minimum downtime constraints specified in Section 12.7.7 and logical state transitions required for unit commitment formulations."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with FERC Account 501 fuel tracking (Attachment A.2.1) and heat input calculations described in Attachment B for developing cost-based offers."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with hourly generator bus LMP forecasts used in margin calculations for opportunity cost (Section 12.5.7, 12.6.6) and forward LMP calculations (Section 12.7.2)."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with daily delivered fuel forecasts (Section 12.5.5, 12.6.4) and forward delivered fuel price methodology (Section 12.7.3)."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with expected future full load seasonal heat rate inputs (Section 12.5.6, 12.6.5) and heat rate curve calculations in Attachment B."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Unit SO2, CO2 and NOx Emission Rates specified in Section 12.5.6 and Section 12.6.5 for operating cost calculations."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with futures prices for SO2, CO2 and NOx from Evolution Markets as described in Section 12.5.6 and Section 12.6.5."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with VOM cost inputs defined in Section 12.5.6 and Maintenance Adder/VOM references in Attachment B examples."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Maintenance Cost definitions for wind units (Section 9.6) and maintenance adder usage in cost calculations (Section 12.5.6, 12.6.5)."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with FMU definition in Section 12.4 and FMU adder application in unit cost calculations (Section 12.5.6, 12.6.5)."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with start-up costs for wind (station service cost, Section 9.4), solar (Section 10.4), batteries/flywheels (zero, Section 11.4), and opportunity cost calculations (Section 12.5.7, 12.6.6)."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with zero no-load costs for wind (Section 9.5), solar (Section 10.5), and batteries/flywheels (Section 11.5), and calculation methods for other units (Attachment B)."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with unit-specific operating parameters required for opportunity cost calculations (Section 12.6.6, 12.7.7)."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with unit economic maximum referenced in margin calculations (Section 12.5.7, 12.6.6) and no-load cost calculations (Attachment B)."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with minimum runtime parameter restriction (Section 12.5.7, 12.6.6) and minimum run time logic (Section 12.7.9)."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with minimum downtime operating parameter specified in Section 12.7.7."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with maximum weekly starts and maximum daily starts parameters required for opportunity cost calculator (Section 12.7.7)."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with environmental run-hour restrictions (Section 12.2.1), run hour limits in opportunity cost calculations (Section 12.5.8, 12.6.7), and binding limits in optimization (Section 12.7.1)."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Fuel Cost Policy requirements for accounting for Renewable Energy Credits for wind units (Section 9.2)."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Fuel Cost Policy requirements for accounting for Production Tax Credits for wind units (Section 9.2)."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Efficiency Factor definition for batteries and flywheels (Section 11.1)."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Operating Costs specified for batteries and flywheels including acids and lithium ion replacements (Section 11.2.2)."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with the cap on cost to provide synchronized reserves based on expected value of penalty for nonperformance (Section 11.7)."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Regulation Offer (MW) used in Energy Storage Unit Losses calculation denominator (Section 11.8)."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with net energy consumed (MWh) when regulating used in Energy Storage Unit Losses calculation numerator (Section 11.8)."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with historical monthly basis differential calculations (Section 12.5.1, 12.6.1) and basis differential definitions (Section 12.7.2)."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with daily fuel volatility scalars derived from historical daily delivered fuel prices (Section 12.5.4, 12.5.5) and daily volatility calculations (Section 12.7.3)."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with Fuel Weights for dual fuel units (Section 12.5.4, 12.5.5, 12.6.4) and dual fuel opportunity cost calculations (Section 12.7.8)."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with opportunity cost adder calculations (Section 12.6.7) and the averaged shadow price output from the IMM Opportunity Cost Calculator (Section 12.7.6)."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with the definition of opportunity cost as the shadow price corresponding to the binding environmental or operational limit (Section 12.7.1, 12.7.6)."
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text for opportunity cost calculations and operating cost development repeatedly refers to unit output, generation, and economic maximum/minimum across hours. An hourly dispatched output variable is consistent with these formulations."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The IMM Opportunity Cost Calculator and short-term/long-term methods involve commitment decisions, outage hours, start-up costs, minimum runtime, and online/offline operation. A binary commitment variable is therefore consistent with the rule text."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly references start-up costs, new starts, maximum daily/weekly starts, and start-up logic in the IMM calculator. A start-up decision variable is consistent with these rules."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Although the rule text emphasizes starts and runtime more than shutdowns, shutdown status is naturally part of commitment logic with minimum downtime and commitment transitions. This variable is consistent with the optimization structure implied by the text."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text uses fuel prices, heat rates, start fuel, and fuel consumption concepts throughout, including delivered fuel forecasts and startup fuel consumption rates. An hourly fuel consumption variable is consistent, while noting that it would be zero or not applicable for wind/solar and interpreted as charging energy cost for storage."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5, 12.6, and 12.7 explicitly require hourly generator bus LMP forecasts or unit-specific hourly forward LMPs. This parameter matches the rule text."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.5, 12.6.4, and 12.7.3 explicitly define daily generator-bus delivered fuel forecasts or forward delivered fuel prices. This parameter is directly supported by the rule text."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text supports heat rate inputs for thermal units and references seasonal or intra-month expected future heat rate, but it also explicitly states heat rates are not applicable for wind and solar and uses efficiency factor instead for batteries/flywheels. A generic single heat-rate parameter for all units is therefore only partially consistent unless restricted to applicable unit types and potentially indexed by season/day."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.6 and 12.6.5 explicitly include SO2, CO2, and NOx emission rates in lbs/MMBtu. This parameter is consistent with the rule text."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly includes futures prices for SO2, CO2, and NOx from Evolution Markets, converted from $/ton to $/lb. This parameter is consistent."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text includes VOM as an operating cost input, but the stated units are not uniform across all examples: some examples use $/MWh, others use $/hr or $/ESH. Representing this as one parameter with ambiguous units is only partially consistent unless unit-specific interpretation is clearly defined."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.6, 10.6, 11.6, 12.5.6, and 12.6.5 recognize maintenance cost or maintenance adder as an operating cost component. Expressing it as a unit parameter is consistent with the rule text."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.4 defines FMU and Sections 12.5.6 and 12.6.5 list FMU as an input to cost creation. This parameter is consistent with the rule text."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text repeatedly uses start-up costs in block margin calculations and notes special cases: wind startup cost is station service cost, solar start fuel and total fuel related costs are zero, and battery/flywheel start fuel and total fuel related costs are zero. A general startup cost parameter is consistent."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.5, 10.5, and 11.5 explicitly state no-load costs are zero for wind, solar, batteries, and flywheels. Attachment B also gives no-load cost formulations for conventional generators. This parameter is consistent."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text refers to economic minimum in market participant requirements and no-load cost calculations. This parameter is consistent."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly includes unit economic maximum as an input to margin calculations and as an operating parameter for the IMM calculator. This parameter is consistent."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.7, 12.6.6, and 12.7.9 explicitly use minimum run time restrictions. This parameter is consistent."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 lists minimum downtime among required operating parameters. This parameter is consistent with the rule text."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 explicitly lists maximum weekly starts and maximum daily starts as operating parameters. This parameter is consistent, though in implementation separate daily and weekly indices may be needed."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.2 and 12.7 describe environmental and operational limits restricting run hours or starts, and opportunity cost is based on the binding limit. A run-hour limit parameter is consistent."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 states the Fuel Cost Policy should include how the generator intends to account for Renewable Energy Credits and Production Tax Credits for wind units. A REC parameter is consistent."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 explicitly states the Fuel Cost Policy should include how wind generators account for PTCs. This parameter is consistent."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.1 defines efficiency factor exactly as the ratio of generation produced to electricity used to charge. This parameter is directly consistent with the rule text."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 11.2.2 says operating costs may include acids and lithium ion replacements, but the text does not define them as a single undifferentiated scalar in dollars without a time or energy basis. The parameter is directionally supported, but the mathematical expression lacks the cost basis needed for precise consistency."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 states the synchronized reserve cost for battery/flywheel resources shall be capped at the expected value of the penalty for failing to provide synchronized reserve, expressed in $/MWh. This parameter is consistent."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 defines Energy Storage Unit Losses as (Real-time bus LMP × Net energy consumed) / Regulation offer, where regulation offer is in MW. This parameter is consistent."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 explicitly uses net energy consumed when regulating as an input to Energy Storage Unit Losses. An hourly variable representing this quantity is consistent."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.1, 12.6.1, and 12.7.2 define basis differential as the average ratio of bus LMP to Western Hub LMP for peak/off-peak periods and by relevant month. This parameter is consistent."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.4, 12.5.5, and 12.7.3 define daily fuel volatility scalars as ratios of historical daily delivered fuel price to average monthly historical delivered fuel price. This parameter is consistent."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.4, 12.5.5, 12.6.4, and 12.7.8 explicitly reference fuel weights for dual-fuel units. This parameter is consistent."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text clearly supports an opportunity cost adder/component, but it describes the value as arising from average total margin of blocks or as a shadow price on a binding limit. The unit basis is not consistently stated in the text as a simple $/MWh scalar for all contexts; in the IMM method it is a shadow price tied to a one-hour equivalent decrease in the limit. Thus the parameter is only partially consistent as expressed."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 12.7 defines the shadow price as the marginal decrease in net revenue due to a one hour equivalent decrease in the binding environmental or operational limit, but it does not explicitly assign the unit '$/hour'. The concept is consistent, but the stated units are not clearly established in the rule text, so this is only partially consistent."
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched energy output of unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references unit dispatch and energy output throughout Sections 12.5-12.7, including economic maximum output and hourly margins, consistent with a continuous energy output variable."
+            },
+            {
+                "description": "Binary commitment status of unit u in hour t (1 if online, 0 if offline)",
+                "type": "binary variable",
+                "math_expression": "u_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in Section 12.7.9 discusses committing the unit (on/off decisions), which is consistent with a binary commitment status variable."
+            },
+            {
+                "description": "Binary start-up decision variable for unit u in hour t (1 if unit starts up at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "v_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references start-up costs and start decisions in Sections 12.5.7, 12.6.6, and 12.7.9, consistent with a binary start-up decision variable."
+            },
+            {
+                "description": "Binary shut-down decision variable for unit u in hour t (1 if unit shuts down at beginning of hour t, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "w_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text discusses unit commitment and dispatch decisions including shutdowns (e.g., outage hours set to unavailable in Section 12.5.7), consistent with a binary shut-down variable."
+            },
+            {
+                "description": "Fuel consumption of unit u in hour t (MMBtu)",
+                "type": "continuous variable",
+                "math_expression": "F_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in Sections 12.5.6 and 12.6.5 references heat input and fuel consumption calculations using heat rates and output levels, consistent with a continuous fuel consumption variable in MMBtu."
+            },
+            {
+                "description": "Hourly forecasted bus LMP for unit u in hour t ($/MWh)",
+                "type": "parameter",
+                "math_expression": "P_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.2 explicitly describes unit-specific hourly forward LMPs based on futures prices and basis differentials, and Sections 12.5.7 and 12.6.6 use hourly forecasted bus LMPs to calculate margins, consistent with this parameter."
+            },
+            {
+                "description": "Forward delivered fuel price for unit u for day d ($/MMBtu)",
+                "type": "parameter",
+                "math_expression": "P^{fuel}_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.5, 12.6.4, and 12.7.3 describe daily forward delivered fuel prices used in cost calculations, consistent with this parameter."
+            },
+            {
+                "description": "Heat rate of unit u (MMBtu/MWh), possibly seasonal (May-September/October-April) or intra-month",
+                "type": "parameter",
+                "math_expression": "HR_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.5.6 references 'expected future full load seasonal (May-September/October-April) heat rate' and Section 12.6.5 references 'expected future full heat rate intra-month', consistent with this parameter description."
+            },
+            {
+                "description": "Emission rate of unit u for emission type e (lbs/MMBtu)",
+                "type": "parameter",
+                "math_expression": "ER_{u,e}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.6 and 12.6.5 explicitly list 'Unit SO2, CO2 and NOx Emission Rates (lbs/MMBtu)' as inputs, consistent with this parameter."
+            },
+            {
+                "description": "Futures price for emission allowance for emission type e ($/ton, converted to $/lb)",
+                "type": "parameter",
+                "math_expression": "P^{allowance}_e",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.6 and 12.6.5 reference 'Futures prices for SO2, CO2 and NOx from Evolution Markets ($/ton) modified to $/lb', consistent with this parameter."
+            },
+            {
+                "description": "Variable O&M (VOM) cost for unit u ($/MWh or $/hr as applicable)",
+                "type": "parameter",
+                "math_expression": "C^{vom}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.6, 12.6.5, and 12.7.4 reference VOM costs as inputs to unit cost calculations, and Attachment B examples show VOM in both $/MMBtu and $/ESH ($/hr), consistent with this parameter."
+            },
+            {
+                "description": "Maintenance adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{maint}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.6 and 12.6.5 list 'Maintenance Adder' as an input to unit cost calculations, consistent with this parameter."
+            },
+            {
+                "description": "Frequently mitigated unit (FMU) adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{fmu}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.4 defines FMU as a unit offer-capped for more than a defined proportion of run hours, permitted a defined adder to cost-based offers. Sections 12.5.6 and 12.6.5 list FMU as an input, consistent with this parameter."
+            },
+            {
+                "description": "Start-up cost for unit u ($)",
+                "type": "parameter",
+                "math_expression": "C^{start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.7, 12.6.6, and 12.7.9 reference unit-specific start-up costs as inputs to margin and dispatch cost calculations. Section 9.4 defines wind unit start-up cost as station service cost, and Sections 11.4 and 10.4 set start-up fuel costs to zero for batteries/flywheels and solar units, consistent with this parameter."
+            },
+            {
+                "description": "No-load cost for unit u ($/hr) (zero for wind, solar, batteries, flywheels)",
+                "type": "parameter",
+                "math_expression": "C^{nl}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.5 states wind units do not have no-load costs, Section 10.5 states solar units do not have no-load costs, and Section 11.5 states battery and flywheel no-load costs are equal to zero. Attachment B provides no-load cost calculation examples, consistent with this parameter."
+            },
+            {
+                "description": "Economic minimum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_min}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 lists 'Economic Minimum' as an operating parameter required for the Opportunity Cost Calculator, and Attachment B references economic minimum in cost curve development, consistent with this parameter."
+            },
+            {
+                "description": "Economic maximum output of unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{eco_max}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.7, 12.6.6, and 12.7.7 reference 'unit economic maximum' as an input to margin calculations and operating parameters, consistent with this parameter."
+            },
+            {
+                "description": "Minimum run time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_on}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.7, 12.6.6, 12.7.7, and 12.7.9 explicitly reference unit-specific minimum runtime as an input parameter for block margin calculations and commitment decisions, consistent with this parameter."
+            },
+            {
+                "description": "Minimum down time of unit u (hours)",
+                "type": "parameter",
+                "math_expression": "T^{min_off}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 lists 'minimum downtime' as an operating parameter required for the Opportunity Cost Calculator, consistent with this parameter."
+            },
+            {
+                "description": "Maximum number of starts per day or week for unit u",
+                "type": "parameter",
+                "math_expression": "N^{max_start}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.7 lists 'maximum weekly starts, maximum daily starts' as operating parameters required for the Opportunity Cost Calculator, consistent with this parameter."
+            },
+            {
+                "description": "Environmental or operational run-hour limit for unit u (hours per compliance period)",
+                "type": "parameter",
+                "math_expression": "H^{max_run}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.8, 12.6.7, 12.7.1, and 12.7.6 reference the binding environmental or operational run-hour limit as the constraint driving opportunity cost calculations, consistent with this parameter."
+            },
+            {
+                "description": "Renewable Energy Credit (REC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "REC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 states that the Fuel Cost Policy for wind units should include how the generator intends to account for Renewable Energy Credits (RECs), consistent with this parameter."
+            },
+            {
+                "description": "Production Tax Credit (PTC) value for wind unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "PTC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.2 states that the Fuel Cost Policy for wind units should include how the generator intends to account for Production Tax Credits (PTCs), consistent with this parameter."
+            },
+            {
+                "description": "Efficiency factor for battery or flywheel unit u (ratio of generation produced to electricity used to charge)",
+                "type": "parameter",
+                "math_expression": "η_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.1 defines the efficiency factor as 'the ratio of generation produced to the amount of electricity used to charge' for batteries and flywheels, consistent with this parameter."
+            },
+            {
+                "description": "Operating costs for batteries and flywheels (e.g., acids, lithium ion replacements) ($)",
+                "type": "parameter",
+                "math_expression": "C^{op_ess}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.2.2 states that operating costs for batteries and flywheels may include acids and lithium ion replacements, consistent with this parameter."
+            },
+            {
+                "description": "Synchronized reserve penalty cap for battery or flywheel unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "C^{sync}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 states that the cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve, consistent with this parameter."
+            },
+            {
+                "description": "Regulation offer for battery or flywheel unit u (MW)",
+                "type": "parameter",
+                "math_expression": "Q^{reg,offer}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 defines Energy Storage Unit Losses using the regulation offer (MW) as a denominator in the formula: Energy Storage Unit Losses = (Real-time bus LMP * Net energy consumed) / Regulation offer, consistent with this parameter."
+            },
+            {
+                "description": "Net energy consumed when regulating for battery or flywheel unit u in hour t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{net,reg}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 defines Energy Storage Unit Losses using 'net energy consumed (MWh) when regulating' as a component of the formula, consistent with this continuous variable."
+            },
+            {
+                "description": "Historical basis differential ratio for unit u for month m and peak/off-peak classification p (ratio of bus LMP to Western Hub LMP)",
+                "type": "parameter",
+                "math_expression": "α_{u,m,p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.1, 12.6.1, and 12.7.2 describe the basis differential as the average ratio of hourly bus LMP to hourly Western Hub LMP for peak and off-peak hours by month, consistent with this parameter."
+            },
+            {
+                "description": "Historical daily fuel volatility scalar for unit u for day d",
+                "type": "parameter",
+                "math_expression": "σ_{u,d}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.4, 12.5.5, and 12.7.3 describe daily fuel volatility scalars computed as the ratio of historical daily delivered fuel price to the average monthly historical delivered fuel price, consistent with this parameter."
+            },
+            {
+                "description": "Fuel weight for dual-fuel unit u for fuel type f",
+                "type": "parameter",
+                "math_expression": "ω_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.4, 12.5.5, 12.6.4, and 12.7.8 reference fuel weights for dual-fuel units, where daily delivered fuel prices are multiplied by their respective weights and added together, consistent with this parameter."
+            },
+            {
+                "description": "Opportunity cost adder for unit u ($/MWh)",
+                "type": "parameter",
+                "math_expression": "λ^{opp}_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.8, 12.6.7, and 12.7.6 describe the opportunity cost adder as the averaged opportunity cost component available to the generator, consistent with this parameter."
+            },
+            {
+                "description": "Shadow price corresponding to the binding environmental or operational limit for unit u ($/hour)",
+                "type": "parameter",
+                "math_expression": "μ^{limit}_u",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 12.7.6 defines the shadow price as 'the marginal decrease in the net revenue due to a one hour equivalent decrease in the binding environmental or operational limit', which is expressed in units of $/MWh (net revenue per MWh of foregone generation) rather than $/hour. The rule text describes it as a value per unit of the binding limit (one hour equivalent), making the unit $/MWh more appropriate than $/hour as stated in the math expression description."
+            }
+        ]
+    }
+}

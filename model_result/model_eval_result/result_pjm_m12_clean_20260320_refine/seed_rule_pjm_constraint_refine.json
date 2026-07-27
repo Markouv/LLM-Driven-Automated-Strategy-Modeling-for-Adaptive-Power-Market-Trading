@@ -1,0 +1,259 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "A regulation resource must achieve two consecutive test scores of 75% or higher to obtain initial regulation qualification, either via 1 self-administered + 1 PJM-administered test or 2 PJM-administered tests",
+            "type": "inequality",
+            "math_expression": "$I^{reg\\_qual}_{g,t} \\geq \\mathbf{1}\\left( \\exists t_1 < t_2 \\leq t: s^{test}_{g,k_{self},t_1} \\geq 0.75 \\land s^{test}_{g,k_{PJM},t_2} \\geq 0.75 \\right) \\lor \\mathbf{1}\\left( \\exists t_1 < t_2 \\leq t: s^{test}_{g,k_{PJM},t_1} \\geq 0.75 \\land s^{test}_{g,k_{PJM},t_2} \\geq 0.75 \\right)$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "A regulation resource is disqualified from offering into the regulation market when its rolling historical performance score falls below 40%",
+            "type": "inequality",
+            "math_expression": "$I^{reg\\_qual}_{g,t} \\leq \\mathbf{1}\\left( \\phi^{roll}_{g,t} \\geq 0.4 \\right)$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": [
+                {
+                    "description": "A disqualified regulation resource re-qualifies if it passes one regulation certification test with a score of 75% or higher, and upon re-qualification, its new historical performance rolling average uses the weighted average of the re-qualification test score and actual interval performance scores for the first 200 intervals after re-qualification, with no prior performance intervals included in the new rolling average",
+                    "type": "inequality and logic",
+                    "math_expression": "1. Re-qualification status: $I^{reg\\_qual}_{g,t} = 1$ if $\\exists t' \\leq t: I^{reg\\_qual}_{g,t'-1}=0 \\land s^{test}_{g,t'} \\geq 0.75$, where $s^{test}_{g,t'}$ is the re-qualification test score of resource $g$ at time $t'$\n2. Initial rolling average proxy (for first 200 30-minute intervals after re-qualification): $\\phi^{roll}_{g,t} = \\frac{X \\times s^{test}_{g,t'} + Y \\times \\bar{s}^{actual}_{g,t}}{100}$, where $Y$ is the number of actual performance intervals completed since re-qualification, $X = 200 - Y$, and $\\bar{s}^{actual}_{g,t}$ is the average of actual interval performance scores for resource $g$ since re-qualification; after 200 intervals, $\\phi^{roll}_{g,t}$ is the rolling average of the latest 200 actual interval performance scores, with no intervals from before re-qualification included"
+                }
+            ]
+        },
+        {
+            "description": "One PJM-administered regulation certification test with score ≥75% is required to increase the regulation capability of an already qualified resource",
+            "type": "inequality",
+            "math_expression": "$Q^{reg, bid}_{g,t} \\leq Q^{reg, cap}_{old,g} + (Q^{reg, cap}_{new,g} - Q^{reg, cap}_{old,g}) \\cdot \\mathbf{1}\\left( \\exists t' \\leq t: s^{test}_{g,k_{inc},t'} \\geq 0.75 \\right)$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation resources that change ownership (signal path change) require one successful PJM-administered re-test to maintain regulation qualification",
+            "type": "inequality",
+            "math_expression": "$I^{reg\\_qual}_{g,t} \\leq \\mathbf{1}\\left( \\text{no ownership change since last re-test} \\lor \\exists t' \\leq t: s^{test}_{g,k_{signal},t'} \\geq 0.75 \\right)$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation resources with control system (EMS/GMS) changes (signal path change) require testing per mutual agreement with PJM to verify regulation capability",
+            "type": "inequality",
+            "math_expression": "$I^{reg\\_qual}_{g,t} \\leq \\mathbf{1}\\left( \\text{no control system change since last re-test} \\lor \\exists t' \\leq t: s^{test}_{g,k_{signal},t'} \\geq 0.75 \\land \\text{PJM approval received} \\right)$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The regulation range of a resource must be at least twice the assigned regulation capacity (AReg), with symmetric capability to raise and lower output by the full assigned AReg from the setpoint",
+            "type": "inequality",
+            "math_expression": "$Q^{max}_{g} - Q^{min}_{g} \\geq 2 \\cdot Q^{AReg}_{g,t}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "When providing regulation service, a resource's energy dispatch range is reduced by the assigned regulation capacity: upper limit = resource regulation maximum - AReg, lower limit = resource regulation minimum + AReg",
+            "type": "inequality",
+            "math_expression": "$Q^{min}_{g} + Q^{AReg}_{g,t} \\leq \\frac{1}{|S|} \\sum_{s \\in S} Q_{g,t,s} \\leq Q^{max}_{g} - Q^{AReg}_{g,t}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": [
+                {
+                    "description": "Regulation resources must follow their submitted ramp rates when responding to the regulation control signal, and must achieve their full bid regulation capability within 5 minutes of a required change",
+                    "type": "inequality",
+                    "math_expression": "\\begin{align} &\\left| Q^{reg\\_resp}_{g,t,s} - Q^{reg\\_resp}_{g,t,s-\\Delta s} \\right| \\leq R^{up/down}_{g} \\cdot \\Delta s \\quad \\forall s, \\Delta s > 0 \\\\ &\\left| Q^{reg\\_resp}_{g,t,s} - Q^{reg\\_bid}_{g,t} \\right| = 0 \\quad \\forall s \\geq 30 \\text{ (where } s=0 \\text{ is the time of signal change, 5 minutes = 30 10-second intervals)} \\end{align}"
+                }
+            ]
+        },
+        {
+            "description": "Regulation performance score for each interval is calculated as 1 minus the average of the absolute value of the per-sample normalized error, where per-sample error is the absolute difference between the resource's 10-second response (with 10-second latency allowance) and the 10-second regulation signal, divided by the weighted sum of 0.5 times the interval average absolute regulation signal and 0.5 times the assigned regulation megawatt (AReg) for the resource",
+            "type": "equality",
+            "math_expression": "$\\phi_{g,t} = 1 - \\frac{1}{|S|} \\sum_{s \\in S} \\left| \\frac{ \\left| Q^{reg\\_resp}_{g,t,s} - R^{signal}_{g,t,s-1} \\right| }{ 0.5 \\cdot \\left( \\frac{1}{|S|} \\sum_{s' \\in S} \\left| R^{signal}_{g,t,s'} \\right| \\right) + 0.5 \\cdot Q^{AReg}_{g,t} } \\right|$"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "Performance scoring for regulation assignments begins 10 minutes after PJM Dispatch logs the resource as providing regulation service; no performance score is calculated for the 10-minute period immediately following the logged start time of the regulation assignment",
+                "type": "inequality",
+                "math_expression": "For a regulation resource $g$ with logged assignment start time $t_{\\text{start,g}}$: $\\nexists \\; s_{g,t} \\quad \\forall t \\in [t_{\\text{start,g}}, t_{\\text{start,g}} + 10\\text{min}]$, where $s_{g,t}$ is the interval performance score for resource $g$ at time $t$"
+            }
+        },
+        {
+            "description": "Self de-assignment of regulation results in a zero performance score for the remainder of the commitment period",
+            "type": "equality",
+            "math_expression": "$\\phi_{g,t} = 0 \\quad \\forall t \\geq t_{deassign} \\text{ during the same commitment period}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "For intervals with less than 15 contiguous minutes of valid performance data, the historical performance score is used as the interval performance score",
+            "type": "equality",
+            "math_expression": "$\\phi_{g,t} = \\phi^{roll}_{g,t-1} \\quad \\text{if number of valid data points in } t < 90$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The historical regulation performance score is a rolling average of interval performance scores for the last 200 30-minute operating intervals, or a weighted average of qualification test scores and actual interval scores for new/re-qualified resources",
+            "type": "equality",
+            "math_expression": "$\\phi^{roll}_{g,t} = \\begin{cases} \\frac{1}{\\min(200, t)} \\sum_{\\tau = 1}^{\\min(200, t)} \\phi_{g,\\tau} & \\text{if no recent re-qualification} \\\\ w_{test} s^{test}_{g,k,t'} + (1-w_{test}) \\frac{1}{t-t'} \\sum_{\\tau = t'+1}^{t} \\phi_{g,\\tau} & \\text{if re-qualified at } t' \\end{cases}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Market Sellers must comply with PJM's regulation control signals and operate regulating resources as close to desired output levels as practical, consistent with Good Utility Practice",
+            "type": "inequality",
+            "math_expression": "$\\left| Q^{reg\\_resp}_{g,t,s} - R^{signal}_{g,t,s} \\cdot Q^{AReg}_{g,t} \\right| \\leq \\epsilon_{reg} \\quad \\forall g,t,s$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "For each primary frequency response event e where the system frequency f_e deviates outside the generator g's governor deadband DB_g, the actual primary frequency response ΔQ^{freq}_{g,e} of generator g must meet at least 50% of the expected response (calculated using the generator's available frequency responsive capacity Q^{avail}_{g,e} at event time, droop D_g, and the event frequency f_e, relative to the nominal frequency of 60 Hz) when averaged over at least 3 applicable events for the generator, consistent with NERC Standard BAL-003-1 requirements.",
+            "type": "inequality",
+            "math_expression": "$\\frac{1}{|E_g|} \\sum_{e \\in E_g} \\frac{ \\Delta Q^{freq}_{g,e} }{ Q^{avail}_{g,e} \\cdot |60 - f_e| / (D_g \\cdot 60) } \\geq 0.5$ where $E_g$ is the set of at least 3 applicable frequency events for generator g where $|60 - f_e| > DB_g$, $Q^{avail}_{g,e}$ is the available frequency responsive capacity of generator g at event e, $D_g$ is the droop setting of generator g, $DB_g$ is the governor deadband of generator g, $f_e$ is the system frequency during event e, and $\\Delta Q^{freq}_{g,e}$ is the actual primary frequency response of generator g during event e."
+        },
+        {
+            "description": "Primary frequency response performance evaluation excludes nuclear generation, offline units, units with no headroom/footroom, regulation-assigned units, and units with active governor outage eDART tickets",
+            "type": "inequality",
+            "math_expression": "$F^{perf}_{g,e} \\text{ is not evaluated if } g \\in \\text{nuclear} \\lor u_{g,t_e}=0 \\lor Q_{g,t_e}=Q^{min/max}_g \\lor Q^{AReg}_{g,t_e}>0 \\lor \\text{governor outage active for } g$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "A resource is considered frequency responsive if its average performance across at least 3 applicable frequency events is 50% or higher",
+            "type": "inequality",
+            "math_expression": "$I^{freq\\_qual}_{g} = \\mathbf{1}\\left( |E_g| \\geq 3 \\land \\frac{1}{|E_g|} \\sum_{e \\in E_g} F^{perf}_{g,e} \\geq 0.5 \\right)$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resource owners must load the requested percentage of synchronized and non-synchronized reserves immediately after receiving PJM's event signal, without regard to price, until directed to discontinue",
+            "type": "inequality",
+            "math_expression": "$Q^{sync\\_res\\_resp}_{g,t} \\geq Q^{sync\\_res, clear}_{g,t} \\cdot r^{call}_{t} \\quad \\forall t \\text{ during reserve event}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation-providing resources may only supply synchronized reserves to the extent they can quickly resume accurate regulation control after the reserve event",
+            "type": "inequality",
+            "math_expression": "$Q^{sync\\_res, bid}_{g,t} \\leq Q^{max}_g - Q_{g,t,base} - Q^{AReg}_{g,t} - Q^{reserve\\_headroom}_{g}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resources in the real-time energy market may not submit an Economic Minimum that exceeds the greater of their physical minimum operating level or Capacity Interconnection Rights (CIR)",
+            "type": "inequality",
+            "math_expression": "$Q^{eco\\_min, bid}_{g,t} \\leq \\max(Q^{min}_g, CIR_g)$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Intermittent/hybrid resources with only solar, wind, and/or battery components must set their emergency minimum output to 0; hybrid resources with non-inverter components must set emergency minimum at or below the non-inverter component's Economic Minimum",
+            "type": "inequality",
+            "math_expression": "$Q^{emerg\\_min}_{g} \\leq \\begin{cases} 0 & g \\in \\text{inverter-only} \\\\ Q^{eco\\_min}_{non-inv,g} & g \\in \\text{hybrid with non-inverter} \\end{cases}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Hybrid resource output must achieve its dispatch point within 5 minutes or consistent with its bid ramp rate; PJM must be notified if response time exceeds 5 minutes",
+            "type": "inequality",
+            "math_expression": "$\\left| Q_{g,t,s} - Q^{dispatch}_{g,t} \\right| \\leq \\epsilon \\quad \\forall s \\geq s_{dispatch} + 30 \\text{ (5 minutes) or per ramp rate } R^{up/down}_g$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Intermittent resource curtailment must be achieved within 15 minutes or consistent with its bid ramp rate; PJM must be notified if curtailment exceeds 15 minutes",
+            "type": "inequality",
+            "math_expression": "$Q_{g,t,s} \\leq Q^{curtail}_{g,t} + \\epsilon \\quad \\forall s \\geq s_{curtail} + 90 \\text{ (15 minutes) or per ramp rate } R^{down}_g$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Generators must honor dispatch basepoints based on communicated stability limitations and follow PJM dispatch instructions",
+            "type": "inequality",
+            "math_expression": "$Q^{base}_{g,t} - \\Delta Q^{stability}_{g} \\leq \\frac{1}{|S|} \\sum_{s \\in S} Q_{g,t,s} \\leq Q^{base}_{g,t} + \\Delta Q^{stability}_{g}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Pseudo-tie resources must offer at least their RPM/FRR ICAP committed capacity into the day-ahead market",
+            "type": "inequality",
+            "math_expression": "$Q^{DA, bid}_{g,t} \\geq ICAP^{committed}_{g}$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Dynamic schedule resources are not eligible to offer regulation, contingency reserves, or capacity performance products",
+            "type": "inequality",
+            "math_expression": "$Q^{reg, bid}_{g,t} = Q^{sync\\_res, bid}_{g,t} = Q^{non\\_sync\\_res, bid}_{g,t} = Q^{CP, bid}_{g,t} = 0 \\quad \\forall g \\in \\text{dynamic schedule resources}$",
+            "evaluation_label": "Consistent"
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "Generator energy output in each interval must be between the resource's minimum and maximum technical output limits when online, and 0 when offline",
+            "type": "inequality",
+            "math_expression": "$u_{g,t} \\cdot Q^{min}_g \\leq Q_{g,t,s} \\leq u_{g,t} \\cdot Q^{max}_g \\quad \\forall g,t,s$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The change in generator output between adjacent 10-second sampling intervals must not exceed the unit's upward and downward ramp rate limits",
+            "type": "inequality",
+            "math_expression": "$-R^{down}_g \\leq Q_{g,t,s} - Q_{g,t,s-1} \\leq R^{up}_g \\quad \\forall g,t,s>1$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Generator must remain online for at least the minimum continuous operating time after a start-up, and offline for at least the minimum downtime after a shut-down",
+            "type": "inequality",
+            "math_expression": "$\\sum_{\\tau = t}^{t + T^{on}_g - 1} v_{g,\\tau} \\leq u_{g,t} \\quad \\forall t; \\quad \\sum_{\\tau = t}^{t + T^{off}_g - 1} w_{g,\\tau} \\leq 1 - u_{g,t} \\quad \\forall t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "All market offer volumes (energy, regulation, reserves) must be non-negative",
+            "type": "inequality",
+            "math_expression": "$Q^{DA, bid}_{g,t}, Q^{reg, bid}_{g,t}, Q^{sync\\_res, bid}_{g,t}, Q^{non\\_sync\\_res, bid}_{g,t}, Q^{sec\\_res, bid}_{g,t} \\geq 0 \\quad \\forall g,t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The sum of energy output, allocated regulation response, and reserve response of a generator in any interval must not exceed its maximum technical output, and must not be lower than its minimum technical output when online",
+            "type": "inequality",
+            "math_expression": "$Q^{min}_g \\cdot u_{g,t} \\leq Q_{g,t,s} + Q^{reg\\_resp}_{g,t,s} + Q^{sync\\_res\\_resp}_{g,t} \\leq Q^{max}_g \\cdot u_{g,t} \\quad \\forall g,t,s$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The regulation performance score of a resource in any interval must be between 0 and 1",
+            "type": "inequality",
+            "math_expression": "$0 \\leq \\phi_{g,t} \\leq 1 \\quad \\forall g,t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "A generator may only offer into the regulation market if it holds valid regulation qualification status for the relevant interval",
+            "type": "inequality",
+            "math_expression": "$Q^{reg, bid}_{g,t} \\leq I^{reg\\_qual}_{g,t} \\cdot Q^{reg, cap}_{g} \\quad \\forall g,t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Only one PJM-administered regulation test may be performed on a single resource per day; up to three self-administered regulation tests may be performed per resource per day",
+            "type": "inequality",
+            "math_expression": "$\\sum_{t \\in \\text{day } d} x^{test}_{g,k_{PJM},t} \\leq 1; \\quad \\sum_{t \\in \\text{day } d} x^{test}_{g,k_{self},t} \\leq 3 \\quad \\forall g,d$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "During a regulation qualification test, the generator's base loading must remain constant for the full 40-minute test duration",
+            "type": "equality",
+            "math_expression": "$Q_{g,t',s} = Q^{base}_{g} \\quad \\forall t',s \\in \\text{test window of } g$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resource owners must notify PJM Performance Compliance Department at least 24 hours in advance, and PJM Dispatch at least 60 minutes in advance, of any scheduled regulation qualification test",
+            "type": "inequality",
+            "math_expression": "$t_{test} - t_{notify\\_PCD} \\geq 48; \\quad t_{test} - t_{notify\\_dispatch} \\geq 2$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "All resources in the same regulation fleet must be set unavailable in the regulation market during a PJM-administered regulation test",
+            "type": "equality",
+            "math_expression": "$Q^{reg, bid}_{g',t} = 0 \\quad \\forall g' \\in \\text{fleet of } g, t \\in \\text{test window of } g$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The self-scheduled regulation volume of a resource may not exceed its qualified regulation capability",
+            "type": "inequality",
+            "math_expression": "$Q^{reg, self\\_sched}_{g,t} \\leq I^{reg\\_qual}_{g,t} \\cdot Q^{reg, cap}_{g} \\quad \\forall g,t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": [
+                {
+                    "description": "When the frequency is below the governor deadband during a frequency event, the generator's actual primary frequency response (adjusted for pre-event ramping) must align with the expected response calculated using the available frequency responsive capacity, droop setting, and frequency deviation from 60 Hz, within an allowable tolerance.",
+                    "type": "inequality",
+                    "math_expression": "$\\left| Q^{actual}_{g,e} - Q^{freq,cap}_{g,e} \\cdot \\frac{60.0 - f_e}{D_g \\times 60.0} \\right| \\leq \\epsilon_{freq} \\quad \\forall e \\text{ where } f_e < 60.0 - DB_g$"
+                },
+                {
+                    "description": "When the frequency is above the governor deadband during a frequency event, the generator's actual primary frequency response (adjusted for pre-event ramping) must align with the expected response calculated using the available frequency responsive capacity, droop setting, and frequency deviation from 60 Hz, within an allowable tolerance.",
+                    "type": "inequality",
+                    "math_expression": "$\\left| Q^{actual}_{g,e} - Q^{freq,cap}_{g,e} \\cdot \\frac{f_e - 60.0}{D_g \\times 60.0} \\right| \\leq \\epsilon_{freq} \\quad \\forall e \\text{ where } f_e > 60.0 + DB_g$"
+                }
+            ]
+        }
+    ]
+}

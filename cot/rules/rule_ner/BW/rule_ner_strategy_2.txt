@@ -1,0 +1,451 @@
+1. **Symbol Definitions**
+
+## 1.1 Sets and indices
+
+### Sets
+- $\mathcal I$: set of thermal units.
+- $\mathcal T$: set of dispatch intervals in the planning horizon.
+- $\mathcal Q$: set of FCAS bid quantity blocks.
+- $\mathcal F$: set of FCAS services.
+- $\mathcal F^{raise}\subseteq \mathcal F$: set of raise FCAS services.
+- $\mathcal F^{lower}\subseteq \mathcal F$: set of lower FCAS services.
+- $\mathcal P$: set of piecewise-linear cost segments.
+- $\Omega$: set of recourse-evaluation scenarios, with recommended instance
+  $\Omega=\{\text{forecast},\text{actual},P10,P50,P90\}$.
+
+### Indices
+- $i\in\mathcal I$: unit index.
+- $t\in\mathcal T$: interval index, with optimization over $t=\tau,\dots,48$.
+- $q\in\mathcal Q$: FCAS quantity block index.
+- $f\in\mathcal F$: FCAS service index.
+- $p\in\mathcal P$: piecewise-linear segment index.
+- $k$: breakpoint index for the piecewise-linear variable-cost representation.
+- $\omega\in\Omega$: scenario index for recourse attribution.
+- $\tau$: current rolling-horizon decision epoch.
+
+---
+
+## 1.2 Optimization variables
+
+### A. Master rolling-horizon MIP decision variables
+
+- $Q^E_{i,t}\ge 0$: energy dispatch of unit $i$ in interval $t$.
+- $Q^{self}_{i,t}\ge 0$: self-dispatch/internal dispatch quantity of unit $i$ in interval $t$.
+- $Q^{AS}_{i,t,f}\ge 0$: enabled FCAS quantity of service $f$ for unit $i$ in interval $t$.
+- $C^{var,PWL}_{i,t}$: variable operating cost of unit $i$ in interval $t$ represented by a piecewise-linear function.
+- $s^{en,lb}_{i,t,f}\ge 0$: slack for the lower FCAS enablement-energy linkage for unit $i$, interval $t$, service $f$.
+- $s^{en,ub}_{i,t,f}\ge 0$: slack for the upper FCAS enablement-energy linkage for unit $i$, interval $t$, service $f$.
+- $r^{up,slack}_{i,t}\ge 0$: ramp-up recourse slack for unit $i$ in interval $t$.
+- $r^{dn,slack}_{i,t}\ge 0$: ramp-down recourse slack for unit $i$ in interval $t$.
+- $u_{i,t}\in\{0,1\}$: commitment status of unit $i$ in interval $t$.
+- $v_{i,t}\in\{0,1\}$: startup indicator of unit $i$ in interval $t$.
+- $w_{i,t}\in\{0,1\}$: shutdown indicator of unit $i$ in interval $t$.
+- $q^{AS}_{i,t,q,f}\in\mathbb Z_+$: FCAS block-selection/quantity variable for unit $i$, interval $t$, block $q$, service $f$.
+- $z_{i,t,f}\in\{0,1\}$: FCAS activation binary for unit $i$, interval $t$, service $f$.
+
+### B. Recourse attribution variables
+
+For each $\omega\in\Omega$:
+
+- $Q^{E,\omega}_{i,t}\ge 0$: scenario-specific recourse energy dispatch.
+- $Q^{AS,\omega}_{i,t,f}\ge 0$: scenario-specific recourse FCAS enablement.
+- $s^{en,lb,\omega}_{i,t,f}\ge 0$: scenario-specific lower enablement slack.
+- $s^{en,ub,\omega}_{i,t,f}\ge 0$: scenario-specific upper enablement slack.
+- $r^{up,\omega}_{i,t}\ge 0$: scenario-specific ramp-up slack.
+- $r^{dn,\omega}_{i,t}\ge 0$: scenario-specific ramp-down slack.
+- $d^{+,\omega}_{i,t}\ge 0$: positive deviation of recourse energy from master energy dispatch.
+- $d^{-,\omega}_{i,t}\ge 0$: negative deviation of recourse energy from master energy dispatch.
+
+In the recourse model, commitment variables are fixed to master values and are therefore not recourse decisions:
+- $u_{i,t}=u^M_{i,t}$,
+- $v_{i,t}=v^M_{i,t}$,
+- $w_{i,t}=w^M_{i,t}$,
+- optionally $z_{i,t,f}=z^M_{i,t,f}$.
+
+---
+
+## 1.3 Intermediate variables / auxiliary expressions
+
+### Energy valuation expressions
+
+- $P^E_{t,\text{base}}$: affine-corrected base energy valuation for interval $t$,
+  $
+  P^E_{t,\text{base}}=\hat P_t^E+\beta^{E,*}-\lambda^{E,*}\sigma_t^E-m^{E,*}
+  $
+  Economic meaning: a conservatively adjusted internal valuation of energy that corrects the point forecast for forecast uncertainty and bias.
+
+- $\tilde P_t^E$: final internal energy valuation used in the master objective,
+  $
+  \tilde P_t^E=
+  \begin{cases}
+  \gamma^E P^E_{t,\text{base}}, & g^E\in\{\text{GOOD},\text{NORMAL}\}\\[1mm]
+  \eta^{rule}P_t^{rule}, & g^E=\text{INVALID}
+  \end{cases}
+  $
+  Economic meaning: the effective per-MWh internal value of energy used for dispatch and commitment decisions, with regime switching when forecast quality is invalid.
+
+### Unchanged auxiliary expressions
+
+- $\overline Q_i^{E,eff}=(1-\rho_i^{cap})\overline Q_i^E$:
+  effective derated maximum energy capacity.
+- $\overline R_i^{up,eff}=(1-\rho_i^{up})R_i^{up}\cdot 30$:
+  effective upward ramp capability over the relevant interval.
+- $\overline R_i^{dn,eff}=(1-\rho_i^{dn})R_i^{dn}\cdot 30$:
+  effective downward ramp capability over the relevant interval.
+- $Q^{en,max,eff}_{i,f}=Q^{en,max}_{i,f}-m^{en}_{i,f}$:
+  effective upper energy threshold for FCAS feasibility after margin adjustment.
+- $Q^{AS}_{i,t,f}=\sum_{q\in\mathcal Q} q^{AS}_{i,t,q,f}$:
+  FCAS quantity aggregation across quantity blocks.
+- $C^{var,PWL}_{i,t}=\text{PWL}(Q^E_{i,t};\{x_i^k,y_i^k\}_{k=0}^K)$:
+  piecewise-linear variable cost as a function of energy dispatch.
+- $C^{var,PWL,\omega}_{i,t}=\text{PWL}(Q^{E,\omega}_{i,t};\{x_i^k,y_i^k\}_{k=0}^K)$:
+  scenario-specific piecewise-linear variable cost.
+- $M^{AS}_{i,f}$: FCAS big-$M$ constant as originally defined.
+
+### Recourse deviation expression
+
+For each $\omega\in\Omega$:
+- $
+  Q^{E,\omega}_{i,t}-Q^{E,M}_{i,t}=d^{+,\omega}_{i,t}-d^{-,\omega}_{i,t}
+  $
+  Economic meaning: decomposes the absolute change in recourse energy dispatch relative to the master solution into positive and negative components so that an $\ell_1$ deviation penalty can be imposed linearly.
+
+---
+
+## 1.4 Known parameters
+
+### Energy-valuation parameters
+- $\hat P_t^E$: point forecast of energy price in interval $t$.
+- $g^E$: energy-forecast quality label.
+- $\gamma^E\in[0,1]$: reliability gate applied when $g^E\in\{\text{GOOD},\text{NORMAL}\}$.
+- $\sigma_t^E$: interval-specific forecast uncertainty measure.
+- $P_t^{rule}$: conservative fallback energy valuation in interval $t$ when forecast quality is invalid.
+- $\eta^{rule}\in[0,1]$: scaling coefficient on the fallback valuation.
+- $\beta^{E,*}$: revised affine intercept.
+- $\lambda^{E,*}$: revised uncertainty-loading coefficient.
+- $m^{E,*}$: revised conservative energy margin.
+
+Recommended initial calibration:
+- $\beta^{E,*}=0$,
+- $\lambda^{E,*}=1.0$,
+- $m^{E,*}=70.0$,
+- $\eta^{rule}=0.35$.
+
+### Market, technical, and cost parameters
+- $\Delta t$: interval duration.
+- $LF_i$: loss factor for unit $i$.
+- $R_i^{up},R_i^{dn}$: upward/downward ramp-rate parameters.
+- $\rho_i^{up},\rho_i^{dn},\rho_i^{cap}$: derating factors.
+- $\underline Q_i^E,\overline Q_i^E$: minimum and maximum energy output limits.
+- $MUT_i, MDT_i$: minimum up-time and minimum down-time.
+- $u_{i,0}$: initial commitment state.
+- $C_i^{SU}$: startup cost.
+- $\{x_i^k,y_i^k\}_{k=0}^K$: breakpoints for the piecewise-linear variable-cost curve.
+- $\overline R_{i,f}$: FCAS response capability parameter.
+- $Q^{en,min}_{i,f},Q^{en,max}_{i,f}$: energy thresholds for FCAS enablement.
+- $m^{en}_{i,f}$: FCAS energy-margin adjustment.
+- $\tau_{i,f}$: FCAS response-time parameter.
+- $p^{AS}_{i,q,f}$: FCAS bid price or block parameter.
+- $\hat P^{AS}_{f,t}$: forecast FCAS price.
+- $\kappa^{lb}_{i,f},\kappa^{ub}_{i,f}$: penalties for lower/upper enablement slacks.
+- $\kappa_i^{up},\kappa_i^{dn}$: penalties for ramp-up/ramp-down slacks.
+
+### Recourse attribution parameters
+- $\pi_\omega\ge 0$: scenario weight, typically with $\sum_{\omega\in\Omega}\pi_\omega=1$.
+- $\chi$: deviation-penalty coefficient for recourse movement away from master dispatch.
+- $P^E_{t,\omega}$: scenario-specific energy price or valuation.
+- $P^{AS}_{f,t,\omega}$: scenario-specific FCAS price.
+- $Q^{E,M}_{i,t}$: master-model optimal energy dispatch used as reference in recourse attribution.
+- $u^M_{i,t},v^M_{i,t},w^M_{i,t},z^M_{i,t,f}$: master-model optimal commitment and optional FCAS activation decisions.
+
+---
+
+2. **Constraints**
+
+## 2.1 Master rolling-horizon MIP constraints
+
+The refined strategy keeps all original production constraints unchanged. Thus the master problem includes:
+
+- (C1a) Energy lower bound.
+- (C1b) Energy upper bound with headroom derating.
+- (C2) Self-dispatch bounds.
+- (C3) Ramp-up limit with recourse slack.
+- (C4) Ramp-down limit with recourse slack.
+- (C5) Startup-shutdown transition.
+- (C6) Mutual exclusivity.
+- (C7) Minimum up-time.
+- (C8) Minimum down-time.
+- (C9) Initial condition.
+- (C10) FCAS quantity aggregation.
+- (C11) FCAS price monotonicity.
+- (C12) FCAS response capability upper bound.
+- (C13) Soft lower enablement condition.
+- (C14) Soft upper enablement condition.
+- (C15) FCAS activation link with tight physical bound.
+- (C16) Raise-service response-time limit.
+- (C17) Lower-service response-time limit.
+- (C18) Raise FCAS headroom sharing.
+- (C19) Lower FCAS footroom sharing.
+- (C20) Piecewise-linear variable cost.
+- All nonnegativity, integrality, and binary-domain restrictions.
+
+Economic meaning: these constraints enforce the physical feasibility of unit commitment, energy production, FCAS provision, ramping, and cost representation. The refinement does not alter plant physics or market-feasibility logic; it only changes how energy is valued in the objective.
+
+### Auxiliary valuation definition
+The energy valuation used by the master objective is defined by
+$
+P^E_{t,\text{base}}=\hat P_t^E+\beta^{E,*}-\lambda^{E,*}\sigma_t^E-m^{E,*}
+\tag{A1}
+$
+and
+$
+\tilde P_t^E=
+\begin{cases}
+\gamma^E P^E_{t,\text{base}}, & g^E\in\{\text{GOOD},\text{NORMAL}\}\\[1mm]
+\eta^{rule}P_t^{rule}, & g^E=\text{INVALID}
+\end{cases}
+\tag{A2}
+$
+Economic meaning: (A1) forms a conservative corrected energy value, and (A2) prevents the energy objective from collapsing to zero when forecast quality is invalid.
+
+---
+
+## 2.2 Recourse attribution constraints
+
+For each scenario $\omega\in\Omega$, the recourse attribution layer imposes the following.
+
+### Commitment fixing constraints
+$
+u_{i,t}=u^M_{i,t},\qquad v_{i,t}=v^M_{i,t},\qquad w_{i,t}=w^M_{i,t}
+\qquad \forall i,t
+\tag{RFix1}
+$
+Optionally,
+$
+z_{i,t,f}=z^M_{i,t,f}
+\qquad \forall i,t,f
+\tag{RFix2}
+$
+Economic meaning: recourse analysis evaluates continuous operating flexibility around the already-chosen commitment structure rather than re-optimizing unit on/off decisions.
+
+### Deviation linearization
+$
+Q^{E,\omega}_{i,t}-Q^{E,M}_{i,t}=d^{+,\omega}_{i,t}-d^{-,\omega}_{i,t}
+\qquad \forall i,t,\omega
+\tag{R2}
+$
+$
+d^{+,\omega}_{i,t}\ge 0,\qquad d^{-,\omega}_{i,t}\ge 0
+\qquad \forall i,t,\omega
+$
+Economic meaning: these constraints measure absolute deviation of recourse dispatch from the master solution in a linear form.
+
+### Scenario operational feasibility constraints
+For each $\omega\in\Omega$, impose the scenario-indexed analogues of the continuous operational constraints from the master problem, with fixed commitment:
+- energy bounds,
+- ramp constraints,
+- FCAS aggregation,
+- FCAS capability constraints,
+- FCAS enablement conditions,
+- FCAS response-time constraints,
+- energy–FCAS sharing constraints,
+- piecewise-linear cost constraints,
+- nonnegativity restrictions.
+
+Symbolically, for each $\omega$, the recourse problem contains the $\omega$-indexed versions of (C1a)–(C4), (C10), (C12)–(C20), and the relevant continuous parts of the model, with binaries fixed by (RFix1)–(RFix2).
+
+Economic meaning: these constraints determine how much the system can adjust energy and FCAS quantities once commitment is fixed, thereby exposing marginal operational bottlenecks such as ramping and shared headroom/footroom.
+
+---
+
+3. **Objective Function Analysis**
+
+## 3.1 Master rolling-horizon objective
+
+At epoch $\tau$, the master problem solves
+$
+\max \Pi^{ref,+}_\tau
+$
+with
+$
+\Pi^{ref,+}_\tau=
+\sum_{i\in\mathcal I}\Bigg[
+\Delta t\sum_{t=\tau}^{48}\tilde P_t^E LF_i Q^E_{i,t}
++\Delta t\sum_{t=\tau}^{48}\sum_{f\in\mathcal F}\hat P^{AS}_{f,t}Q^{AS}_{i,t,f}
+-\sum_{t=\tau}^{48}C^{var,PWL}_{i,t}
+-\sum_{t=\tau}^{48}C_i^{SU}v_{i,t}
+\Bigg]
+$
+$
+\qquad
+-\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}\sum_{f\in\mathcal F}
+\left(
+\kappa^{lb}_{i,f}s^{en,lb}_{i,t,f}
++
+\kappa^{ub}_{i,f}s^{en,ub}_{i,t,f}
+\right)
+-\sum_{i\in\mathcal I}\sum_{t=\tau+1}^{48}
+\left(
+\kappa_i^{up}r^{up,slack}_{i,t}
++
+\kappa_i^{dn}r^{dn,slack}_{i,t}
+\right)
+\tag{O+}
+$
+
+### Term 1: Energy gross margin
+$
+\Delta t\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}\tilde P_t^E LF_i Q^E_{i,t}
+$
+Economic meaning: expected revenue-equivalent value from energy dispatch, adjusted by loss factors and using the refined internal energy valuation $\tilde P_t^E$.
+
+Its coefficient is
+$
+\tilde P_t^E=
+\begin{cases}
+\gamma^E\left(\hat P_t^E+\beta^{E,*}-\lambda^{E,*}\sigma_t^E-m^{E,*}\right), & g^E\in\{\text{GOOD},\text{NORMAL}\}\\[1mm]
+\eta^{rule}P_t^{rule}, & g^E=\text{INVALID}
+\end{cases}
+$
+Economic meaning:
+- in usable forecast regimes, the model preserves the original affine valuation structure but with more conservative calibration;
+- in the invalid regime, it substitutes a conservative fallback value rather than zero, so energy decisions remain economically active.
+
+### Term 2: FCAS revenue
+$
+\Delta t\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}\sum_{f\in\mathcal F}\hat P^{AS}_{f,t}Q^{AS}_{i,t,f}
+$
+Economic meaning: expected FCAS enablement revenue from ancillary services based on FCAS price forecasts.
+
+### Term 3: Variable production cost
+$
+-\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}C^{var,PWL}_{i,t}
+$
+Economic meaning: fuel and variable operating costs of generation, represented via a piecewise-linear approximation of each unit’s cost curve.
+
+### Term 4: Startup cost
+$
+-\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}C_i^{SU}v_{i,t}
+$
+Economic meaning: fixed cost incurred when a unit starts. This term discourages unnecessary commitment changes.
+
+### Term 5: FCAS enablement soft-constraint penalties
+$
+-\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}\sum_{f\in\mathcal F}
+\left(
+\kappa^{lb}_{i,f}s^{en,lb}_{i,t,f}
++
+\kappa^{ub}_{i,f}s^{en,ub}_{i,t,f}
+\right)
+$
+Economic meaning: penalty for violating lower/upper FCAS enablement-energy consistency conditions. These terms preserve feasibility in difficult cases while making such violations economically unattractive.
+
+### Term 6: Ramp recourse penalties
+$
+-\sum_{i\in\mathcal I}\sum_{t=\tau+1}^{48}
+\left(
+\kappa_i^{up}r^{up,slack}_{i,t}
++
+\kappa_i^{dn}r^{dn,slack}_{i,t}
+\right)
+$
+Economic meaning: penalty for violating ramp-up or ramp-down capability through slack. These terms strongly incentivize ramp-feasible schedules.
+
+---
+
+## 3.2 Economic interpretation of the energy-valuation refinement
+
+### Affine corrected base valuation
+$
+P^E_{t,\text{base}}=\hat P_t^E+\beta^{E,*}-\lambda^{E,*}\sigma_t^E-m^{E,*}
+$
+Economic meaning: starting from the point forecast $\hat P_t^E$, the model subtracts a conservatism loading proportional to uncertainty and an additional fixed margin, while allowing a calibrated intercept correction for bias.
+
+### Regime switch
+$
+\tilde P_t^E=
+\begin{cases}
+\gamma^E P^E_{t,\text{base}}, & g^E\in\{\text{GOOD},\text{NORMAL}\}\\[1mm]
+\eta^{rule}P_t^{rule}, & g^E=\text{INVALID}
+\end{cases}
+$
+Economic meaning:
+- if forecast quality is acceptable, the model uses the corrected point-forecast signal, reliability-scaled;
+- if forecast quality is invalid, the model uses a conservative rule-based fallback instead of forcing the energy value to zero.
+
+This is the key improvement: it restores economically meaningful trade-offs between energy, FCAS, ramping, and commitment under invalid energy forecasts.
+
+---
+
+## 3.3 Recourse attribution objective
+
+After solving the master MIP, the diagnostic recourse model solves
+$
+\max \ \Pi^{rec}
+=
+\sum_{\omega\in\Omega}\pi_\omega \Pi_\omega
+-\chi\sum_{\omega\in\Omega}\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}
+\left(d^{+,\omega}_{i,t}+d^{-,\omega}_{i,t}\right)
+\tag{R1}
+$
+
+where, for each scenario $\omega$,
+$
+\Pi_\omega=
+\sum_{i\in\mathcal I}\Bigg[
+\Delta t\sum_{t=\tau}^{48} P_{t,\omega}^E LF_i Q^{E,\omega}_{i,t}
++\Delta t\sum_{t=\tau}^{48}\sum_{f\in\mathcal F} P^{AS}_{f,t,\omega}Q^{AS,\omega}_{i,t,f}
+-\sum_{t=\tau}^{48}C^{var,PWL,\omega}_{i,t}
+\Bigg]
+$
+$
+\qquad
+-\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}\sum_{f\in\mathcal F}
+\left(
+\kappa^{lb}_{i,f}s^{en,lb,\omega}_{i,t,f}
++
+\kappa^{ub}_{i,f}s^{en,ub,\omega}_{i,t,f}
+\right)
+-\sum_{i\in\mathcal I}\sum_{t=\tau+1}^{48}
+\left(
+\kappa_i^{up}r^{up,\omega}_{i,t}
++
+\kappa_i^{dn}r^{dn,\omega}_{i,t}
+\right)
+\tag{R3}
+$
+
+### Scenario profit term
+$
+\sum_{\omega\in\Omega}\pi_\omega \Pi_\omega
+$
+Economic meaning: weighted average operating value across forecast, actual, and stress scenarios. This reveals how well the fixed commitment can adapt operationally under different price realizations.
+
+### Deviation penalty term
+$
+-\chi\sum_{\omega\in\Omega}\sum_{i\in\mathcal I}\sum_{t=\tau}^{48}
+\left(d^{+,\omega}_{i,t}+d^{-,\omega}_{i,t}\right)
+$
+Economic meaning: penalizes recourse movement away from the master energy dispatch. This keeps the diagnostic LP focused on local operational adjustment rather than completely re-optimizing dispatch.
+
+### Why startup costs are absent in recourse
+Startup costs do not appear in $\Pi_\omega$ because commitment is fixed from the master solution, so no additional startup decisions are available in the recourse layer.
+
+---
+
+## 3.4 Complete refined optimization model summary
+
+### Master problem
+- Decision variables: original MIP variables only.
+- Constraints: original constraints (C1a)–(C20), unchanged.
+- Objective: (O+), with the only change being the replacement of the old gated energy coefficient by the regime-switch valuation $\tilde P_t^E$.
+
+### Recourse attribution problem
+- Decision variables: scenario-specific continuous recourse variables.
+- Constraints: fixed commitment plus scenario-indexed continuous operational constraints and deviation linearization.
+- Objective: (R1)–(R3), for diagnostic sensitivity and shadow-price analysis.
+
+Economically, the full refined strategy preserves the original co-optimization structure while:
+1. preventing energy-value collapse under invalid forecasts,
+2. making energy valuation more conservative under usable forecasts,
+3. adding a continuous recourse layer to recover meaningful marginal diagnostics.

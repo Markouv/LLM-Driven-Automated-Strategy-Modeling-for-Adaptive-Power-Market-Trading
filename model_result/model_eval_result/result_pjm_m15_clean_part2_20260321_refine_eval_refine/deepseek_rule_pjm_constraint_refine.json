@@ -1,0 +1,166 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "Output of each unit must be between its economic minimum and economic maximum when online, and zero when offline",
+            "type": "inequality",
+            "math_expression": "u_{u,t} * Q^{eco_min}_u ≤ Q_{u,t} ≤ u_{u,t} * Q^{eco_max}_u",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Unit commitment, start-up, and shut-down logic must satisfy minimum run time and minimum down time requirements",
+            "type": "inequality",
+            "math_expression": "∑_{τ=t-T^{min_on}_u+1}^{t} v_{u,τ} ≤ u_{u,t} for t ≥ T^{min_on}_u, ∑_{τ=t-T^{min_off}_u+1}^{t} w_{u,τ} ≤ 1 - u_{u,t} for t ≥ T^{min_off}_u",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Total run hours over the compliance period must not exceed the environmental or operational run-hour limit",
+            "type": "inequality",
+            "math_expression": "∑_{t∈T_c} u_{u,t} ≤ H^{max_run}_u",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Start-up costs are incurred only when a unit starts up",
+            "type": "equality",
+            "math_expression": "C^{start}_u * v_{u,t} is added to objective",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "For batteries and flywheels providing synchronized reserve, the cost to provide synchronized reserve shall be capped at the expected value of the penalty for failing to provide it",
+            "type": "inequality",
+            "math_expression": "C^{sync}_u ≤ P^{penalty}_u * ρ_u * π^{event}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "For batteries and flywheels providing regulation, energy storage unit losses must be calculated as the average over the last 168-hour rolling window (seven days) of hourly periods with accepted regulation offers, where each hourly loss is computed as (real-time bus LMP * net energy consumed when regulating) divided by the regulation offer.",
+                "type": "equality",
+                "math_expression": "C^{reg}_u = (1/168) * ∑_{τ∈T} ( P^{RT}_{u,τ} * Q^{net,reg}_{u,τ} ) / Q^{reg,offer}_u, where T is the set of the last 168 consecutive hourly periods in which the unit had an accepted regulation offer."
+            }
+        },
+        {
+            "description": "For wind units, start-up cost is station service cost",
+            "type": "equality",
+            "math_expression": "C^{start}_u = C^{station}_u for u ∈ wind",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "For solar units, start fuel cost and total fuel related cost are zero",
+                "type": "equality",
+                "math_expression": "C^{start,fuel}_{u} = 0, C^{total,fuel}_{u} = 0 for u ∈ solar"
+            },
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "For batteries and flywheels, start fuel and total fuel related costs are zero, but general fuel costs for charging are not necessarily zero and are determined by the charging cost methodology specified in the fuel cost policy. Emission rates are not explicitly set to zero for these unit types.",
+            "type": "equality",
+            "math_expression": "P^{start_fuel}_{u,d} = 0, C^{total_fuel_related}_{u,d} = 0 for u ∈ {battery, flywheel}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "No-load costs are zero for wind, solar, batteries, and flywheels",
+            "type": "equality",
+            "math_expression": "C^{nl}_u = 0 for u ∈ {wind, solar, battery, flywheel}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Maintenance cost for wind units is rolling twelve-month historic maintenance cost divided by MWh for the same period",
+            "type": "equality",
+            "math_expression": "C^{maint}_u = (total maintenance cost over last 12 months) / (total MWh over last 12 months) for u ∈ wind",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Opportunity cost adder must be non-negative (if computed value is less than zero, set to zero)",
+            "type": "inequality",
+            "math_expression": "λ^{opp}_u ≥ 0",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "For dual-fuel generators with an environmental or operational limitation that applies regardless of fuel type, the dual fuel opportunity cost adder for the cost schedule associated with the secondary fuel is determined by assuming the generator operates for its minimum run time on the first day of the optimization period using the secondary fuel. For the remaining days in the optimization period, the generator is dispatched according to a daily determination of the cheaper fuel based on forward prices modified by historical daily volatility. The opportunity cost adder applicable to the cost schedule associated with the primary fuel is determined according to the standard IMM Opportunity Cost Calculator methodology (Sections 12.7.1-12.7.7).",
+                "type": "equality",
+                "math_expression": "Let:\n- u be a dual-fuel generator.\n- T be the optimization period (days).\n- t = 1 be the first day of the optimization period.\n- MR_u be the minimum run time (in hours) of generator u.\n- Fuel_primary(t) and Fuel_secondary(t) be the daily forward fuel prices (modified by historical volatility) for the primary and secondary fuels on day t, respectively.\n- Dispatch_fuel(t) = argmin_{f ∈ {primary, secondary}} Fuel_f(t) for t > 1.\n- OC_primary(u) be the opportunity cost adder for the primary fuel schedule, computed via the standard IMM Opportunity Cost Calculator (Sections 12.7.1-12.7.7).\n- OC_secondary(u) be the dual fuel opportunity cost adder for the secondary fuel schedule, computed via the same IMM Opportunity Cost Calculator but under the dispatch assumption:\n  1. On day t=1, generator u operates for MR_u hours using the secondary fuel.\n  2. For days t > 1, generator u is dispatched based on the cheaper fuel each day (i.e., using Dispatch_fuel(t)).\n- The final dual fuel opportunity cost adder for the secondary fuel schedule is OC_secondary(u)."
+            },
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Minimum run time logic: for minimum runtime ≤1 hour, commit only if revenue net of startup and hourly operating cost for first hour >0 or first hour + next hour >0; for minimum runtime >1 hour, commit only if revenue net of startup and hourly operating cost for minimum runtime >0; commit for an hour beyond minimum runtime only if revenue net of hourly operating cost for that hour >0 or that hour + next hour >0",
+            "type": "inequality",
+            "math_expression": "If T^{min_on}_u ≤ 1: (P_{u,t} * Q_{u,t} - C^{start}_u - C^{op}_{u,t}) > 0 ∨ (P_{u,t} * Q_{u,t} - C^{start}_u - C^{op}_{u,t} + P_{u,t+1} * Q_{u,t+1} - C^{op}_{u,t+1}) > 0; else: ∑_{τ=t}^{t+T^{min_on}_u-1} (P_{u,τ} * Q_{u,τ} - C^{start}_u - C^{op}_{u,τ}) > 0",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The cost-based offer curve must be monotonically increasing, meaning each incremental cost block must be greater than or equal to the previous block. This may require adjustment of the no-load cost to ensure compliance.",
+            "type": "inequality",
+            "math_expression": "C^{inc}_{u,i} ≤ C^{inc}_{u,i+1} for all i = 1, 2, ..., N-1, where C^{inc}_{u,i} is the incremental cost ($/MWh) for block i of unit u, and N is the total number of incremental blocks.",
+            "evaluation_label": "Consistent"
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "Non-negativity of dispatched energy output",
+            "type": "inequality",
+            "math_expression": "Q_{u,t} ≥ 0",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Binary variables for commitment, start-up, and shut-down must be consistent (e.g., start-up at t implies unit was offline at t-1 and online at t)",
+            "type": "equality",
+            "math_expression": "v_{u,t} - w_{u,t} = u_{u,t} - u_{u,t-1}, v_{u,t} + w_{u,t} ≤ 1",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Ramp rate limits between consecutive hours (implied by unit operating characteristics but not explicitly stated in text)",
+            "type": "inequality",
+            "math_expression": "-R^{down}_u ≤ Q_{u,t} - Q_{u,t-1} ≤ R^{up}_u",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Fuel consumption for conventional thermal units is determined by heat rate and output. Wind and solar units do not burn fuel, so fuel consumption is zero. For batteries and flywheels, fuel consumption (charging cost) is determined by the efficiency factor, which relates generation output to charging input.",
+            "type": "equality",
+            "math_expression": "F_{u,t} = HR_u * Q_{u,t} for u ∈ {conventional thermal units}; F_{u,t} = 0 for u ∈ {wind, solar}; F_{u,t} = Q_{u,t} / η_u for u ∈ {battery, flywheel} where η_u is the efficiency factor (ratio of generation output to charging input)."
+        },
+        {
+            "description": "Total emissions (SO2, CO2, NOx) must be consistent with emission rates and fuel consumption",
+            "type": "equality",
+            "math_expression": "E_{u,e,t} = ER_{u,e} * F_{u,t}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "For batteries and flywheels, state of charge dynamics and energy balance (charge/discharge efficiency, capacity limits) must be respected",
+            "type": "inequality",
+            "math_expression": "S^{SOC}_{u,t} = S^{SOC}_{u,t-1} + η^{ch}_u * Q^{ch}_{u,t} - Q^{dis}_{u,t}/η^{dis}_u, 0 ≤ S^{SOC}_{u,t} ≤ E^{max}_u",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "For wind and solar units, output is limited by available renewable resource (wind speed, solar irradiance) and unit capacity",
+            "type": "inequality",
+            "math_expression": "Q_{u,t} ≤ Q^{avail}_{u,t} for u ∈ {wind, solar}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Total start-ups per day or week must not exceed maximum starts limit",
+            "type": "inequality",
+            "math_expression": "∑_{t∈day or week} v_{u,t} ≤ N^{max_start}_u",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Opportunity cost adder is only applicable if unit is subject to environmental or operational run-hour restrictions",
+            "type": "inequality",
+            "math_expression": "λ^{opp}_u > 0 only if H^{max_run}_u < ∞",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Forecasted bus LMPs and forward delivered fuel prices are exogenous inputs (not decision variables)",
+            "type": "equality",
+            "math_expression": "P_{u,t}, P^{fuel}_{u,d} are parameters",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Historical basis differentials and volatility scalars are calculated from historical data and are fixed parameters",
+            "type": "equality",
+            "math_expression": "α_{u,m,p}, σ_{u,d} are parameters",
+            "evaluation_label": "Consistent"
+        }
+    ]
+}

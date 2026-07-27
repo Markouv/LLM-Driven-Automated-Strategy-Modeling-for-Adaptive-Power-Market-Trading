@@ -1,0 +1,986 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in clauses 3.8.4(a), 3.8.4(c), 3.8.4(e) and 3.8.6 requires Market Participants to notify and bid available capacity (MW capacity profile) for each scheduled resource for each trading interval of the trading day; this matches the described variable."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.6(a)(2), 3.8.6(g), 3.8.6A(b), 3.8.7(c) and 3.8.7B(b) require dispatch bids to specify incremental MW amounts or power delivery ranges for each price band in each trading interval, directly matching the variable."
+            },
+            {
+                "description": "Price (in $/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.6(a)(4), 3.8.6(g)(2), 3.8.6A(c), 3.8.7(d), 3.8.7A(d) and 3.8.7B(d) require bids to specify prices (loading, off-loading or enabling) in $/MWh (or $/MW/h) for each price band that apply throughout each trading day."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.3A, 3.8.4(c)(4)-(5), 3.8.4(d)(3), 3.8.4(e)(2), 3.8.6(a)(2)(iii), 3.8.6(g)(1)(ii), 3.8.6A(b)(2), 3.8.7(c)(2) and 3.8.7B(b)(2) explicitly require notification and bidding of up and down ramp rates for each scheduled resource in each trading interval."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.6(a)(1) and (a)(2)(i) require dispatch bids for scheduled generating units to contain a specified self-dispatch level (MW) and MW capacity for that level in each trading interval."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.4(c)(3), 3.8.6(b), 3.8.6(g2) and 3.8.7(m) require notification and bidding of daily energy availability for scheduled generating units, bidirectional units and scheduled loads that have energy constraints."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.6.2(b), 3.6.2(b1), 3.6.2(d)-(f1), 3.6.2(i)-(n) require AEMO to determine, publish and apply intra-regional loss factors (one or two per connection point) for each financial year; these are used as multipliers in pricing and dispatch per clauses 3.8.6(h)(3) and 3.8.7(f)."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\\\quad \\\\forall d \\\\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.3 requires Distribution Network Service Providers or the AER to determine and AEMO to publish distribution loss factors for each financial year; these are applied in pricing (clauses 3.8.6(h)(3), 3.8.7(f), 3.8.7B(e)) and settlements (clause 3.15.4)."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.6.1(b)-(f) require AEMO to determine, publish and maintain inter-regional loss factor equations for each financial year derived from significant variables; these equations are used in the central dispatch process (clause 3.8.1(b)(6)) to compute interval-specific inter-regional loss factors."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.16 and 3.8.17 require slow-start generating units to self-commit; clause 3.8.4(c)(2) requires notification of estimated commitment or decommitment times, which is represented by a binary commitment status variable in the optimization."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.7A requires market ancillary service bids to specify enablement prices ($/MW/h) and incremental MW quantities for up to 10 price bands in each trading interval."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.7A(j) explicitly requires market ancillary service bids to include response breakpoint, upper and lower enablement limits, and response capability values that represent technical characteristics of the ancillary service unit."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.4.1, 3.4.3, 3.6.1(b)(3), 3.6.2(c), 3.8.1 and 3.9 require AEMO to set and publish spot prices (regional reference prices) at each regional reference node for each trading interval as an outcome of central dispatch."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca) require a brief, verifiable and specific reason plus the time of the event to be provided to AEMO simultaneously with any rebid or inflexibility declaration."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.2A(b), 3.8.4(f)(1), 3.8.7B(i) and 3.8.3(b3) require provision and use of the maximum responsive component (or aggregate maximum responsive component) of each wholesale demand response unit when bidding available capacity."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.19(d)-(f) allows and defines dispatch inflexibility profiles containing parameters T1, T2, T3, T4 (in minutes) that must be provided with dispatch bids for scheduled resources to indicate MW and time-related inflexibilities."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.2B requires AEMO to determine, publish and apply boundary point loss factors for each boundary point and DNA boundary point for each financial year, using the intra-regional loss methodology where relevant."
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.4(c)(1) and (1A) which requires a MW capacity profile specifying the MW available for each trading interval."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.6(a)(2)(ii) and 3.8.6(g)(1)(i) which require an incremental MW amount for each price band."
+            },
+            {
+                "description": "Price (in $/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.6(a)(4) and 3.8.6(g)(2) which require specifying a price for each price band."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.6(a)(2)(iii) and 3.8.6(g)(1)(ii) which require an up ramp rate and a down ramp rate."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.6(a)(1) and (2)(i) which require a MW capacity for the intended self-dispatch level."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.4(c)(3) and 3.8.6(b) which require specifying daily energy availability for units with energy constraints."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.6.2(b)(2) which specifies intra-regional loss factors can be one static factor or two factors."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\quad \\forall d \\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.6.3(b) and (i) which describe distribution loss factors determined annually."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.6.1(b)(2) and (d) which describe inter-regional loss factor equations and their use in central dispatch."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.17 which describes self-commitment for slow start generating units."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.7A(b) and (d) which require incremental MW amounts and enabling prices for market ancillary service bids."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.7A(j) which requires these values in market ancillary service bids."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.4.1(b) and 3.9 which refer to the spot price at each regional reference node."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clauses 3.8.19(b)(1) and 3.8.22(c)(2) which require a brief, verifiable and specific reason and timestamp for rebids and inflexibility declarations."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.2A(b) and 3.8.7B(i) which refer to the maximum responsive component of wholesale demand response units."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.8.19(e) which defines the dispatch inflexibility profile parameters T1, T2, T3, and T4."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.6.2B which describes boundary point loss factors."
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text requires Market Participants to notify AEMO of MW capacity profiles for scheduled generating units, scheduled bidirectional units, scheduled loads, scheduled network services and wholesale demand response units for each trading interval of the trading day (clauses 3.8.4(c)-(f)). A variable representing available capacity by unit and interval is therefore consistent, although the description is narrower than the full scope in the rules."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rules for dispatch bids and market ancillary service bids repeatedly require incremental MW amounts or MW quantities for each price band and each trading interval (clauses 3.8.6(a)(2), 3.8.6(g), 3.8.6(g1), 3.8.6A(b), 3.8.7(c), 3.8.7A(b), 3.8.7B(b)). A variable indexed by unit, interval and band is consistent with those requirements."
+            },
+            {
+                "description": "Price (in $/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text requires bid prices to apply to the price band throughout the trading day, not to vary by trading interval, for generating units, semi-scheduled units, bidirectional units, scheduled network services and scheduled loads (clauses 3.8.6(a)(4), 3.8.6(g)(2), 3.8.6(g1)(2), 3.8.6A(c), 3.8.7(d)). Therefore indexing the price by t is not fully consistent. The concept of bid price itself is consistent, but the mathematical expression should generally omit interval index t for these bid prices."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Ramp rates must be provided for scheduled resources in dispatch bids and available capacity notifications, including by trading interval in several clauses (3.8.4(c)-(f), 3.8.6(a)(2), 3.8.6(g)(1), 3.8.6(g1)(1), 3.8.6A(b), 3.8.7(c), 3.8.7B(b)). A variable for up and down ramp rates by unit and interval is consistent with the rules."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.2(b) and clause 3.8.6(a)(1)-(3) require dispatch bids for scheduled generating units to contain an intended self-dispatch level for each trading interval. A variable for self-dispatch level by generating unit and interval is consistent."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text requires daily energy availability for scheduled generating units with energy constraints, scheduled bidirectional units with energy constraints, scheduled loads with energy constraints, and wholesale demand response units that are wholesale demand response constrained (clauses 3.8.4(c)(3), 3.8.4(d)(2), 3.8.6(b), 3.8.6(g2), 3.8.7(m), 3.8.7B(j)). The parameter is consistent in concept, although the set G may need expansion if it is intended to cover all such resource types."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.2 provides that intra-regional loss factors apply for a financial year and may be either one static factor or two factors where AEMO determines one is insufficient, and they may also apply for virtual transmission nodes. The mathematical expression correctly reflects annual application and the possibility of one or two factors."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\quad \\forall d \\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.3 states that distribution loss factors apply for the financial year in which they apply, are determined by the Distribution Network Service Provider in accordance with the approved methodology, and are provided to AEMO for publication by 1 April. A yearly parameter for each distribution connection point is consistent."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.1 provides that inter-regional loss factor equations apply for a financial year, are derived from significant variables and parameters, and are used in central dispatch to determine inter-regional loss factors for particular time periods and operating conditions. The expression properly distinguishes annual equations from interval-specific resulting loss factors."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rules state that slow start generating units must self-commit to be eligible for dispatch and regulate notification of self-commitment and self-decommitment (clauses 3.8.17 and 3.8.18), so a commitment-status concept is relevant. However, the rules do not explicitly formulate self-commitment as a binary decision variable for each trading interval in central dispatch; it is more a participant-notified status and timing decision. Thus the item is directionally consistent but not fully aligned with the rule text as written."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.7A requires incremental MW amounts for each trading interval, but enabling prices are specified for each price band throughout the trading day and therefore should not generally vary by interval. The MW quantity part is consistent, but indexing the enabling price by t is not fully consistent with the rule text."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include these values, and clause 3.8.22(b)(2) allows rebids of response breakpoints, enablement limits and response limits. Therefore they are valid model items. However, classifying them strictly as variables may be incomplete because the rule text treats them as bid-specified technical characteristics that can change only through bid/rebid processes rather than endogenous dispatch decision variables."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The spot market rules require AEMO to set and publish a spot price for energy at each regional reference node for each trading interval (clauses 3.4.1, 3.4.1(b), 3.8.21(c)). A variable for regional reference price by node and interval is consistent."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rules explicitly require a brief, verifiable and specific reason and event time to be provided when making a rebid, and a reason for inflexibility declarations, with contemporaneous records during late rebidding (clauses 3.8.19(b)(1), 3.8.22(c)(2), 3.8.22(ca)). Treating these as exogenous data/parameters associated with bids is consistent."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text defines available capacity for wholesale demand response units relative to the maximum responsive component and allows AEMO to request a modified maximum responsive component if a unit is non-conforming (clauses 3.8.2A(b), 3.8.7B(i), 3.8.23A(c)(2)). This is therefore an important model item. However, it is more naturally a technical parameter or participant-provided value, not an endogenous optimization variable, except when representing modified submissions administratively."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.19(e) explicitly defines T1, T2, T3 and T4 for a generating unit's dispatch inflexibility profile and imposes bounds on them. Treating these as parameters is consistent with the rule text."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.2B provides that boundary point loss factors apply for a financial year and must be determined by AEMO for each boundary point and DNA boundary point, with annual publication by 1 April. The parameter is consistent, though the indexing set for boundary points could be stated explicitly."
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.4(c) requires Market Participants to notify AEMO of the available capacity (MW capacity profile) for each of the 288 trading intervals in the trading day for scheduled generating units and scheduled bidirectional units, consistent with this variable definition."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.6(a)(2) and 3.8.6(h)(4) require dispatch bids to specify incremental MW amounts for each price band for each of the 288 trading intervals, and MW quantities must be in whole MW. This variable correctly captures the incremental MW quantity per price band per unit per trading interval."
+            },
+            {
+                "description": "Price (in $/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.8.6(a)(4), prices for each price band are firm throughout the trading day and apply to the price band throughout the trading day, not per trading interval. The math expression includes a trading interval index t for the price, which is inconsistent with the rule that prices apply throughout the trading day (not varying per interval). The MW quantities vary per interval, but prices do not."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.4(c)(4), 3.8.6(a)(2)(iii), and 3.8.3A require Market Participants to specify up and down ramp rates for each of the 288 trading intervals in the trading day for scheduled generating units and bidirectional units, consistent with this variable definition."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.6(a)(1) and (a)(2)(i) require a dispatch bid for a scheduled generating unit to contain its intended self-dispatch level for each trading interval, with a MW capacity for the intended self-dispatch level specified for each of the 288 trading intervals, consistent with this variable."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.4(c)(3), 3.8.6(b), and 3.8.7(m) require specification of daily energy availability for scheduled generating units, scheduled bidirectional units, and scheduled loads with energy constraints. This parameter is defined at the unit level without a trading interval index, consistent with it being a daily quantity."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.2(b) specifies that intra-regional loss factors apply for a financial year and may be either one static factor or two factors (for generation and consumption) where AEMO determines one factor is insufficient. Clause 3.6.2(b)(3) allows averaging over virtual transmission nodes. This parameter correctly captures both cases indexed by connection point/virtual transmission node and financial year."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\quad \\forall d \\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.3 establishes that distribution loss factors are determined by Distribution Network Service Providers for each connection point on their distribution network for each financial year, in accordance with the methodology developed by the AER or the Distribution Network Service Provider, and published by AEMO. The parameter indexed by distribution network connection point and financial year is consistent with the rule."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.1(b)(2) states inter-regional loss factors are determined as part of the central dispatch process using inter-regional loss factor equations. Clause 3.6.1(d)(1) states equations apply for a financial year. Clause 3.6.1(d)(5) states equations are determined by identifying significant variables and parameters. The formulation correctly distinguishes between the annual equations and the per-trading-interval loss factors derived from them."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.17 and 3.8.18 establish that slow-start generating units must self-commit or self-decommit, and Scheduled Generators must advise AEMO of their intention to self-commit or self-decommit. A binary variable representing commitment status per unit per trading interval is consistent with these provisions."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.8.7A(d), enabling prices for each price band apply throughout the trading day (not per trading interval). Including a trading interval index t for the price P^{A,bid}_{a,g,b,t} is inconsistent with the rule. The MW quantities Q^{A,bid}_{a,g,b,t} are correctly indexed per trading interval per clause 3.8.7A(b)."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include the response breakpoint, upper and lower enablement limits, and response capability. Clause 3.8.7A(l) states these values must represent technical characteristics of the ancillary service unit. The mathematical expression correctly captures these parameters indexed by service type and unit."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.4.1(b) requires AEMO to determine a spot price for energy at each regional reference node for each trading interval. Clause 3.8.21(c) states central dispatch results in the setting of spot prices for each trading interval. The variable indexed by regional reference node and trading interval is consistent with these provisions."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.22(c)(2) requires a brief, verifiable and specific reason for the rebid and the time at which the event occurred to be provided to AEMO at the same time as the rebid. Clause 3.8.19(b)(1) similarly requires a reason for inflexibility declarations. These parameters correctly represent the reason and event timestamp indexed by unit and trading interval."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.2A(b) requires that the available capacity provided to AEMO for a wholesale demand response unit must not exceed the maximum responsive component of the unit. Clause 3.8.7B(i) states the sum of MW quantities in each price band must not exceed the maximum responsive component. This parameter indexed by unit is consistent with the rule."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.19(e) explicitly defines T1, T2, T3, and T4 as time parameters in minutes for a generating unit's dispatch inflexibility profile, with constraints that T1+T2 ≤ 30 minutes and T1+T2+T3+T4 < 60 minutes. The parameter definition indexed by generating unit is fully consistent with the rule."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.2B(b)(2) states boundary point loss factors apply for a financial year, and clause 3.6.2B(c) requires AEMO to determine boundary point loss factors for each boundary point and DNA boundary point for each financial year. The parameter indexed by boundary point and financial year is fully consistent with the rule."
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.4(c)(1) and (1A) require Market Participants to notify AEMO of MW capacity profiles specifying available MW for each of the 288 trading intervals for scheduled generating units and bidirectional units. This matches the definition and mathematical expression."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.6(a)(2)(ii) requires dispatch bids to specify an incremental MW amount for each price band in each trading interval. The expression correctly reflects this requirement."
+            },
+            {
+                "description": "Price ($/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.6(a)(4) and (g)(2) require prices in dollars and cents per MWh for each price band, applicable throughout the trading day. The variable aligns with this specification."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.4(c)(4), (d)(3), (e)(2), and (f)(2) mandate submission of up and down ramp rates for all scheduled resources. The expression captures this as continuous variables per unit and interval."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.6(a)(1) requires dispatch bids for scheduled generating units to contain an intended self-dispatch level for each trading interval. The variable correctly represents this."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.4(c)(3) and 3.8.6(b) require daily energy availability to be specified for scheduled generating units with energy constraints. The variable is consistent with this requirement."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.6.2(b) states that intra-regional loss factors may be one static factor or two factors (for generation and load) determined under clause 3.6.2(b)(2). The parameter correctly reflects both cases and annual application."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\quad \\forall d \\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.6.3(b) and (i) state that distribution loss factors are determined annually by DNSPs (or AER) and provided to AEMO for publication by 1 April. The parameter correctly models this as an annual value per connection point."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.6.1(b)(2) and (e) state that inter-regional loss factor equations are determined annually and used in central dispatch to calculate loss factors per trading interval based on significant variables. The expression correctly separates the annual equation from the time-varying loss factor derived from it."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.17(b) requires slow-start generating units to self-commit to be eligible for dispatch. Representing this as a binary variable per unit and interval aligns with operational modeling needs and rule intent."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.7A(a)-(d) requires market ancillary service bids to include up to 10 price bands with incremental MW amounts and enabling prices ($/MW/h) per trading interval. The variables match this structure."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.7A(j) explicitly requires submission of response breakpoint, upper/lower enablement limits, and response capability. These are technical characteristics represented as continuous parameters, consistent with the rule."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.4.1(b)(1) mandates AEMO to determine and publish a spot price for energy at each regional reference node for each trading interval. Modeling this as a continuous variable per node and interval is consistent."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While the rule requires textual reasons and timestamps to be provided, these are not mathematical parameters suitable for inclusion in an optimization model's variables_and_parameters section. They are metadata or audit inputs, not decision variables or numerical parameters affecting the objective or constraints. Thus, including them as formal parameters is inconsistent with standard optimization modeling practice, even if mandated by the rule for reporting."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.2A(b) and 3.8.7B(i) require that available capacity for wholesale demand response units not exceed the maximum responsive component. Modeling this as a continuous variable per unit is consistent with the rule."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.8.19(e) defines T1–T4 as time parameters (in minutes) for dispatch inflexibility profiles, with specific constraints on their values. Treating them as fixed parameters per unit is consistent with the rule."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Rule 3.6.2B(b)(2) and (d) state that boundary point loss factors apply for a financial year and are published by AEMO by 1 April. The parameter correctly reflects annual determination per boundary point."
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.4(c)(1) and (1A) require Market Participants to notify AEMO of an MW capacity profile specifying the MW available for each trading interval. The variable correctly represents this profile as a continuous variable for each unit and interval."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Dispatch bids include incremental MW amounts for each price band (clauses 3.8.6(a)(2)(ii), 3.8.6(g)(1)(i), 3.8.6(g1)(1)(i)). The variable accurately captures this quantity as continuous (though bids are in whole MW per clause 3.8.6(h)(4), the mathematical expression as a continuous variable is acceptable for optimization)."
+            },
+            {
+                "description": "Price (in $/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Dispatch bids specify a price for each price band (clauses 3.8.6(a)(4), 3.8.6(g)(2), 3.8.6(g1)(2)). The variable correctly represents the price as continuous (in dollars and cents per MWh)."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Ramp rates must be provided for each trading interval (e.g., clause 3.8.6(a)(2)(iii), 3.8.6(g)(1)(ii)). They are expressed as MW per trading interval or per minute and are treated as continuous variables subject to minimum and maximum constraints (clause 3.8.3A)."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "For scheduled generating units, dispatch bids include a self-dispatch level for each trading interval (clause 3.8.6(a)(1) and (2)(i)). This is a continuous variable representing the intended self-dispatch level."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.6(b) requires dispatch bids to specify daily energy availability for scheduled generating units with energy constraints. This is a continuous variable representing the total energy available over the trading day."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Intra-regional loss factors are determined for each transmission network connection point or virtual transmission node for a financial year (clause 3.6.2(b)(2B)). They may be one static factor or two factors for generation and load as per clause 3.6.2(b)(2). They are parameters (fixed for the financial year) used as price multipliers."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\\\quad \\\\forall d \\\\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Distribution loss factors are determined annually for each distribution network connection point (clause 3.6.3(i)) and are used as notional adjustments in settlement (clause 3.6.3(b)(3)). They are parameters fixed for the financial year."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Inter-regional loss factor equations are determined for a financial year (clause 3.6.1(d)(1)) and are used in central dispatch to calculate inter-regional loss factors for each trading interval (clause 3.6.1(b)(2)). The equations are parameters, while the computed loss factors for each interval are variables in the dispatch process."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Slow-start generating units must self-commit (clause 3.8.17(b)). The commitment status is a binary decision (on/off) for each unit and trading interval."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Market ancillary service bids include an enabling price and incremental MW amount for each price band and trading interval (clauses 3.8.7A(d) and (b)). These are continuous variables (though MW quantities are in whole MW per clause 3.8.7A(i))."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Market ancillary service bids must include response breakpoint, upper and lower enablement limits, and response capability (clause 3.8.7A(j)). These represent technical characteristics and are continuous variables."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The spot market sets a spot price (regional reference price) at each regional reference node for each trading interval (clause 3.4.1(a)(3)). In optimization, this is a continuous variable determined by the dispatch process."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text requires Market Participants to provide a reason and event timestamp when submitting a rebid or declaring inflexibility (clauses 3.8.19(b)(1), 3.8.22(c)(2), 3.8.22(ca)). However, these are not variables or parameters in the mathematical optimization problem; they are informational inputs for validation and compliance. Including them as parameters in the optimization model is not aligned with the mathematical formulation of central dispatch."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Wholesale demand response units have a maximum responsive component that must be declared (clause 3.8.2A(b)). This is a continuous variable representing the maximum capacity available for dispatch."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Dispatch inflexibility profiles for generating units include parameters T1, T2, T3, T4 as defined in clause 3.8.19(e). These are parameters (fixed for the unit) that constrain dispatch timing."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Boundary point loss factors are determined by AEMO for each boundary point and DNA boundary point for each financial year (clause 3.6.2B(c)). They are parameters fixed for the financial year."
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clause 3.8.4 of the rules, Market Participants are required to notify the available capacity profile of scheduled generating units and scheduled bidirectional units for each trading interval of the trading day, which matches the description, type and mathematical expression of this item."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.6, 3.8.6A, 3.8.7, 3.8.7A and 3.8.7B all specify that dispatch bids and market ancillary service bids must include incremental MW quantities for each price band per trading interval, which aligns with this item."
+            },
+            {
+                "description": "Price (in $/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clauses 3.8.6(a)(4), 3.8.6(g)(2), 3.8.6A(c), 3.8.7(d) of the rules, the price specified for each price band in a dispatch bid applies for the entire trading day, not per trading interval, so the mathematical expression incorrectly includes a trading interval (t) subscript."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.4(c)(4), 3.8.6(a)(2)(iii), 3.8.6(g)(1)(ii) and related clauses require Market Participants to specify up and down ramp rates for each unit per trading interval, which matches the item description, type and math expression."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clause 3.8.6(a)(1) of the rules, dispatch bids for scheduled generating units must include the intended self-dispatch level for each trading interval, which aligns with this item."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.6(b) and 3.8.6(g2) specify that dispatch bids must include daily energy availability for units with energy constraints, which matches this item."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clause 3.6.2(b)(2) of the rules, intra-regional loss factors for transmission network connection points or virtual transmission nodes are either one static factor or two separate factors for generation and load, applicable for a financial year, which matches the description, type and math expression."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\quad \\forall d \\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clauses 3.6.3(g) and (i) of the rules, distribution loss factors are determined annually by the Distribution Network Service Provider (or AER where applicable) for each distribution network connection point, apply for a financial year, which matches this item."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clauses 3.6.1(b)(2) and (d)(3) of the rules, inter-regional loss factor equations are fixed for a financial year, and inter-regional loss factors are calculated per trading interval during central dispatch using these equations, which aligns with this item."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clause 3.8.17 of the rules, slow-start generating units are required to self-commit to be eligible for dispatch, so the binary commitment status variable is correctly defined."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.8.7A(d) of the rules, the enabling price for each price band in a market ancillary service bid applies for the entire trading day, not per trading interval, so the mathematical expression for the enablement price incorrectly includes a trading interval (t) subscript, while the incremental MW quantity per trading interval is correctly defined."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clauses 3.8.7A(j) and (l) of the rules, market ancillary service bids must include response breakpoint, upper and lower enablement limits, and response capability which are fixed technical characteristics of the ancillary service unit, matching this item."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clause 3.4.1(b)(1) of the rules, a spot price for energy is determined and published for each regional reference node per trading interval, which matches this item."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca) of the rules, Market Participants must provide a brief verifiable reason and the timestamp of the triggering event when submitting a rebid or inflexibility declaration, matching this item."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clause 3.8.2A(b) of the rules, the available capacity of a wholesale demand response unit cannot exceed its maximum responsive component, which matches the definition of this item."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clause 3.8.19(e) of the rules, dispatch inflexibility profile parameters T1, T2, T3 and T4 are fixed time-related inflexibility parameters for each generating unit, matching this item's description, type and mathematical expression."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Per clauses 3.6.2B(c) and (d) of the rules, AEMO determines boundary point loss factors for each boundary point and DNA boundary point annually, applicable for a financial year, which matches this item."
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "Available capacity (MW) profile for each generating unit or scheduled bidirectional unit in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{avail}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.4 requires Market Participants to notify AEMO of available capacity as an input to the dispatch process, making it a parameter (constraint input) rather than a decision variable in the central dispatch optimization. Furthermore, clause 3.8.6(h)(4) requires MW quantities to be specified in whole MW, implying discrete values."
+            },
+            {
+                "description": "Incremental MW quantity offered in each price band b for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "Q^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While bid quantities may be decision variables for a Market Participant's bidding strategy, clause 3.8.6(h)(4) explicitly requires that MW quantities specified in each price band must be in whole MW (integers), not continuous values. In the central dispatch context, these are parameters."
+            },
+            {
+                "description": "Price (in $/MWh) offered in each price band b for each unit g (loading price or off-loading price)",
+                "type": "continuous variable",
+                "math_expression": "P^{bid}_{g,t,b} \\quad \\forall g \\in G, t \\in T, b \\in B",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.6(c) and 3.8.6(e) specify that loading and off-loading prices are submitted in dollars and whole cents per MWh as part of dispatch bids, and may be treated as continuous variables in the optimization formulation."
+            },
+            {
+                "description": "Up ramp rate and down ramp rate (MW per minute or per trading interval) for each unit g in each trading interval t",
+                "type": "continuous variable",
+                "math_expression": "R^{up}_{g,t}, R^{down}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Ramp rates are specified by Market Participants in dispatch bids under clauses 3.8.6 and 3.8.3A as plant operating characteristics or constraints, serving as parameters to the central dispatch process, not decision variables."
+            },
+            {
+                "description": "Self-dispatch level (MW) for scheduled generating units in each trading interval",
+                "type": "continuous variable",
+                "math_expression": "Q^{self}_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Under clause 3.8.6(a)(1), the self-dispatch level is a parameter specified by the Market Participant in the dispatch bid (the intended level), not a variable determined by the central dispatch optimization."
+            },
+            {
+                "description": "Daily energy availability for units with energy constraints",
+                "type": "continuous variable",
+                "math_expression": "E^{daily}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.6(b) requires the daily energy availability to be specified in the dispatch bid as a constraint parameter for scheduled generating units with energy constraints, not as a decision variable."
+            },
+            {
+                "description": "Intra-regional loss factor(s) applicable to each transmission network connection point or virtual transmission node c for financial year y (one static factor, or two factors for generation and load where determined under clause 3.6.2(b)(2))",
+                "type": "parameter",
+                "math_expression": "L^{intra}_{c,y} \\text{ or } (L^{intra,gen}_{c,y}, L^{intra,load}_{c,y}) \\quad \\forall c \\in C \\cup V, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.2 specifies that intra-regional loss factors are determined by AEMO for each financial year (clause 3.6.2(f)) and used as price multipliers in the spot market (clause 3.6.2(c)), consistent with being external parameters."
+            },
+            {
+                "description": "Distribution loss factor for distribution network connection points (determined annually by the Distribution Network Service Provider or AER and published by AEMO)",
+                "type": "parameter",
+                "math_expression": "L^{dist}_{d,y} \\quad \\forall d \\in D, y \\in Y",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.3(g) and (i) requires Distribution Network Service Providers to determine distribution loss factors annually in accordance with AER methodology and provide them to AEMO for publication, consistent with being a parameter."
+            },
+            {
+                "description": "Inter-regional loss factor equations (fixed for a financial year, derived from significant variables per clause 3.6.1(d)(5)) used to calculate inter-regional loss factors between each pair of adjacent regional reference nodes; the resulting inter-regional loss factors are determined as part of the central dispatch process for each trading interval using those equations and depend on significant variables and operating conditions",
+                "type": "parameter",
+                "math_expression": "L^{inter eq}_{n_1,n_2,y}(v) \\quad \\forall n_1,n_2 \\in N_{adj}, y \\in Y; \\quad L^{inter}_{n_1,n_2,t} = f(L^{inter eq}_{n_1,n_2,y}(v_t)) \\quad \\forall t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.1(c), (d) and (e) requires AEMO to determine inter-regional loss factor equations for each financial year to be used in the central dispatch process to calculate loss factors, consistent with being parameters (fixed equations) for the optimization."
+            },
+            {
+                "description": "Binary commitment status (self-commitment decision) for slow-start generating units",
+                "type": "binary variable",
+                "math_expression": "u_{g,t} \\quad \\forall g \\in G, t \\in T",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.17 requires slow-start generating units to self-commit to be eligible for dispatch, which involves a binary decision (committed or not) that serves as an input constraint to the central dispatch process."
+            },
+            {
+                "description": "Market ancillary service bid enablement price and incremental MW for each service a, band b, unit g, interval t",
+                "type": "continuous variable",
+                "math_expression": "P^{A,bid}_{a,g,b,t}, Q^{A,bid}_{a,g,b,t} \\quad \\forall a \\in A, g \\in G, b \\in B, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.7A(i) requires MW quantities for ancillary service bids to be specified in whole MW (discrete values), not continuous. Additionally, these are bid parameters submitted by Ancillary Service Providers, not decision variables in the central dispatch."
+            },
+            {
+                "description": "Response breakpoint, upper and lower enablement limits, response capability for market ancillary services",
+                "type": "continuous variable",
+                "math_expression": "BP^{resp}_{a,g}, E^{high}_{a,g}, E^{low}_{a,g}, RC_{a,g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Under clause 3.8.7A(j) and (l), these values represent technical characteristics of the ancillary service unit and are included as bid parameters (inputs representing physical capabilities), not decision variables."
+            },
+            {
+                "description": "Forecasted or actual regional reference price at each regional reference node",
+                "type": "continuous variable",
+                "math_expression": "P_{n,t} \\quad \\forall n \\in N, t \\in T",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Under clauses 3.4.1 and 3.9, the regional reference price (spot price) is determined by AEMO as an output of the central dispatch process for each trading interval, not a decision variable or input parameter for market participants."
+            },
+            {
+                "description": "Brief, verifiable and specific reason and timestamp of the event for each rebid or inflexibility declaration, provided to AEMO at the same time as the rebid or declaration (clauses 3.8.19(b)(1), 3.8.22(c)(2) and 3.8.22(ca))",
+                "type": "parameter",
+                "math_expression": "r_{g,t}^{rebid}, \\tau_{g,t}^{event}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.8.19(b)(1) and 3.8.22(c)(2) and (ca) require Market Participants to provide reasons and timestamps as data inputs when submitting rebids or inflexibility declarations, consistent with being parameters."
+            },
+            {
+                "description": "Maximum responsive component for wholesale demand response units (if applicable)",
+                "type": "continuous variable",
+                "math_expression": "Q^{resp,max}_g \\quad \\forall g \\in G",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.8.2A(b) defines the maximum responsive component as a physical limit or provided available capacity of the wholesale demand response unit, which serves as a constraint parameter in the dispatch process, not a decision variable."
+            },
+            {
+                "description": "Dispatch inflexibility profile parameters T1, T2, T3, T4 (in minutes) for each generating unit",
+                "type": "parameter",
+                "math_expression": "T1_g, T2_g, T3_g, T4_g \\quad \\forall g \\in G",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.8.19(e) specifies that T1, T2, T3, and T4 are parameters describing time-related inflexibilities (minimum times for synchronization, loading, etc.) provided by Market Participants in dispatch inflexibility profiles."
+            },
+            {
+                "description": "Boundary point loss factors determined by AEMO for each boundary point (including DNA boundary points) to apply for a financial year",
+                "type": "parameter",
+                "math_expression": "L^{bound}_{bp,y}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.6.2B(c) and (d) requires AEMO to determine boundary point loss factors for each boundary point for each financial year and publish them by 1 April, consistent with being an external parameter."
+            }
+        ]
+    }
+}

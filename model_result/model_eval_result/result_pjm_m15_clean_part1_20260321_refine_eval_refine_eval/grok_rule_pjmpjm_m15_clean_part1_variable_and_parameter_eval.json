@@ -1,0 +1,930 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 explicitly states that the heat input curve is a second-order polynomial with coefficients A, B, and C calculated through linear regression of heat input on energy output."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1.2 and 2.1.5 detail the Performance Factor calculation using total fuel, separate, or fixed start approaches, with updates by season/month and review frequencies matching the described variations."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2 and 2.2.2 require fuel costs to follow an approved Fuel Cost Policy that includes locational delivery costs, with methods such as contract price or spot price."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.7.3 and 2.5 define no-load heat input as the fuel to sustain zero net output MW, developed via regression on heat input curve data."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.7.2 and 2.4 define start fuel for hot/intermediate/cold starts or with/without soak process, from notification to synchronization/shutdown."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 and 2.3 describe incremental heat rate as the first derivative of the heat input curve or slope between segments for use in incremental energy cost."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6 details variable maintenance adders (major/minor, default/unit-specific, $/start $/MWh etc.), LTSA rules to avoid double-counting, application to specific offer components, and use for like units without fuel-type indexing."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6.8 defines operating costs adder (default or unit-specific) including lubricants, chemicals, emissions fees, and requires inclusion only in appropriate offer components."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.5 allows emission allowance adders for SO2/CO2/NOx by fuel type, with required documentation in the Fuel Cost Policy and approval process."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.7.2 and 2.4 include station service power cost in start-up cost, using a $/MWh rate based on 12-month rolling average off-peak prices."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines economic minimum as the lowest stable MW level under normal operation for use in heat input curves and offers."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines economic maximum as the highest unrestricted MW level under normal operation for heat input curves and dispatch."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3 and 1.7.4 describe calculation of incremental energy cost offers (sloped/stepped/blocked) using incremental heat rate, TFRC, maintenance, and other adders."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.9 explicitly defines the ten percent adder rules with the exact limitations for incremental offers below/above $2000/MWh as described."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 1.7.4 and 2.3.1 include energy market opportunity costs as a component of incremental energy cost."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.3 defines TFRC as the sum of fuel costs, emission allowance cost, maintenance cost, and operating cost."
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly mentions that heat input curves can be estimated as a second-order polynomial with coefficients A, B, and C calculated through linear regression."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text details the Performance Factor, including the three calculation methods (total fuel, separate, fixed start) and mentions it can be modified by a seasonal factor."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that fuel cost is calculated per the Fuel Cost Policy and must include the locational cost of fuel."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines No-Load Fuel (MMBtu/hour) as the total fuel to sustain zero net output MW."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text discusses Start Fuel consumed during the start process, which varies by unit type (with or without soak process)."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines Incremental Heat Rate as the relationship between an additional MW of output and the heat input necessary to produce it."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text extensively covers Maintenance Adders, specifying the allowed units ($/Start, $/Hour, $/MMBtu, $/ESH, $/MWh) and the rules for major/minor maintenance and LTSA criteria."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines Operating Costs, which can be specified as $/MMBtu or $/MWh, and includes items like lubricants, chemicals, and emissions fees."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text states that units requiring SO2/CO2/NOx emission allowances may include an emissions allowance adder in the unit's TFRC cost ($/MMBtu)."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text includes Station Service in the Start-up Cost definitions, detailing how it is calculated for units with and without a soak process."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines Economic Minimum as the lowest level of energy in MW the unit can produce and maintain stable operation."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines Economic Maximum as the highest unrestricted level of energy in MW available for economic dispatch."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text discusses incremental energy cost offers, which can be sloped, stepped, or block loaded, representing the cost in dollars per MWh."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly describes the Ten Percent Adder and its specific limitations based on the $2,000/MWh threshold."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text mentions energy market opportunity costs as a component of the incremental energy cost."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text defines Total Fuel Related Cost as the sum of fuel costs, emission allowance cost, maintenance cost, and operating cost."
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 states that heat input curves may be represented by a polynomial, typically second-order, with coefficients A, B, and C determined from regression. Section 2.1.1 also requires one heat input curve per fuel type for each operating mode. The item is consistent in representing these coefficients, though operating mode is mentioned in the rule text and not explicitly indexed in the expression."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in Sections 2.1.2 and 2.1.5 supports performance factors that may vary by month or season and may differ between start and operating fuel under different approved methods. However, the mathematical expression PF_{u,f,m} does not clearly represent operating mode or separate start versus operating performance factors, which are explicitly recognized in the rule text. Therefore the description is broader than the expression."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.2 permits fuel cost to be based on actual contract or spot prices and requires that locational cost of fuel and incremental delivery cost be included. Fuel cost is fuel-type specific and used in cost-based offers, so this item is consistent with the rule text."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 1.7.3 and 2.5 define no-load fuel/no-load heat as the heat input required to sustain zero net output, measured in MMBtu/hr. The variable correctly represents this quantity for each unit."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 1.7.2 and 2.4.1 define start fuel and note that start costs can vary by temperature condition such as hot, intermediate, and cold. A start-type indexed fuel quantity is therefore consistent with the rule text."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 2.1 and 2.3 define incremental heat rate as the additional heat input needed to produce an additional MWh and allow segment-based stepped or sloped offers. Representing incremental heat rate by unit and segment is consistent with the rule text."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 2.6 supports maintenance adders in multiple possible formats ($/Start, $/Hour, $/MMBtu, $/ESH, $/MWh), allows multiple adders only in limited LTSA-based situations, and permits use across different offer components. However, the single expression C^{maint}_{u} does not capture the possible adder format, separate application by component, or multiple adders where allowed. The description is aligned with the rule, but the mathematical expression is oversimplified."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 2.6.8 states that operating costs may be specified only as $/MMBtu or $/MWh and can include lubricants, chemicals, ash disposal, waste disposal, and variable emissions fees. The description is consistent, but the expression C^{op}_{u} does not identify whether the adder is in $/MMBtu or $/MWh, which matters for correct use in the formulas."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.5 allows units requiring SO2/CO2/NOx allowances to include an emissions allowance adder in TFRC, and dual-fuel units may require different emission rates by fuel or fuel mix. Unit and fuel indexing is therefore consistent with the rule text."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 2.4.1 defines station service and station service rate separately. Start-up station service cost depends on station service consumption over the relevant startup/shutdown interval and the station service rate ($/MWh). The expression C^{ss}_{u} as a single unit-level value does not reflect the quantity-rate structure or the distinction between units with and without soak process."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Minimum as the lowest MW output at which the unit can stably operate. This parameter is directly supported by the rule text."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Maximum as the highest unrestricted MW level available for economic dispatch. This parameter is directly supported by the rule text."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 2.3.1 and 2.3.2 define incremental energy cost offers in $/MWh and allow sloped, stepped, or block offers by output segment. Segment-level offer values for each unit are consistent with the rule text."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 2.9 clearly permits a ten percent adder for start-up, no-load, and incremental energy offers, but the explicit segment-specific caps in the rule text apply only to incremental energy offers. The item description extends segment-based limitations generally across components, and the expression indexed by segment may not apply naturally to startup and no-load, which are not segment-based."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 1.7.4, 2.3.1, and 2.3.2 include opportunity cost adder as a component of incremental energy cost. A unit-level opportunity cost adder is consistent with the rule text, although the exact derivation is referenced externally."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.3 defines Total Fuel Related Cost as the sum of fuel costs, emission allowance cost, maintenance cost, and operating cost. Since fuel cost and some emissions components can vary by fuel type, representing TFRC by unit and fuel type is consistent with the rule text."
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 explicitly states that the heat input curve is typically a second-order polynomial with coefficients A, B, and C calculated through linear regression, applied per unit and fuel type. The math expression correctly captures these three coefficients indexed by unit and fuel type."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 and 2.1.5 describe three Performance Factor calculation methods (total fuel, separate, fixed start), and Section 2.1.2 allows seasonal/monthly variation. Indexing by unit, fuel type, and operating mode is consistent with the rule text."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.2 specifies that fuel cost must reflect the locational cost of fuel for the generating unit and must be consistent with the approved Fuel Cost Policy. Indexing by unit and fuel type is appropriate given that units may co-fire multiple fuels."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.7.3 and 2.5.1 define No-Load Fuel as the total fuel (MMBtu/hour) to sustain zero net output MW at synchronous generator speed. Section 2.5.2 requires all Market Sellers to develop no-load costs per unit, making the per-unit indexing appropriate."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.4.1 defines start fuel differently for units with and without soak processes, and Section 1.7.2 notes that Start Costs can vary with unit offline time (hot, intermediate, cold). Indexing by unit and start type (temperature condition) is consistent with the rule text."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines incremental heat rate as the slope of the input/output curve (first derivative of the heat input curve), and Section 2.3 describes incremental energy cost calculations across output segments. Indexing by unit and segment is consistent with the rule text."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6 specifies that Maintenance Adders may be expressed as $/Start, $/Hour, $/MMBtu, $/ESH, and/or $/MWh, applied per unit (or groups of like units), and may be included in start cost, no-load, or incremental energy offers. Multiple adders are only allowed per LTSA criteria to avoid double counting. The expression is not indexed by fuel type, which aligns with the rule text."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6.8 specifies that Operating Costs may be expressed as $/MMBtu or $/MWh only, and include allowable items such as lubricants, chemicals, and variable emissions fees. Indexing per unit is consistent with the rule text."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.5 states that each unit requiring SO2/CO2/NOx emission allowances may include an emissions allowance adder in the unit's TFRC cost ($/MMBtu), and that units with dual-fuel firing capability must use different emission rates based on the fuel or fuel mix. Indexing by unit and fuel type is consistent with the rule text."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.7.2 and 2.4.1 include station service as a component of Start-up Cost, with station service defined as electricity consumed from PJM notification to first breaker close and after last breaker open to shutdown. Indexing per unit is appropriate."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Minimum as the lowest level of energy in MW the unit can produce and maintain stable operation under normal conditions. Indexing per unit is consistent with the rule text."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Maximum as the highest unrestricted level of energy in MW that the operating company operates the unit under normal operation, representing the highest output available for economic dispatch. Indexing per unit is consistent with the rule text."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3 and 1.7.1 describe incremental energy cost offers in $/MWh across output segments (up to ten points), with the offer curve being monotonically increasing. Indexing by unit and segment is consistent with the rule text."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.9 specifies that the ten percent adder applies to start-up, no-load, and incremental energy offers, with limitations based on the incremental cost level (lesser of 10% or $100/MWh for offers < $2000/MWh; $0 for offers > $2000/MWh). Indexing by unit, cost component type, and segment is consistent with the rule text."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3 and 2.3.1 include an Opportunity Cost Adder as a component of incremental energy cost, referencing Section 12 for details. Indexing per unit is consistent with the rule text."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.3 defines Total Fuel Related Cost as the sum of fuel costs, emission allowance cost, maintenance cost, and operating cost. Section 2.2.4 references TFRC in incremental energy cost calculations. Indexing by unit and fuel type is consistent with the rule text, as units may operate on multiple fuel types."
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 of the rule text specifies that the typical heat input curve is a second-order polynomial with coefficients A, B, C calculated via linear regression, and separate heat input curves are required per fuel type for each unit, which matches this variable definition."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 specifies that performance factors can be calculated via three approaches (total fuel, separate start/operating, fixed start), can vary by season/month, and apply to both start and operating fuel per fuel type, which aligns with this parameter's definition."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.2 specifies that fuel cost must include locational delivery costs, be calculated per approved Fuel Cost Policy per fuel type for each unit, which matches this parameter."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.5.1 defines no-load fuel as the total fuel to sustain zero net output at synchronous speed, measured in MMBtu/hour per unit, which matches this variable."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.4.1 defines start fuel per unit, with different calculations for units with/without soak processes (different start types), measured in MMBtu per start, which aligns with this variable."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines incremental heat rate as the heat input required per additional MWh, which is calculated per output segment for stepped offers and per unit, matching this variable definition."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6 specifies that maintenance adders can be major/minor (default or unit-specific), use units such as $/start, $/MWh, $/MMBtu, $/hour or $/ESH, allow multiple adders only per LTSA criteria to avoid double counting, can be applied to start, no-load, or incremental costs, and can be shared among like units, which matches this parameter."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6.8 specifies that operating cost adders are only denominated in $/MWh or $/MMBtu, include lubricants, chemicals, variable emissions fees, etc., per unit, which aligns with this parameter."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.5 specifies that emission allowance adders for SO2/CO2/NOx are denominated in $/MMBtu, and units with dual-fuel capability must use different emission rates per fuel type, which matches this parameter."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.4.1 includes station service power cost as a component of start-up cost per unit, which matches this parameter."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines economic minimum as the lowest stable operating MW level per unit, which matches this parameter."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines economic maximum as the highest unrestricted operating MW level per unit for economic dispatch, which matches this parameter."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3 specifies that incremental energy cost offers are submitted per output segment (sloped, stepped, or block) per unit, denominated in $/MWh, which matches this variable."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.9 specifies that the 10% adder applies to start-up, no-load, and incremental energy offers, with segment-specific limitations for incremental offers: lesser of 10% or $100/MWh for costs < $2000/MWh (sum not exceeding $2000/MWh), and $0 for costs > $2000/MWh, which matches this variable."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3 explicitly includes energy market opportunity costs as a component of incremental energy cost per unit, which matches this parameter."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.3 defines Total Fuel Related Cost as the sum of fuel costs, emission allowance cost, maintenance cost, and operating cost, calculated per fuel type per unit, which matches this parameter."
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 states that heat input curves are typically second-order polynomials (A, B, C coefficients) fitted from data representing heat input (MMBtu/hr) vs. MW output, per unit and fuel type."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1.5 explicitly defines three methods for Performance Factors (total fuel, separate, fixed start), which may be applied per unit, fuel type, and operating mode, and Section 2.1.2 allows seasonal or monthly variation."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.2 requires fuel cost to reflect locational delivery costs and be based on an approved Fuel Cost Policy, with values in $/MMBtu as used in cost calculations throughout the manual."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.5.1 and 2.5.2 define no-load heat input (MMBtu/hr) as the fuel required to sustain zero net output at synchronous speed, to be developed per unit."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.4.1 defines start fuel consumption (in MMBtu) differently for units with/without soak process and by start type (hot, intermediate, cold), supporting a per-unit, per-start-type quantity."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines incremental heat rate as the derivative of the heat input curve (slope), and Sections 2.3.1–2.3.2 describe its use per output segment in sloped or stepped offers."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While Section 2.6 allows Maintenance Adders in various units ($/start, $/MWh, etc.) and for groups of 'like' units, the mathematical expression C^{maint}_{u} does not capture the possibility of multiple adders per unit (e.g., $/start and $/MWh simultaneously under LTSA per Section 2.6.10). The expression implies a single scalar per unit, which is insufficient to represent all allowed forms without indexing by adder type or cost component."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6.8 specifies Operating Costs may be in $/MWh or $/MMBtu and include consumables like lubricants, chemicals, and emissions fees, applied per unit."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.5 requires emission allowance adders for SO2/CO2/NOx, specified per unit and fuel type (for dual-fuel units), and expressed in $/MMBtu as part of Total Fuel Related Cost."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.4.1 defines station service consumption during start-up and shutdown, valued using a $/MWh station service rate; this cost is unit-specific and included in Start-up Cost."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Minimum as the lowest stable MW output under normal operation, a unit-specific parameter used in heat input curve development and dispatch."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Maximum as the highest unrestricted MW output under normal operation, a unit-specific parameter used in cost modeling."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 1.7.1 and 2.3 describe generator offer curves with up to ten points/segments, where incremental energy cost ($/MWh) is declared per segment for scheduling and dispatch."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.9 explicitly defines the ten percent adder with the stated limitations on incremental energy offers, and it also applies to start-up and no-load costs as noted in the section heading."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3 states that incremental energy cost includes 'energy market opportunity costs,' supporting a unit-specific opportunity cost adder."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.3 defines TFRC as the sum of fuel cost, emission allowances, maintenance, and operating cost, and Section 2.2.4 uses it per unit and fuel type in cost calculations."
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.1) states that the heat input curve is typically a second-order polynomial with coefficients A, B, and C calculated through linear regression. The description and expression correctly capture this."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 2.1.2, 2.1.5) describes Performance Factors that can vary by unit, fuel type, and approach (total fuel, separate, fixed start), and can be seasonal. The description and expression align with this."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.2) details Fuel Cost Policies, including locational delivery costs, and specifies fuel cost in $/MMBtu. The description and expression are correct."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 1.7.3, 2.5) defines no-load heat input in MMBtu/hour. The description and expression match this."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 1.7.2, 2.4) defines start fuel consumption in MMBtu, which can vary by start type (hot, intermediate, cold). The description and expression are consistent."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 2.1, 2.3) defines incremental heat rate as the first derivative of the heat input curve, expressed in MMBtu/MWh. The description and expression are correct."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 2.6) states Maintenance Adders can be in various units ($/start, $/MWh, etc.) and can be applied to start, no-load, or incremental energy offers. However, the math expression C^{maint}_{u} is a single scalar per unit, which does not capture the different possible units (e.g., $/start vs $/MWh) or the separate application to different cost components. A more detailed expression or set of variables would be needed for full consistency."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.6.8) defines Operating Costs as an adder in $/MWh or $/MMBtu, covering items like lubricants and chemicals. The description and expression align."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.2.5) specifies emission allowance adders in $/MMBtu for SO2, CO2, NOx, which can vary by unit and fuel type. The description and expression are correct."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.4.1) includes station service costs as part of start-up costs. The description and expression are consistent."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.1) defines Economic Minimum as the lowest stable MW output. The description and expression match."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.1) defines Economic Maximum as the highest unrestricted MW output. The description and expression are correct."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 1.7.4, 2.3) defines incremental energy cost in $/MWh, which can be offered in segments. The description and expression align."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.9) describes a ten percent adder with specific limitations based on incremental cost levels. The description accurately summarizes these rules, and the expression is appropriately parameterized."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 1.7.4, 2.3) includes energy market opportunity costs as part of incremental energy cost. The description and expression are consistent."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 2.2.3) defines Total Fuel Related Cost as the sum of fuel costs, emission allowance cost, maintenance cost, and operating cost. The description and expression are correct."
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "Heat input curve coefficients (A, B, C) for polynomial fit of heat input versus MW output for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "a_{u,f}, b_{u,f}, c_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 states that heat input curves are typically second-order polynomials (Heat Input = A + B*MW + C*MW^2) where A, B, and C are coefficients calculated through linear regression, and these curves are developed per unit and fuel type."
+            },
+            {
+                "description": "Performance Factor for each unit, fuel type, and operating mode (total fuel approach, separate for start fuel vs. operating fuel, or fixed start approach; may also vary by season/month)",
+                "type": "continuous variable",
+                "math_expression": "PF_{u,f,m}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1.5 defines three calculation methods for Performance Factors (Total Fuel, Separate, Fixed Start), and Section 2.1.2 permits performance factors to be calculated by month or season (e.g., summer/winter) to reflect ambient conditions."
+            },
+            {
+                "description": "Fuel cost ($/MMBtu) for each unit and fuel type per approved Fuel Cost Policy (including locational delivery costs)",
+                "type": "continuous variable",
+                "math_expression": "P^{fuel}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2 requires fuel costs to be calculated per the approved Fuel Cost Policy, including locational costs of fuel and delivery, and specifies that methods must be documented per unit and fuel type."
+            },
+            {
+                "description": "No-load heat input (MMBtu/hr) for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{NL}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.5.1 defines No-Load Fuel as the total fuel (MMBtu/hour) required to sustain zero net output MW at synchronous generator speed, which is a unit-specific parameter."
+            },
+            {
+                "description": "Start fuel quantity (MMBtu per start) for each unit and start type",
+                "type": "continuous variable",
+                "math_expression": "Q^{start}_{u,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 1.7.2 and 2.4.1 define Start Fuel consumption varying by unit temperature conditions (hot, intermediate, cold) for units with or without soak processes, requiring specification per unit and start type."
+            },
+            {
+                "description": "Incremental heat rate (MMBtu/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "HR_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Incremental Heat Rate as the ratio of change in fuel input to change in MW output (slope of input/output curve) or the first derivative of the heat rate curve, used for offer curve segments."
+            },
+            {
+                "description": "Maintenance Adder(s) for each unit (in $/start, $/MWh, $/MMBtu, $/hour or $/ESH); may be major/minor (default or unit-specific); multiple only per LTSA criteria to avoid double-counting; applied separately to start/no-load/incremental energy offers as appropriate (unit-specific or for groups of like units; not indexed by fuel type)",
+                "type": "continuous variable",
+                "math_expression": "C^{maint}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6 specifies that Maintenance Adders may be specified in various units ($/Start, $/Hour, $/MMBtu, $/ESH, $/MWh), distinguishes between major and minor maintenance (default or unit-specific), restricts multiple adders only when specified in LTSA to prevent double-counting, and requires application to specific cost components (start, no-load, or incremental)."
+            },
+            {
+                "description": "Operating Cost Adder ($/MWh or $/MMBtu) for each unit (including lubricants, chemicals, emissions fees, etc.)",
+                "type": "continuous variable",
+                "math_expression": "C^{op}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.6.8 defines Operating Costs as including lubricants, chemicals, emissions fees, etc., and specifies they may be represented as $/MMBtu or $/MWh."
+            },
+            {
+                "description": "Emission allowance adder ($/MMBtu) for SO2, CO2, NOx for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "C^{emiss}_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.5 requires emission allowance adders for SO2, CO2, and NOx, and specifies that units with dual-fuel capability must use different emission rates based on the fuel type burned."
+            },
+            {
+                "description": "Station service power cost for start-up for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{ss}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.4.1 defines Station Service costs (consumed from notification to first breaker close and after last breaker open) as a component of Start-up Cost."
+            },
+            {
+                "description": "Economic minimum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,min}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Minimum as the lowest level of energy in MW the unit can produce and maintain stable operation."
+            },
+            {
+                "description": "Economic maximum MW output level for each unit",
+                "type": "continuous variable",
+                "math_expression": "Q^{eco,max}_{u}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.1 defines Economic Maximum as the highest unrestricted level of energy in MW that the unit operates under normal operation."
+            },
+            {
+                "description": "Declared incremental energy cost offer ($/MWh) at each output segment for each unit",
+                "type": "continuous variable",
+                "math_expression": "C^{offer,inc}_{u,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3 describes the calculation of incremental energy cost offers ($/MWh) for sloped, stepped, or block loaded offers based on heat rates, fuel costs, and various adders."
+            },
+            {
+                "description": "Ten percent adder applied to start-up, no-load, and incremental energy offers per unit and per incremental segment (with segment-specific limitations: lesser of 10% or $100/MWh for incremental costs < $2000/MWh with total not exceeding $2000/MWh; zero adder for incremental costs > $2000/MWh)",
+                "type": "continuous variable",
+                "math_expression": "\\alpha_{u,c,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.9 permits a ten percent adder for start-up, no-load, and incremental energy offers with specific limitations: for offers less than $2,000/MWh, the adder is limited to the lesser of 10% or $100/MWh (sum not to exceed $2,000/MWh), and for offers greater than $2,000/MWh, the adder is $0."
+            },
+            {
+                "description": "Opportunity cost adder for each unit",
+                "type": "continuous variable",
+                "math_expression": "OC_u",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.3.1 references Opportunity Cost Adder as a component of Incremental Energy Cost (see Section 12)."
+            },
+            {
+                "description": "Total Fuel Related Cost (TFRC) for each unit and fuel type",
+                "type": "continuous variable",
+                "math_expression": "TFRC_{u,f}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 2.2.3 defines Total Fuel Related Cost as the sum of fuel costs, emission allowance cost, maintenance cost, and operating cost."
+            }
+        ]
+    }
+}

@@ -1,0 +1,149 @@
+我为您构建了基于随机规划（Stochastic Programming）的发电侧日前市场交易策略优化模型。该模型将您视为价格接受者，利用电价的分位数预测构建场景，并引入条件风险价值（CVaR）来管理下行风险。
+
+由于您是价格接受者且已知节点电价预测，电网拓扑的灵敏度信息已隐含在节点电价的差异中（即节点4和节点5会有不同的电价预测序列），因此模型不需要包含全网潮流约束，而是专注于机组在特定节点价格下的最优响应。
+
+以下是完整的数学优化模型：
+
+### 1. 符号定义
+
+#### **集合与下标**
+
+*   $\mathcal{T}$: 调度时段集合，$t \in \mathcal{T} = \{1, 2, ..., 96\}$。
+*   $\mathcal{G}$: 参赛者拥有的机组集合，$g \in \mathcal{G}$。
+    *   包含：节点4的2台燃煤机组，节点5的1台燃气机组。
+*   $\mathcal{N}_g$: 机组 $g$ 的成本分段集合，$n \in \mathcal{N}_g$。
+*   $\mathcal{S}$: 电价预测场景集合，$s \in \mathcal{S} = \{1, 2, 3\}$。
+    *   对应输入的25%、50%、75%分位数预测结果。
+
+#### **已知参数 (输入数据)**
+
+*   **市场与预测参数**
+    *   $\pi_s$: 场景 $s$ 发生的概率（归一化，$\sum \pi_s = 1$）。
+    *   $\lambda_{g,t,s}^{DA}$: 场景 $s$ 下，机组 $g$ 所在节点在时段 $t$ 的日前预测电价 (元/MWh)。
+        *   注：节点4的机组使用节点4的预测价，节点5的机组使用节点5的预测价。
+    *   $P_{g,t}^{LT}$: 机组 $g$ 在时段 $t$ 的中长期合约价格 (元/MWh)。
+    *   $Q_{g,t}^{LT}$: 机组 $g$ 在时段 $t$ 的中长期合约电量 (MWh)。
+    *   $\Delta t$: 时段长度 (0.25小时)。
+
+*   **机组物理与成本参数**
+    *   $C_{g,n}^{seg}$: 机组 $g$ 第 $n$ 段的边际成本 (元/MWh)。
+    *   $Q_{g,n}^{seg,max}$: 机组 $g$ 第 $n$ 段的容量上限 (MW)。
+    *   $C_g^{nl}$: 空载成本 (元/h)。
+    *   $C_g^{su}$: 启动成本 (元/次)。
+    *   $Q_g^{eco,min}$: 最小经济出力 (MW)。
+    *   $Q_g^{max}$: 最大技术出力 (MW)。
+    *   $R_g^{up}, R_g^{down}$: 向上/向下爬坡速率 (MW/15min)。
+    *   $T_g^{on,min}, T_g^{off,min}$: 最小开/停机时间 (时段数)。
+    *   $U_{g,0}, T_{g,0}^{on}, T_{g,0}^{off}$: 初始状态参数。
+
+*   **风险偏好参数**
+    *   $\beta$: 风险厌恶系数 ($\beta \in [0, 1]$)，0为风险中性，1为极度厌恶风险。
+    *   $\alpha$: CVaR的置信水平 (例如 0.90 或 0.95)。
+
+#### **优化变量 (决策变量)**
+
+*   **第一阶段变量 (此处决定，不随场景变化)**
+    *   $u_{g,t}$: 机组启停状态 (0/1)。
+    *   $y_{g,t}$: 机组启动动作 (0/1)。
+    *   $z_{g,t}$: 机组停机动作 (0/1)。
+*   **第二阶段变量 (随场景变化)**
+    *   $q_{g,t,s}$: 场景 $s$ 下机组 $g$ 在时段 $t$ 的中标出力 (MW)。
+    *   $q_{g,t,n,s}$: 场景 $s$ 下机组 $g$ 在时段 $t$ 第 $n$ 段的出力 (MW)。
+*   **风险计算辅助变量**
+    *   $\zeta$: 风险价值 (VaR)，代表在置信水平 $\alpha$ 下的利润阈值。
+    *   $\eta_s$: 场景 $s$ 下低于 VaR 的利润差额 (用于计算 CVaR)。
+
+---
+
+### 2. 约束条件
+
+#### **机组运行逻辑约束 (第一阶段，场景无关)**
+
+机组的启停状态必须在日前确定，不能随电价波动而实时改变（基于日前机组组合逻辑）。
+
+1.  **状态逻辑**:
+    $$ u_{g,t} - u_{g,t-1} = y_{g,t} - z_{g,t} \quad \forall g, t $$
+2.  **启停互斥**:
+    $$ y_{g,t} + z_{g,t} \le 1 \quad \forall g, t $$
+3.  **最小开机时间**:
+    $$ \sum_{\tau=t-T_g^{on,min}+1}^{t} u_{g,\tau} \ge T_g^{on,min} \cdot y_{g,t} \quad \forall g, t $$
+4.  **最小停机时间**:
+    $$ \sum_{\tau=t-T_g^{off,min}+1}^{t} (1 - u_{g,\tau}) \ge T_g^{off,min} \cdot z_{g,t} \quad \forall g, t $$
+
+#### **机组物理约束 (第二阶段，场景相关)**
+
+实际出力取决于当天的电价场景，因此出力变量带有场景下标 $s$。
+
+5.  **出力上下限**:
+    $$ Q_g^{eco,min} \cdot u_{g,t} \le q_{g,t,s} \le Q_g^{max} \cdot u_{g,t} \quad \forall g, t, s $$
+6.  **爬坡约束**:
+    $$ q_{g,t,s} - q_{g,t-1,s} \le R_g^{up} \cdot u_{g,t-1} + Q_g^{max} \cdot y_{g,t} \quad \forall g, t, s $$
+    $$ q_{g,t-1,s} - q_{g,t,s} \le R_g^{down} \cdot u_{g,t} + Q_g^{max} \cdot z_{g,t} \quad \forall g, t, s $$
+7.  **分段出力汇总**:
+    $$ q_{g,t,s} = \sum_{n \in \mathcal{N}_g} q_{g,t,n,s} \quad \forall g, t, s $$
+8.  **分段出力限制**:
+    $$ 0 \le q_{g,t,n,s} \le Q_{g,n}^{seg,max} \quad \forall g, t, n, s $$
+
+#### **CVaR 风险约束**
+
+用于计算利润分布的左尾风险（下行风险）。
+
+9.  **利润差额定义**:
+    定义 $Profit_s$ 为场景 $s$ 下的总利润（计算公式见目标函数分析）。
+    $$ \eta_s \ge \zeta - Profit_s \quad \forall s $$
+    $$ \eta_s \ge 0 \quad \forall s $$
+
+---
+
+### 3. 目标函数分析
+
+目标是最大化 **风险调整后的总收益**。这由两部分组成：期望收益和条件风险价值(CVaR)。
+
+#### **3.1 场景 $s$ 下的利润计算 ($Profit_s$)**
+
+$$
+Profit_s = \sum_{t \in \mathcal{T}} \sum_{g \in \mathcal{G}} \left( R_{g,t,s}^{Energy} + R_{g,t,s}^{LT} - C_{g,t,s}^{Gen} \right)
+$$
+
+1.  **日前现货市场售电收入 ($R_{g,t,s}^{Energy}$)**:
+    $$ R_{g,t,s}^{Energy} = \lambda_{g,t,s}^{DA} \cdot (q_{g,t,s} \cdot \Delta t) $$
+    *含义：机组在特定价格场景下中标电量的收入。*
+
+2.  **中长期合约差价结算 ($R_{g,t,s}^{LT}$)**:
+    $$ R_{g,t,s}^{LT} = (P_{g,t}^{LT} - \lambda_{g,t,s}^{DA}) \cdot Q_{g,t}^{LT} $$
+    *含义：合约电量按合约价与日前价之差进行结算（差价合约机制）。*
+
+3.  **发电成本 ($C_{g,t,s}^{Gen}$)**:
+    $$ C_{g,t,s}^{Gen} = \left( \sum_{n \in \mathcal{N}_g} C_{g,n}^{seg} \cdot q_{g,t,n,s} \right) \cdot \Delta t + C_g^{nl} \cdot u_{g,t} \cdot \Delta t + C_g^{su} \cdot y_{g,t} $$
+    *含义：包含煤耗/气耗变动成本、空载成本和启动成本。注意启动成本和空载成本由第一阶段变量决定，但在所有场景中都会发生。*
+
+#### **3.2 目标函数构成**
+
+我们采用均值-CVaR模型：
+$$ \max \quad (1 - \beta) \cdot \mathbb{E}[Profit] + \beta \cdot CVaR_\alpha $$
+
+其中：
+
+*   **期望利润 ($\mathbb{E}[Profit]$)**:
+    $$ \mathbb{E}[Profit] = \sum_{s \in \mathcal{S}} \pi_s \cdot Profit_s $$
+*   **条件风险价值 ($CVaR_\alpha$)**:
+    $$ CVaR_\alpha = \zeta - \frac{1}{1-\alpha} \sum_{s \in \mathcal{S}} \pi_s \cdot \eta_s $$
+    *含义：在最坏的 $(1-\alpha)$ 概率情况下，预期的平均利润值。最大化此项意味着提升最差情况下的收益底线。*
+
+#### **3.3 最终优化模型**
+
+$$
+\max_{u, y, z, q, \zeta, \eta} \quad (1 - \beta) \sum_{s \in \mathcal{S}} \pi_s Profit_s + \beta \left( \zeta - \frac{1}{1-\alpha} \sum_{s \in \mathcal{S}} \pi_s \eta_s \right)
+$$
+
+**Subject to:**
+Constraints (1) - (9) defined above.
+
+---
+
+**模型输出说明：**
+求解此模型后，您将获得：
+
+1.  **最优机组组合 ($u_{g,t}$)**: 无论电价如何波动，机组在哪些时段必须开机。
+2.  **最优预期出力 ($q_{g,t,s}$)**: 在不同电价预测场景下的理想出力。
+3.  **报价策略指导**: 根据 $q_{g,t,s}$ 与 $\lambda_{g,t,s}^{DA}$ 的对应关系，您可以构建阶梯报价曲线。例如，如果模型显示在价格为300元时出力300MW，在价格为400元时出力600MW，则您的报价策略应在300-400元区间增加出力申报。

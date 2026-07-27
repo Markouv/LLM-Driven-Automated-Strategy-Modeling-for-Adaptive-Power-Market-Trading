@@ -1,0 +1,930 @@
+{
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.4.2“中长期合约电费结算”的描述。规则明确指出按照中长期净合约分时电量和净合约综合价格计算，且中长期合约包括省间、省内及代购市场电量合约。公式形式与规则一致。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.4.3“日前市场偏差结算”的描述。规则公式为 R_日前 = Σ (Q_日前,t - Q_中长期净合约,t) × P_日前节点,t，优化目标中的计算逻辑和表达式完全对应。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.4.4“实时市场偏差结算”的描述。规则公式为 R_实时 = Σ (Q_实时,t - Q_日前,t) × P_实时节点,t，优化目标中的计算逻辑和表达式完全对应。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.4.1中提到的“中长期合约阻塞电费”以及术语定义23“省内中长期合约阻塞”的定义（中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费）。虽然规则正文未给出显式公式，但基于定义的物理含义，该表达式正确反映了阻塞费用的计算逻辑。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.4.1中提到的“补偿电费”以及术语定义10、11、12关于变动成本补偿、系统运行补偿、启动补偿的定义。计算方法详细引用了术语定义中的公式，逻辑正确。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1中确实包含“返还及考核电费”，且术语定义13-20列举了各类考核。但是，优化目标中的数学表达式引入了“(1−α^{send}_{u,t})”这一系数（看似是剔除送出侧比例），这在规则5.4.1及相关考核定义中并未提及。规则5.4.1是针对“直接参与交易的市场化电厂交易单元总电费”，并未规定需要根据送出比例进行折算，通常考核是针对机组整体行为或特定电量，引入未定义的系数可能导致计算错误。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1中确实包含“省间分摊或返还费用”。同样地，优化目标中的数学表达式引入了“(1−α^{send}_{u,t})”这一系数，规则文本中并未规定省间分摊费用需要乘以（1-送出比例）。如果是省内机组承担的省间分摊，通常是直接金额，除非有更细致的规则支持该系数，否则依据现有文本属于不完全符合。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.2.2“中长期合约全电量结算”的描述。规则公式为 C_中长期合约 = Σ (Q_中长期合约,t × P_中长期合约,t)，针对送出侧经营主体，逻辑一致。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.2.3“日前市场偏差结算”的描述。规则公式为 C_日前 = Σ [(Q_日前,t - Σ Q_中长期合约,t) × P_送出侧关口日前价格,t]，优化目标中的计算逻辑和表达式完全对应。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.2.4“实时市场偏差结算”的描述。规则公式为 C_实时 = Σ [(Q_实时,t - Q_日前,t) × P_送出侧关口实时价格,t]，优化目标中的计算逻辑和表达式完全对应。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则5.2.1中提到的“省间不平衡资金分摊”作为送出侧总费用的一部分。虽然具体计算指向第6章（未提供），但作为优化目标项列出且符合5.2.1的结构描述。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "虽然规则文本主要关注结算规则（收入侧），但作为优化问题，企业的净收益必然包含成本。燃料成本是发电企业最基本的物理成本，符合电力市场优化问题的通用逻辑，且不违反规则文本。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "同上，空载成本是机组运行的物理成本之一，属于优化目标中成本部分的合理组成，符合电力系统优化建模惯例。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "同上，启停成本是机组运行的物理成本之一，且规则术语12中提到了“启动补偿”用于补偿启动成本，侧面印证了启动成本的存在。将其列为成本项符合优化逻辑。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.4.2的规定，计算方法和数学表达式均与规则中按中长期净合约电量和净合约综合价格逐小时结算并汇总的要求一致，且包含了省间、省内中长期合约及代购市场电量合约，属于发电侧的收益项。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.4.3的规定，计算方法和数学表达式均与规则中按日前出清电量与中长期净合约电量的差额乘以节点日前电价结算的要求一致，结果可正可负，属于depends类型。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.4.4的规定，计算方法和数学表达式均与规则中按实际上网电量与日前出清电量的差额乘以节点实时电价结算的要求一致，结果可正可负，属于depends类型。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.4.1和术语23的规定，计算方法和数学表达式均与规则中中长期合约阻塞电费为机组节点与结算参考点的价差乘以净合约电量的要求一致，结果可正可负，属于depends类型。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.4.1和术语10-12的规定，计算方法和数学表达式均与规则中变动成本补偿、系统运行补偿、启动补偿的计算要求一致，属于发电侧的收益项。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "电力市场规则5.4.1规定返还及考核电费为发电侧电费收入的组成部分，计算方法按省级细则执行，但数学表达式中引入了规则未明确的系数(1−α^{send}_{u,t})，不符合规则要求。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "电力市场规则5.4.1规定省间分摊或返还费用为发电侧电费收入的组成部分，计算方法按省级细则执行，但数学表达式中引入了规则未明确的系数(1−α^{send}_{u,t})，不符合规则要求。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.2.2的规定，计算方法和数学表达式均与规则中跨区跨省送出侧中长期合约按小时全电量结算的要求一致，属于发电侧的收益项，且明确不与省内条款重复计入。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.2.3的规定，计算方法和数学表达式均与规则中跨区跨省送出侧日前偏差电费按日前出清电量与中长期合约电量的差额乘以送出侧关口日前电价结算的要求一致，结果可正可负，属于depends类型，且明确不与省内条款重复计入。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.2.4的规定，计算方法和数学表达式均与规则中跨区跨省送出侧实时偏差电费按实际上网电量与日前出清电量的差额乘以送出侧关口实时电价结算的要求一致，结果可正可负，属于depends类型，且明确不与省内条款重复计入。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该优化目标符合电力市场规则5.2.1的规定，计算方法和数学表达式均与规则中跨区跨省送出侧需计入省间不平衡资金分摊的要求一致，结果可正可负，属于depends类型。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "机组燃料变动成本属于发电侧的成本项，计算方法和数学表达式符合电力生产的实际成本核算逻辑，属于一定为负的成本项。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "机组空载成本属于发电侧的成本项，计算方法和数学表达式符合电力生产的实际成本核算逻辑，属于一定为负的成本项。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "机组启停成本属于发电侧的成本项，计算方法和数学表达式符合电力生产的实际成本核算逻辑，属于一定为负的成本项。"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该计算方法与规则5.4.2完全一致，明确使用净合约电量与净合约综合价格逐小时计算中长期合约电费，且涵盖省间、省内及代购市场电量，符合术语26和27的定义。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该表达式与规则5.4.3中的公式完全一致，使用日前出清电量与中长期净合约电量之差乘以节点日前电价，且正确识别其可正可负的性质，符合‘depends’类型。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该表达式与规则5.4.4完全一致，使用实际电量与日前出清电量之差乘以实时节点电价，且正确反映其可正可负的特性，符合‘depends’类型。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该计算方法与术语23“省内中长期合约阻塞”定义一致，即由节点与参考点电价差乘以净合约电量，且未引入额外假设，符合规则5.4.1中关于阻塞电费的描述。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述与附件术语10-12完全一致，准确反映了变动成本补偿、系统运行补偿和启动补偿的计算逻辑，且明确指出按省级细则执行，符合规则5.4.1中关于补偿电费的组成。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "虽然规则5.4.1确实包含返还及考核电费，但数学表达式中引入了未在规则中定义的参数 α^{send}_{u,t}，该参数无规则依据，且规则未说明需对省内发电侧按是否参与送出侧进行加权处理，因此数学表达式不完全符合规则。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1确实提及‘省间分摊或返还费用’，但数学表达式中同样引入了未定义的参数 α^{send}_{u,t}，该参数在规则中无依据，且未说明省内发电侧需按是否参与跨区跨省交易进行加权处理，因此数学表达式不完全符合规则。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该计算方法与规则5.2.2一致，明确按小时全电量结算，使用合约电量与对应价格，且限定为送出侧，避免与省内重复，符合规则要求。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该表达式与规则5.2.3完全一致，使用日前出清电量与中长期合约电量之差乘以送出侧关口日前价格，且限定为送出侧，避免与省内重复，符合规则。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该表达式与规则5.2.4完全一致，使用实际电量与日前出清电量之差乘以送出侧关口实时价格，且限定为送出侧，避免与省内重复，符合规则。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.2.1明确将‘送出侧不平衡资金分摊’作为送出侧总费用组成部分，并指出具体计算见第6章，此处表述为按第6章计算，符合规则要求。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "虽然规则未直接规定成本建模方式，但优化目标中包含燃料变动成本是合理的，且计算方法为标准电力系统经济调度模型，不影响与结算规则的一致性，因该部分属于企业内部成本而非市场结算项，故视为符合。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "同上，空载成本属于企业内部成本建模，虽非市场结算项，但在优化目标中合理体现，不影响与电力市场结算规则的符合性，视为符合。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "同上，启停成本属于企业内部成本，虽非市场结算项，但在优化目标中合理体现，不影响与电力市场结算规则的符合性，视为符合。"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述与规则5.4.2完全一致，明确了按净合约口径、逐小时结算，并包含省间、省内及代购市场电量合约。计算方法和数学表达式与规则公式R_中长期合约 = Σ Q_中长期净合约,t × P_中长期净合约,t相符，且正确使用了净合约电量（术语26）和净合约综合价格（术语27）的概念。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述、计算方法和数学表达式与规则5.4.3的公式R_日前 = Σ (Q_日前,t - Q_中长期净合约,t) × P_日前节点,t完全一致。规则中明确该部分为“偏差电能量电费”，其值可正可负，因此type设为'depends'是正确的。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "描述和计算方法基本正确，但数学表达式中的价格变量P^{RT}_{u,t}与规则5.4.4中的P_实时节点,t表述不完全一致。规则中明确为“所在节点实时市场t时段结算价格”，数学表达式应更明确地体现节点属性，例如P^{RT}_{node(u),t}。此外，描述中“收入”一词可能产生误导，因为该部分可正可负，规则中称为“偏差电能量电费”更为准确。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述和计算方法准确反映了规则5.4.1中提到的“中长期合约阻塞电费收入”以及术语23“省内中长期合约阻塞”的定义。数学表达式正确地表达了价差（节点电价减参考点电价）乘以省内中长期净合约电量的计算逻辑，且明确了该项可正可负。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1中“R_补偿”为“市场化电厂交易单元运行补偿等电费”，其构成在附件术语10-12中有明确定义。描述和计算方法基本遵循了术语定义。然而，将type设为'profit'不完全准确。根据术语，这些补偿是为了弥补成本与收益的差额，其值理论上应为非负（补偿），但在具体核算时，可能存在根据规则调整的情况，且规则本身未明确其一定为正。更稳妥的做法是将其type设为'depends'或保留为'profit'但需注明其补偿性质。此外，数学表达式中的C_{u,S}^{sys}和C_{u,S}^{start}的核算周期“结算周期S”与规则中通常按小时或日结算的周期可能不完全一致，需按省级细则明确。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述与规则5.4.1中的“R_返还及考核”一致，并列举了相关考核类型（术语13-20）。计算方法指出按省级细则核算，这是正确的，因为规则5.4.1有“各省（区）另有规定的，从其规定”的表述。数学表达式引入了一个权重因子(1−α^{send}_{u,t})，这可能是为了区分省内与跨省部分，但规则文本中并未明确要求这样的分解。由于计算方法已说明“按省级细则核算”，且数学表达式可能反映了某种具体的省级实现方式，因此可以认为其整体符合规则精神。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述与规则5.4.1中的“R_省间分摊或返还”完全一致，并正确指出其值可正可负。计算方法强调“按省级规则”，符合规则中“各省（区）另有规定的，从其规定”的精神。数学表达式同样引入了权重因子(1−α^{send}_{u,t})，与上一条类似，可能是一种具体的省级核算方式，不违反规则原则。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述、计算方法和数学表达式与规则5.2.2的公式C_中长期合约,t = Q_中长期合约,t × P_中长期合约,t以及C_中长期合约 = Σ C_中长期合约,t完全一致。描述中特别强调了仅适用于跨省送出侧且不与省内重复，这符合规则中不同结算侧分别核算的原则。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述、计算方法和数学表达式与规则5.2.3的公式C_日前 = Σ [(Q_日前,t - Σ Q_中长期合约,t) × P_送出侧关口日前价格,t]完全一致。正确使用了送出侧关口日前价格，并强调了与省内核算的区分。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述、计算方法和数学表达式与规则5.2.4的公式C_实时 = Σ [(Q_实时,t - Q_日前,t) × P_送出侧关口实时价格,t]完全一致。正确使用了送出侧关口实时价格，并强调了与省内核算的区分。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该描述与规则5.2.1中的“C_送出侧不平衡资金”相对应（在送出侧为收入项，故为R）。计算方法明确指出依据第6章，这是正确的。数学表达式采用参数化或引用第6章公式，符合规则引用关系。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "机组燃料变动成本是发电企业运营的核心成本，虽然规则文本（主要关于结算）未直接给出其计算公式，但在优化问题中将其作为成本项是合理且必要的。描述、计算方法和数学表达式清晰定义了该成本项。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "机组空载成本是发电机组在运行状态下的固定成本组成部分，在优化模型中考虑是标准的做法。规则文本未直接定义，但将其作为成本项符合优化问题的完整性要求。描述、计算方法和数学表达式清晰。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "机组启停成本是机组状态变化产生的成本，在优化模型中考虑是标准的做法。规则文本未直接定义，但将其作为成本项符合优化问题的完整性要求。描述、计算方法和数学表达式清晰。"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.4.2完全一致，明确采用净合约电量和净合约综合价格进行小时级全电量结算，且包含省间、省内中长期合约及代购市场电量合约，术语引用准确。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.4.3公式完全一致，明确使用日前出清电量与中长期净合约电量之差乘以节点日前价格，type标注为depends符合偏差电费可正可负的特性。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.4.4公式一致，明确使用实时上网电量与日前出清电量之差乘以实时节点电价计算，符合实时市场偏差结算定义。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1明确包含R_中长期合约阻塞项，术语23定义了省内中长期合约阻塞的计算逻辑（节点与结算参考点价差），math_expression准确反映了这一定义。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1明确包含R_补偿项，术语10-12分别定义了变动成本补偿、系统运行补偿和启动补偿的计算方法，calculation_method准确引用并整合了这些定义。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1仅定义R_返还及考核为市场化电厂交易单元返还及考核电费，术语13-20列举了各类考核类型，但全文未定义(1−α^{send}_{u,t})这一分摊系数。该系数的引入缺乏规则依据，属于擅自添加的权重因子。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1明确包含R_省间分摊或返还项，但math_expression中引入的(1−α^{send}_{u,t})系数在规则文本中无任何定义，不属于规则规定的计算方法，属于擅自添加的修正因子。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.2.2完全一致，明确按小时为周期开展全电量结算，使用合约分时电量和合约分时价格计算，且备注避免与省内结算重复计入符合5.2.1关于送出侧结算的范围界定。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.2.3公式完全一致，使用日前市场出清电量与中长期合约电量差额乘以送出侧关口日前价格，符合送出侧日前偏差结算定义。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.2.4公式完全一致，使用实际结算电量与日前市场出清电量差额乘以送出侧关口实时价格，符合送出侧实时偏差结算定义。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.2.1明确列出C_送出侧不平衡资金（或R_送出侧不平衡资金）作为送出侧总费用的组成部分，并指向第6章详细规定，描述中提及第6章符合规则文本的引用方式。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "作为发电侧优化目标中的物理成本项，虽然规则文本主要规定结算电费而非发电成本，但该成本项是电力市场优化问题中发电侧目标函数的标准构成部分，不与任何结算规则冲突，且与术语10中提及的变动成本概念在经济学逻辑上一致。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "作为发电侧优化目标中的机组运行固定成本，是机组组合优化中的标准成本项，不与结算规则冲突，符合电力市场优化问题的常规建模方法。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "作为发电侧优化目标中的状态转换成本，与术语12定义的启动补偿对应（补偿即针对此成本），是机组组合优化的标准成本项，不与结算规则冲突。"
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则5.4.2条款，按照市场化电厂交易单元中长期合约分时电量和净合约综合价格计算，数学表达式正确反映了逐时段、逐单元的累加结算方式，与规则公式R_中长期合约 = Σ Q_中长期净合约,t × P_中长期净合约,t 一致。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则5.4.3条款，根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，数学表达式正确反映了R_日前 = Σ (Q_日前,t - Q_中长期净合约,t) × P_日前节点,t 的计算逻辑，type为depends正确反映了该项可正可负的特性。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "计算方法符合规则5.4.4的基本逻辑，但数学表达式中价格符号有误。根据规则5.4.4，应使用P_实时节点,t（即机组所在节点实时市场t时段结算价格），表达式应为P^{RT}_{node(u),t}而非P^{RT}_{u,t}，需明确price是节点价格而非机组价格。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1仅列出R_中长期合约阻塞为收入组成部分并指向第6章详述，术语23定义了省内中长期合约阻塞概念，但规则文本未明确给出省内中长期合约阻塞的具体计算公式。该表达式虽逻辑合理（价差×电量），但缺乏规则文本中明确的公式依据，且P^{node}_{u,t}应明确是日前还是实时节点价格。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则5.4.1及术语10-12的定义。变动成本补偿计算方法严格遵循术语10（度电补偿标准×实际月度上网电量或实际月度结算市场化电量），系统运行补偿和启动补偿分别对应术语11和12，数学表达式准确反映了三项补偿的加总逻辑。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1列出R_返还及考核为收入组成部分，术语13-20详细定义了各类考核项目，calculation_method正确反映了其包含内容。但数学表达式中引入了(1−α^{send}_{u,t})系数，该系数在规则文本中没有明确依据，不符合'不引入规则未明确的分摊系数'的要求。应为简单的Σ_{u∈U} R^{ret&pen}_{u}形式。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1列出R_省间分摊或返还为收入组成部分，calculation_method正确描述了其性质（可正可负）。但数学表达式中同样引入了(1−α^{send}_{u,t})系数且对时段t求和，该系数和时段维度在规则文本中没有明确依据。规则未明确该项是否按时段分解，应为Σ_{u∈U} R^{inter-share}_{u}的形式。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则5.2.2条款，跨区跨省中长期合约以小时为周期开展全电量结算，按照各合约分时电量、合约分时价格计算，数学表达式正确反映了对送电类别s、合约k、时段t的三重累加逻辑，与规则公式C_中长期合约 = Σ C_中长期合约,t 一致。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则5.2.3条款，根据日前市场出清的分时电量与中长期合约电量之间的差额，以送端省份送出侧关口日前价格计算日前偏差电费，数学表达式正确反映了C_日前 = Σ [(Q_日前,t - Σ Q_中长期合约,t) × P_送出侧关口日前价格,t] 的计算逻辑。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则5.2.4条款，根据实际结算电量与日前市场出清的分时电量之间的差额，以送端省份送出侧关口实时价格计算实时偏差电费，数学表达式正确反映了C_实时 = Σ [(Q_实时,t - Q_日前,t) × P_送出侧关口实时价格,t] 的计算逻辑。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则5.2.1条款，送出侧总费用包含C_送出侧不平衡资金，规则明确指出具体详见第6章。calculation_method正确引用了第6章规则，数学表达式以参数化形式表示合理，反映了该项计入送出侧费用的逻辑。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "虽然规则文本未直接给出机组燃料变动成本的计算公式，但该项是电厂运营的基本成本构成，与规则中的变动成本补偿（术语10）相对应。数学表达式采用单位变动成本乘以出力的标准形式，符合电力市场优化问题的通用建模方法，与结算规则不冲突。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "虽然规则文本未直接给出空载成本计算公式，但该项是机组运行的基本成本构成，与系统运行补偿（术语11，用于补偿发电机组运行成本）相关联。数学表达式采用空载成本系数乘以开机状态的标准形式，符合电力市场优化问题的通用建模方法，与结算规则不冲突。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则逻辑，与启动补偿（术语12，用于补偿发电机组启动成本的费用）直接对应。数学表达式采用启动成本系数乘以启动决策加停机成本系数乘以停机决策的标准形式，符合电力市场优化问题的通用建模方法，与结算规则中的启动补偿机制相呼应。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.4.2：R_中长期合约=Σ Q_中长期净合约,t×P_中长期净合约,t；所给方法按净合约逐小时计取且表达式一致。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.4.3：R_日前=Σ(Q_日前,t−Q_中长期净合约,t)×P_日前节点,t；所给口径与表达式一致。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.4.4：R_实时=Σ(Q_实时,t−Q_日前,t)×P_实时节点,t；所给方法与表达式一致。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1列明含“中长期合约阻塞”收入，术语23定义为发/用电节点与合约结算参考点间价差引起的电费；所给公式按电量×(节点价−参考点价)逐时计取，口径一致。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1包含“补偿”电费；术语10–12分别定义变动成本补偿、系统运行补偿、启动补偿；所给方法与公式按术语10的度电补偿标准×实际月度电量并将其余补偿按省级细则计入，口径一致。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1仅要求将“返还及考核电费”计入收入项，未定义(1−α^{send}_{u,t})等权重或逐时加权方式；所给表达式引入规则未明确的系数。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.4.1包含“省间分摊或返还费用”，但未规定(1−α^{send}_{u,t})等加权因子；所给表达式引入规则未明确的系数，计算口径与规则不一致。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.2.2：C_中长期合约,t=Q_中长期合约,t×P_中长期合约,t并汇总；所给方法按小时全电量计取，表达式等价。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.2.3：C_日前=Σ[(Q_日前,t−ΣQ_中长期合约,t)×P_送出侧关口日前价格,t]；所给表达式一致。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.2.4：C_实时=Σ[(Q_实时,t−Q_日前,t)×P_送出侧关口实时价格,t]；所给表达式一致。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.2.1将“省间不平衡资金分摊”纳入送出侧结算，具体见第6章；本项按第6章计算或参数化计入，未引入额外假设，口径一致。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "本细则为结算规则，未定义机组燃料变动成本的结算/计算方法；该项属于内部成本建模，无法据规则文本校验其口径。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "细则未对“空载成本”给出结算/计算办法；该项为内部成本，超出规则文本范围。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "细则未对“启停成本”给出结算/计算办法；该项为内部成本，超出规则文本范围。"
+            }
+        ]
+    },
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "省内发电侧（市场化电厂交易单元）中长期合约电能量电费收入，按净合约口径逐小时结算，包含省间中长期合约、省内中长期合约及代购市场电量合约",
+                "type": "profit",
+                "calculation_method": "R_中长期合约 = Σ_{u∈U} Σ_{t∈T} Q_中长期净合约,u,t × P_中长期净合约,u,t；其中 Q_中长期净合约,u,t 为交易单元u在时段t的中长期净合约电量（按其持有的省间/省内中长期合约与代购市场电量的代数和形成，见术语26），P_中长期净合约,u,t 为相应净合约综合价格（见术语27）。",
+                "math_expression": "R^{LT} = Σ_{u∈U} Σ_{t∈T} Q^{LT,net}_{u,t} · P^{LT,net}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式完全匹配规则5.4.2中市场化电厂交易单元中长期合约电费结算公式，包括净合约电量和综合价格的定义，与术语26和27一致。"
+            },
+            {
+                "description": "省内发电侧日前市场偏差电能量电费（收入/支出）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.3：对每个市场化电厂交易单元，在各时段按该单元日前出清电量与其中长期净合约电量之差，乘以该单元所在节点的日前结算电价计算并累加；差值为正为偏差收入，负为偏差支出。",
+                "math_expression": "R_DA = Σ_{u∈U} Σ_{t∈T} (Q^{DA}_{u,t} − Q^{LT,net}_{u,t}) × P^{DA}_{node(u),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式完全匹配规则5.4.3中日前市场偏差结算公式，包括偏差电量计算和节点电价的使用。"
+            },
+            {
+                "description": "省内发电侧（市场化电厂交易单元）实时市场偏差电能量电费收入，按实际上网电量与日前出清电量之差乘以实时节点电价计取，结算周期内按时段汇总。",
+                "type": "depends",
+                "calculation_method": "R_RT = Σ_{u,t} (Q_RT[u,t] − Q_DA[u,t]) × P_RT[u,t]；当 Q_RT[u,t] > Q_DA[u,t] 时为正向偏差收入，反之为偏差支出。",
+                "math_expression": "R_RT_prov = Σ_{u∈U} Σ_{t∈T} (Q^{RT}_{u,t} − Q^{DA}_{u,t}) · P^{RT}_{u,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式完全匹配规则5.4.4中实时市场偏差结算公式，包括偏差电量计算和节点电价的使用。"
+            },
+            {
+                "description": "省内发电侧中长期合约阻塞电费收入（由机组节点电价与合约电量结算参考点电价的价差乘以省内中长期净合约电量计取）",
+                "type": "depends",
+                "calculation_method": "依据规则5.4.1与术语定义23：按小时将市场化电厂交易单元的省内中长期净合约电量与其所在节点结算电价和合约电量结算参考点电价之间的差值相乘并求和。该项可正可负；不引入规则未明确的分摊系数或其它权重。",
+                "math_expression": "R^{LT,cong}_{prov} = \\sum_{u\\in U}\\sum_{t\\in T} Q^{LT,net,prov}_{u,t} \\cdot (P^{node}_{u,t} - P^{ref,LT}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式符合规则5.4.1中中长期合约阻塞电费的提及以及术语23的定义，价差计算逻辑与规则描述一致，且未引入额外未定义元素。"
+            },
+            {
+                "description": "省内发电侧（直接参与交易的市场化电厂交易单元）运行补偿等电费收入：由变动成本补偿、系统运行补偿、启动补偿构成。严格按细则术语10-12口径计取，不区分省内/省间电量，也不引入任意分摊因子。",
+                "type": "profit",
+                "calculation_method": "R_补偿 = Σ_u [R_变动成本补偿,u + R_系统运行补偿,u + R_启动补偿,u]；其中：1) R_变动成本补偿,u = 度电补偿标准_u × E_u^{settle}；度电补偿标准_u = (机组批复上网电价_u（含脱硫、脱硝、除尘）+ 超低排放电价_u) − 参考基准价；E_u^{settle}为结算周期内的实际月度上网电量或实际月度结算市场化电量（按省级细则取用其一）；2) R_系统运行补偿,u 按省级细则在结算周期核算并计入；3) R_启动补偿,u 按省级细则在结算周期核算并计入。",
+                "math_expression": "R_comp = Σ_{u∈U} [ δ_u^{vc} · E_u^{S} + C_{u,S}^{sys} + C_{u,S}^{start} ], 其中 δ_u^{vc} = (P_u^{approved} + P_u^{ULE}) − P^{benchmark}；E_u^{S} ∈ {E_u^{mon,ongrid}, E_u^{mon,market}}按省级细则选取；C_{u,S}^{sys}, C_{u,S}^{start}为结算周期S内按省级细则核算的系统运行补偿与启动补偿。",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式完全匹配规则5.4.1中补偿电费的组成部分以及术语10-12的详细定义，包括变动成本补偿的计算公式和省级细则的引用。"
+            },
+            {
+                "description": "省内发电侧返还及考核电费",
+                "type": "depends",
+                "calculation_method": "R_返还及考核：包含返还电费与各类考核电费的代数和（包括但不限于热电联产考核、非计划停运考核、发电计划偏差考核、限高考核、限低考核、功率预测偏差考核、发电侧偏差考核等），按省级细则核算",
+                "math_expression": "R^{ret&pen}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{ret&pen}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "描述和计算方法符合规则5.4.1中返还及考核电费的定义以及术语13-20的各类考核，但数学表达式引入了未在规则文本中定义或提及的系数α^{send}_{u,t}，导致表达式不完全符合规则描述。"
+            },
+            {
+                "description": "省内发电侧省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "R_省间分摊或返还：按省级规则对省间分摊或返还进行结算，可能为正（返还）或负（分摊），计入交易单元收入项的代数和",
+                "math_expression": "R^{inter-share}_{prov} = Σ_{u∈U} Σ_{t∈T} (1−α^{send}_{u,t}) · R^{inter-share}_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "描述和计算方法符合规则5.4.1中省间分摊或返还费用的定义，但数学表达式引入了未在规则文本中定义或提及的系数α^{send}_{u,t}，导致表达式不完全符合规则描述。"
+            },
+            {
+                "description": "跨区跨省送出侧中长期合约电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "profit",
+                "calculation_method": "R_送出-中长期合约 = Σ_{t∈T} Q_送出-中长期合约,s,t × P_送出-中长期合约,s,t；按小时全电量结算",
+                "math_expression": "R^{LT}_{send} = Σ_{s∈S} Σ_{k∈K} Σ_{t∈T} Q^{LT,send}_{k,s,t} · P^{LT,send}_{k,s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式完全匹配规则5.2.2中跨区跨省送出侧中长期合约全电量结算公式，包括按小时电量和价格的计算。"
+            },
+            {
+                "description": "跨区跨省送出侧日前市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-日前 = Σ_{t∈T} (Q_送出-日前,s,t − Σ_k Q_送出-中长期合约,k,s,t) × P_送出侧关口日前价格,s,t",
+                "math_expression": "R^{DA}_{send} = Σ_{s∈S} Σ_{t∈T} [Q^{DA,send}_{s,t} − Σ_{k∈K} Q^{LT,send}_{k,s,t}] · P^{DA,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式完全匹配规则5.2.3中跨区跨省送出侧日前市场偏差结算公式，包括偏差电量和关口价格的计算。"
+            },
+            {
+                "description": "跨区跨省送出侧实时市场偏差电能量电费收入（仅对参与跨区跨省送出侧结算的交易电量适用，且不得与省内5.4条款重复计入）",
+                "type": "depends",
+                "calculation_method": "R_送出-实时 = Σ_{t∈T} (Q_送出-实时,s,t − Q_送出-日前,s,t) × P_送出侧关口实时价格,s,t",
+                "math_expression": "R^{RT}_{send} = Σ_{s∈S} Σ_{t∈T} (Q^{RT,send}_{s,t} − Q^{DA,send}_{s,t}) · P^{RT,gate}_{s,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式完全匹配规则5.2.4中跨区跨省送出侧实时市场偏差结算公式，包括偏差电量和关口价格的计算。"
+            },
+            {
+                "description": "跨区跨省送出侧不平衡资金分摊（仅对参与跨区跨省送出侧结算的交易电量适用）",
+                "type": "depends",
+                "calculation_method": "R_送出-不平衡资金：按第6章关于省间不平衡资金的分摊/返还规则计算，计入送出侧总费用的组成部分",
+                "math_expression": "R^{imb}_{send} = Σ_{s∈S} Σ_{t∈T} Φ^{imb}_{s,t}（参数化或按第6章公式计算）",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项描述、计算方法和数学表达式符合规则5.2.1中送出侧不平衡资金的提及，以及对第6章的引用，参数化形式与规则一致。"
+            },
+            {
+                "description": "机组燃料变动成本",
+                "type": "cost",
+                "calculation_method": "C_燃料变动 = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} × g_{u,t}（可采用分段线性化的热耗-出力曲线或单位变动成本）",
+                "math_expression": "C^{var} = Σ_{u∈U} Σ_{t∈T} c^{var}_{u,t} · g_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本聚焦于结算收入和支出，未定义或描述发电机组内部燃料变动成本的计算方法或数学表达式，该项作为优化成本虽合理，但不直接符合规则文本的结算规则。"
+            },
+            {
+                "description": "机组空载成本",
+                "type": "cost",
+                "calculation_method": "C_空载 = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} × y_{u,t}；y_{u,t}为机组开机状态",
+                "math_expression": "C^{nl} = Σ_{u∈U} Σ_{t∈T} c^{nl}_{u} · y_{u,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本未涉及发电机组空载成本的计算，该项作为内部成本不直接符合规则中结算相关的描述和公式。"
+            },
+            {
+                "description": "机组启停成本",
+                "type": "cost",
+                "calculation_method": "C_启停 = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} × s_{u,t} + c^{stop}_{u} × z_{u,t})；s_{u,t}, z_{u,t}分别为启动与停机决策",
+                "math_expression": "C^{st} = Σ_{u∈U} Σ_{t∈T} (c^{start}_{u} · s_{u,t} + c^{stop}_{u} · z_{u,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本虽在术语12提及启动补偿作为收入，但未定义发电企业内部启停成本的计算方法，该项不完全符合规则的结算框架。"
+            }
+        ]
+    }
+}

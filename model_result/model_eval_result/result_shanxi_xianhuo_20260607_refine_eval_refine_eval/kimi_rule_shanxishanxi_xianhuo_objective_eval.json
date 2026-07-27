@@ -1,0 +1,535 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "日前电能量市场发电收入",
+                "type": "profit",
+                "calculation_method": "机组日前中标出力乘以日前市场节点电价，按15分钟时段累计",
+                "math_expression": "$\\max \\sum_{i \\in I} \\sum_{t \\in T} Q^{DA}_{i,t} \\cdot P_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.5、7.6.3和7.6.4，日前电能量市场出清后，发电企业按节点电价结算中标电量，收入为中标出力与节点电价的乘积，计算方法和表达式均正确。"
+            },
+            {
+                "description": "实时电能量市场偏差结算收入",
+                "type": "depends",
+                "calculation_method": "实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\cdot P^{RT}_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则8.1、8.3和6.3.1，实时市场中实际出力与日前计划的偏差按实时节点电价结算，偏差方向决定正负，计算方法和表达式符合规则描述。"
+            },
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P^{LT}_{i,t} - P^{sys}_{t})$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则6.1，中长期合约仅作为结算依据，与现货统一结算点电价进行差价合约结算，计算方法和表达式与规则完全一致。"
+            },
+            {
+                "description": "调频辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\left( Q^{reg}_{i,t} \\cdot P^{reg}_{t} + \\Delta Q^{reg}_{i,t} \\cdot P^{comp}_{t} \\cdot \\mathbb{I}_{comp} \\right)$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则6.3.1，调频市场提供里程收益和量价补偿，实际出力偏离日前计划且满足性能指标时给予补偿，计算方法和表达式符合规则。"
+            },
+            {
+                "description": "备用辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "备用容量乘以备用容量价格(当备用市场启动时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{res}_{i,t} \\cdot P^{res}_{t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则6.3.2，正备用市场启动后按容量与价格结算补偿，计算方法和表达式与规则一致。"
+            },
+            {
+                "description": "电能量变动运行成本",
+                "type": "cost",
+                "calculation_method": "机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{m \\in M} Q^{seg}_{i,t,m} \\cdot C^{mar}_{i,m}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.3.1和7.6.1，机组电能量报价为分段线性成本函数，运行费用为各段中标电量与对应申报价格的乘积，计算方法和表达式正确。"
+            },
+            {
+                "description": "机组空载运行成本",
+                "type": "cost",
+                "calculation_method": "机组处于开机状态的时段数乘以申报的空载费用(元/小时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} u_{i,t} \\cdot C^{nl}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.3.1和7.6.1，空载费用是机组开机状态下与出力无关的固定成本，按开机时段乘以申报空载费用计算，表达式正确。"
+            },
+            {
+                "description": "机组启动成本",
+                "type": "cost",
+                "calculation_method": "机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则3(17)、7.3.1和7.6.1，启动费用根据冷/温/热态申报值和实际启停状态计算，SCUC目标函数中明确包含启动成本项，计算方法和表达式正确。"
+            },
+            {
+                "description": "网络潮流约束松弛惩罚成本",
+                "type": "cost",
+                "calculation_method": "线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项",
+                "math_expression": "$M \\cdot \\left[ \\sum_{l \\in L} \\sum_{t \\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\sum_{s \\in S} \\sum_{t \\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\right]$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.6.1和7.6.2的SCUC/SCED模型，目标函数明确包含线路和断面潮流松弛变量乘以罚因子M的惩罚项，数学表达式与规则完全一致。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "日前电能量市场发电收入",
+                "type": "profit",
+                "calculation_method": "机组日前中标出力乘以日前市场节点电价，按15分钟时段累计",
+                "math_expression": "$\\max \\sum_{i \\in I} \\sum_{t \\in T} Q^{DA}_{i,t} \\cdot P_{k(i),t}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.5、7.6明确规定日前市场出清优化目标为“全网发电成本最小化”，SCUC目标函数包含运行费用、空载费用、启动费用以及线路/断面松弛惩罚项，SCED目标函数包含运行费用和松弛惩罚项，并未以发电收入最大化作为出清优化目标组成项。因此该项虽可作为事后结算收入描述，但不符合规则文本中优化目标部分的定义；且数学表达式写成“$\\max$”单独最大化收入，也与规则所述成本最小化目标不一致。"
+            },
+            {
+                "description": "实时电能量市场偏差结算收入",
+                "type": "depends",
+                "calculation_method": "实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\cdot P^{RT}_{k(i),t}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第8.1、8.3.2明确实时市场同样以“全网发电成本最小化”为优化目标，基于日前封存报价开展SCED滚动出清，形成实时计划与实时节点电价。实时偏差按实时价格结算属于结算结果，不属于实时优化目标函数项。规则文本未将“偏差结算收入”纳入SCED目标函数，因此该项与优化目标部分不一致。"
+            },
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P^{LT}_{i,t} - P^{sys}_{t})$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第6.1指出“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价，中长期交易结果不作为调度执行依据”。第7.5、7.6的SCUC/SCED优化目标中也未包含中长期合约差价结算项。因此该项不属于现货市场优化目标组成部分。另规则文本中未给出所述“日前市场统一结算点电价差价结算”的明确优化建模表达，故不能认定其符合优化目标。"
+            },
+            {
+                "description": "调频辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\left( Q^{reg}_{i,t} \\cdot P^{reg}_{t} + \\Delta Q^{reg}_{i,t} \\cdot P^{comp}_{t} \\cdot \\mathbb{I}_{comp} \\right)$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第6.3.1说明调频市场与现货能量市场协调运行，调频补偿和量价补偿属于辅助服务补偿/市场运营费用管理内容，不在第7.6和第8.3规定的现货SCUC/SCED优化目标函数中。尤其文本中虽提及调频量价补偿，但具体补偿条件和计算方法并非简单“调频里程×价格+偏差量×补偿价格”的统一表达，且补偿还与机组性能指标调整、不同情形下的正差价规则相关。因此该项既不属于现货优化目标，也未严格对应规则中的计算方式。"
+            },
+            {
+                "description": "备用辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "备用容量乘以备用容量价格(当备用市场启动时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{res}_{i,t} \\cdot P^{res}_{t}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第6.3.2规定正备用市场与现货电能量市场“顺序出清、分别优化、分别定价、各自结算”。因此备用补偿属于备用市场自身的结算收入，不属于本规则第7.6、8.3所定义的现货电能量市场SCUC/SCED优化目标项。将其放入optimization_objective中作为现货优化目标组成，不符合规则文本。"
+            },
+            {
+                "description": "电能量变动运行成本",
+                "type": "cost",
+                "calculation_method": "机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{m \\in M} Q^{seg}_{i,t,m} \\cdot C^{mar}_{i,m}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.6.1、7.6.2均明确给出机组运行费用表达式：$C_{i,t}(P_{i,t})=\\sum_{m=1}^{NM} C_{i,m}P_{i,t,m}$，并将其纳入SCUC/SCED目标函数。该项的计算逻辑与规则中的分段报价、多段线性运行费用一致，属于优化目标中的核心成本项。"
+            },
+            {
+                "description": "机组空载运行成本",
+                "type": "cost",
+                "calculation_method": "机组处于开机状态的时段数乘以申报的空载费用(元/小时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} u_{i,t} \\cdot C^{nl}_{i}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.3.1将空载费用定义为元/小时，第7.6.1将空载费用$C_{i,t}^K$纳入SCUC目标函数，因此纳入目标方向是符合的。但给定表达式仅写为按时段状态变量直接乘以小时费用，未体现市场时段为15分钟这一规则事实，若$t$为15分钟时段，则应考虑时段长度折算，否则量纲不一致。故该项思想符合，但数学表达不完整。"
+            },
+            {
+                "description": "机组启动成本",
+                "type": "cost",
+                "calculation_method": "机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第7.6.1明确SCUC目标函数包含启动费用，且给出$C_{i,t}^U=\\eta_{i,t}C_i^U$。因此将启动成本纳入目标是符合的。但规则第3、7.3.1明确启动费用区分热态、温态、冷态，实际启动状态依据启停机时间认定。所给表达式只使用单一$C^{start}_{i}$，未体现不同启动状态对应不同费用，不能完整反映规则要求，因此仅为不完全符合。"
+            },
+            {
+                "description": "网络潮流约束松弛惩罚成本",
+                "type": "cost",
+                "calculation_method": "线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项",
+                "math_expression": "$M \\cdot \\left[ \\sum_{l \\in L} \\sum_{t \\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\sum_{s \\in S} \\sum_{t \\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\right]$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本第7.6.1、7.6.2的SCUC/SCED目标函数均明确包含线路和断面潮流松弛变量乘以罚因子$M$的惩罚项，即$\\sum_l\\sum_t M(SL_l^+ + SL_l^-)+\\sum_s\\sum_t M(SL_s^+ + SL_s^-)$。该项与规则描述一致，属于标准的约束松弛惩罚成本表达。"
+            }
+        ]
+    },
+    "claude": "```json\n{\n  \"optimization_objective\": [\n    {\n      \"description\": \"日前电能量市场发电收入\",\n      \"type\": \"profit\",\n      \"calculation_method\": \"机组日前中标出力乘以日前市场节点电价，按15分钟时段累计\",\n      \"math_expression\": \"$\\\\max \\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} Q^{DA}_{i,t} \\\\cdot P_{k(i),t}$\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6节明确规定日前电能量市场采用节点电价机制，机组发电收入为各时段中标出力乘以对应节点电价，按15分钟时段（共96个时段）累计。该项描述与规则文本一致，计算方法和数学表达式正确。\"\n    },\n    {\n      \"description\": \"实时电能量市场偏差结算收入\",\n      \"type\": \"depends\",\n      \"calculation_method\": \"实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出\",\n      \"math_expression\": \"$\\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\\\cdot P^{RT}_{k(i),t}$\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本8.1节规定实时电能量市场在日前计划基础上，依据边界条件变化形成实时发电计划与实时节点电价；7.3.1节及8节规定实际出力与日前计划的偏差按实时现货市场价格进行结算。该项描述与规则文本一致，偏差可正可负故type为depends，数学表达式正确。\"\n    },\n    {\n      \"description\": \"中长期合约差价结算\",\n      \"type\": \"depends\",\n      \"calculation_method\": \"中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价\",\n      \"math_expression\": \"$\\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} Q^{LT}_{i,t} \\\\cdot (P^{LT}_{i,t} - P^{sys}_{t})$\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本6.1节明确规定采用\"中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价\"的交易模式，中长期合约以差价合约方式结算，即合约电量乘以（合约价格与现货统一结算点电价之差）。差价可正可负故type为depends，该项描述、计算方法和数学表达式与规则文本一致。\"\n    },\n    {\n      \"description\": \"调频辅助服务补偿收入\",\n      \"type\": \"profit\",\n      \"calculation_method\": \"调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)\",\n      \"math_expression\": \"$\\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} \\\\left( Q^{reg}_{i,t} \\\\cdot P^{reg}_{t} + \\\\Delta Q^{reg}_{i,t} \\\\cdot P^{comp}_{t} \\\\cdot \\\\mathbb{I}_{comp} \\\\right)$\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则文本6.3.1节规定调频量价补偿分为两种情形：（1）调频火电机组实际出力高于日前计划且实际出力所在报价段报价高于实时节点电价时，按报价与（1.2倍基准价）较小值与实时节点电价的正差价进行补偿；（2）实际出力低于日前计划且报价低于实时节点电价时，按实时节点电价与报价或K倍基准电价较大者的正差价进行补偿。此外，还设有调频性能筛查机制对补偿费用进行调整（全额/a%/b%/不补偿）。数学表达式中的$P^{comp}_{t}$未区分两种补偿情形的差价计算方式，也未体现性能筛查系数，表达不够完整准确。\"\n    },\n    {\n      \"description\": \"备用辅助服务补偿收入\",\n      \"type\": \"profit\",\n      \"calculation_method\": \"备用容量乘以备用容量价格(当备用市场启动时)\",\n      \"math_expression\": \"$\\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} Q^{res}_{i,t} \\\\cdot P^{res}_{t}$\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则文本6.3.2节规定备用市场\"适时启动正备用辅助服务市场试运行\"，具体按《山西正备用辅助服务市场运营规则（试行）》执行，且备用市场与日前现货市场、调频市场顺序出清、分别定价、各自结算。该项描述中\"当备用市场启动时\"的条件限定基本符合规则文本，但规则文本对备用服务的补偿计算方式未在本细则中明确规定（另有专项规则），因此calculation_method中\"备用容量乘以备用容量价格\"的简化描述无法在本规则文本中得到充分依据支撑，存在不确定性。\"\n    },\n    {\n      \"description\": \"电能量变动运行成本\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本\",\n      \"math_expression\": \"$\\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} \\\\sum_{m \\\\in M} Q^{seg}_{i,t,m} \\\\cdot C^{mar}_{i,m}$\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节明确规定机组运行费用$C_{i,t}(P_{i,t}) = \\\\sum_{m=1}^{NM} C_{i,m} P_{i,t,m}$，即各报价段中标电力乘以对应能量价格分段累加，最多不超过十段。该项描述、计算方法和数学表达式与规则文本一致。\"\n    },\n    {\n      \"description\": \"机组空载运行成本\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"机组处于开机状态的时段数乘以申报的空载费用(元/小时)\",\n      \"math_expression\": \"$\\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} u_{i,t} \\\\cdot C^{nl}_{i}$\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.3.1节规定空载费用为机组维持同步转速、输出电功率为零所需消耗的燃料费用，单位为元/小时，机组在开机状态每小时需付出的成本；7.6.1节目标函数中包含$C_{i,t}^K$（机组空载费用）项，与开机状态变量相乘。该项描述和计算方法与规则文本一致，数学表达式正确。\"\n    },\n    {\n      \"description\": \"机组启动成本\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用\",\n      \"math_expression\": \"$\\\\sum_{i \\\\in I} \\\\sum_{t \\\\in T} v_{i,t} \\\\cdot C^{start}_{i}$\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则文本3节术语定义及7.3.1节明确规定启动费用分为热态、温态、冷态三种，冷态启动费用>温态启动费用>热态启动费用，发电机组实际启动状态根据调度自动化系统记录的启停机时间信息进行认定。数学表达式中$C^{start}_{i}$为固定值，未区分热态/温态/冷态三种不同启动状态对应的不同启动费用，不能准确反映规则文本中根据停机持续时间确定启动状态进而确定启动费用的机制，应表达为$v_{i,t} \\\\cdot C^{start}_{i,t}$（其中$C^{start}_{i,t}$根据停机时长动态确定热/温/冷态费用）。\"\n    },\n    {\n      \"description\": \"网络潮流约束松弛惩罚成本\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项\",\n      \"math_expression\": \"$M \\\\cdot \\\\left[ \\\\sum_{l \\\\in L} \\\\sum_{t \\\\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\\\sum_{s \\\\in S} \\\\sum_{t \\\\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\\\right]$\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则文本7.6.1节SCUC目标函数和7.6.2节SCED目标函数均包含$\\\\sum_{l=1}^{NL}\\\\sum_{t=1}^{T}M[SL_l^+ + SL_l^-] + \\\\sum_{s=1}^{NS}\\\\sum_{t=1}^{T}M[SL_s^+ + SL_s^-]$项，即线路和断面正反向潮流松弛变量乘以罚因子M。该项描述、计算方法和数学表达式与规则文本完全一致。\"\n    }\n  ]\n}\n```",
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "日前电能量市场发电收入",
+                "type": "profit",
+                "calculation_method": "机组日前中标出力乘以日前市场节点电价，按15分钟时段累计",
+                "math_expression": "$\\max \\sum_{i \\in I} \\sum_{t \\in T} Q^{DA}_{i,t} \\cdot P_{k(i),t}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节明确指出，日前市场出清的目标函数是全网发电总成本最小化，而非单个企业的收益最大化。该表达式描述的是单个企业的收入，与市场出清目标不符。"
+            },
+            {
+                "description": "实时电能量市场偏差结算收入",
+                "type": "depends",
+                "calculation_method": "实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\cdot P^{RT}_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本8.3.1节描述了实时市场根据偏差调整发电计划，8.6节指出实时市场出清结果作为结算依据。该表达式反映了发电企业根据实时实际出力与日前计划偏差，按实时节点电价进行结算的机制，符合规则。"
+            },
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P^{LT}_{i,t} - P^{sys}_{t})$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.1节明确采用“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”的模式。该表达式描述了差价合约结算，但规则中并未明确指定统一结算点电价(P^{sys}_{t})为日前市场价格。结算依据应为现货市场价格，但具体是日前还是实时，或是两者结合，规则未在此处明确给出数学表达式。"
+            },
+            {
+                "description": "调频辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\left( Q^{reg}_{i,t} \\cdot P^{reg}_{t} + \\Delta Q^{reg}_{i,t} \\cdot P^{comp}_{t} \\cdot \\mathbb{I}_{comp} \\right)$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本6.3.1节详细描述了调频量价补偿的计算方法，其补偿基于实际出力与日前计划的偏差、报价与实时节点电价的关系以及调频性能指标。该数学表达式过于简化，未体现补偿条件（如报价与实时节点电价比较、性能指标筛查）和具体的补偿价格计算逻辑，与规则描述的计算方法不完全一致。"
+            },
+            {
+                "description": "备用辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "备用容量乘以备用容量价格(当备用市场启动时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{res}_{i,t} \\cdot P^{res}_{t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.3.2节提到正备用辅助服务市场将顺序出清、分别定价、各自结算。该表达式反映了备用容量中标后按容量价格结算的基本原理，符合规则对备用市场补偿机制的描述。"
+            },
+            {
+                "description": "电能量变动运行成本",
+                "type": "cost",
+                "calculation_method": "机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{m \\in M} Q^{seg}_{i,t,m} \\cdot C^{mar}_{i,m}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节中，机组运行费用C_{i,t}(P_{i,t})被定义为与机组申报的各段出力区间和对应能量价格有关的多段线性函数，其数学表达式为$C_{i,t}(P_{i,t}) = \\sum_{m=1}^{NM} C_{i,m} P_{i,t,m}$。该优化目标项的表达式与此完全一致。"
+            },
+            {
+                "description": "机组空载运行成本",
+                "type": "cost",
+                "calculation_method": "机组处于开机状态的时段数乘以申报的空载费用(元/小时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} u_{i,t} \\cdot C^{nl}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1节定义了空载费用，7.6.1节SCUC目标函数中明确包含了空载费用项$C_{i,t}^{K}$。该表达式用二进制变量u_{i,t}表示机组开机状态，乘以空载费用C^{nl}_{i}，与规则中空载费用的定义和计入总成本的方式相符。"
+            },
+            {
+                "description": "机组启动成本",
+                "type": "cost",
+                "calculation_method": "机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.3.1节定义了启动费用，7.6.1节SCUC目标函数中明确包含了启动费用项$C_{i,t}^{U}$，其表达式为$C_{i,t}^U = \\eta_{i,t} C_i^U$，其中$\\eta_{i,t}$为启动状态变量。该优化目标项使用变量v_{i,t}表示启动事件，乘以启动费用C^{start}_{i}，与规则描述一致。"
+            },
+            {
+                "description": "网络潮流约束松弛惩罚成本",
+                "type": "cost",
+                "calculation_method": "线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项",
+                "math_expression": "$M \\cdot \\left[ \\sum_{l \\in L} \\sum_{t \\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\sum_{s \\in S} \\sum_{t \\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\right]$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节的SCUC和SCED目标函数中，均明确包含了网络潮流约束松弛惩罚项，形式为$\\sum_{l=1}^{NL} \\sum_{t=1}^{T} M [SL_{l}^{+} + SL_{l}^{-}] + \\sum_{s=1}^{NS} \\sum_{t=1}^{T} M [SL_{s}^{+} + SL_{s}^{-}]$。该优化目标项的数学表达式与规则完全一致。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "日前电能量市场发电收入",
+                "type": "profit",
+                "calculation_method": "机组日前中标出力乘以日前市场节点电价，按15分钟时段累计",
+                "math_expression": "\\max \\sum_{i \\in I} \\sum_{t \\in T} Q^{DA}_{i,t} \\cdot P_{k(i),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.5节和7.6节明确了日前电能量市场出清得到节点电价和机组发电计划，结算时按机组日前中标出力乘以日前市场节点电价计算日前市场发电收入，按15分钟时段累计，与该项描述和计算方法一致。"
+            },
+            {
+                "description": "实时电能量市场偏差结算收入",
+                "type": "depends",
+                "calculation_method": "实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出",
+                "math_expression": "\\sum_{i \\in I} \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\cdot P^{RT}_{k(i),t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.3.1节和8.3节明确了实时市场出清得到实时节点电价，机组实际发电曲线与日前计划的偏差按照实时现货市场的价格进行结算，与该项描述和计算方法一致。"
+            },
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价",
+                "math_expression": "\\sum_{i \\in I} \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P^{LT}_{i,t} - P^{sys}_{t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.1节明确采用“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”的交易模式，中长期合约按差价结算，与该项描述一致。"
+            },
+            {
+                "description": "调频辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)",
+                "math_expression": "\\sum_{i \\in I} \\sum_{t \\in T} \\left( Q^{reg}_{i,t} \\cdot P^{reg}_{t} + \\Delta Q^{reg}_{i,t} \\cdot P^{comp}_{t} \\cdot \\mathbb{I}_{comp} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.3.1节明确了调频市场与现货能量市场的协调机制，包括调频里程收益补偿以及实际出力偏离日前计划且满足条件时的调频量价补偿，与该项描述和计算方法一致。"
+            },
+            {
+                "description": "备用辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "备用容量乘以备用容量价格(当备用市场启动时)",
+                "math_expression": "\\sum_{i \\in I} \\sum_{t \\in T} Q^{res}_{i,t} \\cdot P^{res}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本6.3.2节明确了备用市场与现货能量市场的协调机制，备用市场分别定价、各自结算，备用容量乘以备用容量价格作为补偿收入，与该项描述一致。"
+            },
+            {
+                "description": "电能量变动运行成本",
+                "type": "cost",
+                "calculation_method": "机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本",
+                "math_expression": "\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{m \\in M} Q^{seg}_{i,t,m} \\cdot C^{mar}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节日前长周期安全约束机组组合（SCUC）模型中明确了机组运行费用是与机组申报的各段出力区间和对应能量价格有关的多段线性函数，计算方法为各出力段中标电力乘以该段能量价格并累加，与该项描述和数学表达式完全一致。"
+            },
+            {
+                "description": "机组空载运行成本",
+                "type": "cost",
+                "calculation_method": "机组处于开机状态的时段数乘以申报的空载费用(元/小时)",
+                "math_expression": "\\sum_{i \\in I} \\sum_{t \\in T} u_{i,t} \\cdot C^{nl}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节日前长周期安全约束机组组合（SCUC）模型的目标函数中包含了机组空载费用，计算方法为机组处于开机状态的时段数乘以申报的空载费用，与该项描述一致。"
+            },
+            {
+                "description": "机组启动成本",
+                "type": "cost",
+                "calculation_method": "机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用",
+                "math_expression": "\\sum_{i \\in I} \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节日前长周期安全约束机组组合（SCUC）模型中明确了机组启动费用表达式，根据机组启动状态确定单次启动费用并乘以启动次数，与该项描述一致。"
+            },
+            {
+                "description": "网络潮流约束松弛惩罚成本",
+                "type": "cost",
+                "calculation_method": "线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项",
+                "math_expression": "M \\cdot \\left[ \\sum_{l \\in L} \\sum_{t \\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\sum_{s \\in S} \\sum_{t \\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\right]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节日前长周期安全约束机组组合（SCUC）模型的目标函数中明确包含了线路和断面正反向潮流松弛变量乘以网络潮流约束松弛罚因子M的惩罚项，与该项描述和数学表达式完全一致。"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "日前电能量市场发电收入",
+                "type": "profit",
+                "calculation_method": "机组日前中标出力乘以日前市场节点电价，按15分钟时段累计",
+                "math_expression": "$\\max \\sum_{i \\in I} \\sum_{t \\in T} Q^{DA}_{i,t} \\cdot P_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.5节及7.6节明确日前电能量市场按15分钟时段出清，形成分时节点电价，发电侧结算依据为中标出力与对应节点电价的乘积，计算方法与规则规定的日前市场结算机制完全一致。"
+            },
+            {
+                "description": "实时电能量市场偏差结算收入",
+                "type": "depends",
+                "calculation_method": "实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\cdot P^{RT}_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第8.1节及8.3节规定实时市场在日前出清基础上滚动优化，实际执行曲线与日前计划的偏差电量按照实时节点电价进行结算，偏差可正可负，计算方法符合实时电能量市场偏差结算规则。"
+            },
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P^{LT}_{i,t} - P^{sys}_{t})$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第6.1节明确采用中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价的模式，中长期合约实质上按差价合约（CfD）进行财务结算，计算方法与规则规定的市场衔接与结算原则一致。"
+            },
+            {
+                "description": "调频辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\left( Q^{reg}_{i,t} \\cdot P^{reg}_{t} + \\Delta Q^{reg}_{i,t} \\cdot P^{comp}_{t} \\cdot \\mathbb{I}_{comp} \\right)$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第6.3.1节详细规定了调频辅助服务市场的组织方式、调频量价补偿机制及性能指标（K值）考核要求，收入构成包含里程收益与符合条件的量价补偿，计算方法与调频市场结算规则相符。"
+            },
+            {
+                "description": "备用辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "备用容量乘以备用容量价格(当备用市场启动时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{res}_{i,t} \\cdot P^{res}_{t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第6.3.2节明确正备用辅助服务市场与现货电能量市场顺序出清、分别定价、各自结算，备用收入按中标容量与出清价格计算，计算方法符合备用市场运营规则。"
+            },
+            {
+                "description": "电能量变动运行成本",
+                "type": "cost",
+                "calculation_method": "机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{m \\in M} Q^{seg}_{i,t,m} \\cdot C^{mar}_{i,m}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.3.1节规定电能量报价为3-10段递增曲线，第7.6.1节SCUC模型中明确机组运行费用表达式为各段中标电力与对应段能量价格乘积之和（$C_{i,t}(P_{i,t}) = \\sum_{m=1}^{NM} C_{i,m} P_{i,t,m}$），数学表达式与规则完全一致。"
+            },
+            {
+                "description": "机组空载运行成本",
+                "type": "cost",
+                "calculation_method": "机组处于开机状态的时段数乘以申报的空载费用(元/小时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} u_{i,t} \\cdot C^{nl}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.3.1节明确定义空载费用为发电机维持同步转速、输出电功率为零需消耗的燃料费用（元/小时），与出力水平无关，仅与开机状态相关，计算方法与规则SCUC目标函数中的空载费用项一致。"
+            },
+            {
+                "description": "机组启动成本",
+                "type": "cost",
+                "calculation_method": "机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3节术语定义及第7.3.1节明确启动费用分为热态、温态、冷态，按启动次数计取；第7.6.节SCUC模型中启动费用表达式为$C_{i,t}^U = \\eta_{i,t} C_i^U$，计算方法与数学表达式与规则完全吻合。"
+            },
+            {
+                "description": "网络潮流约束松弛惩罚成本",
+                "type": "cost",
+                "calculation_method": "线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项",
+                "math_expression": "$M \\cdot \\left[ \\sum_{l \\in L} \\sum_{t \\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\sum_{s \\in S} \\sum_{t \\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\right]$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第7.6.1节及7.6.2节的SCUC/SCED目标函数中明确包含线路与断面正反向潮流松弛变量乘以网络潮流约束松弛罚因子M的项（$\\sum M[SL^+ + SL^-]$），用于保障安全约束下的优化可行性，计算方法与表达式与规则数学模型完全一致。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "日前电能量市场发电收入",
+                "type": "profit",
+                "calculation_method": "机组日前中标出力乘以日前市场节点电价，按15分钟时段累计",
+                "math_expression": "$\\max \\sum_{i \\in I} \\sum_{t \\in T} Q^{DA}_{i,t} \\cdot P_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.6.3、7.9相关条款，日前电能量市场按15分钟时段出清形成分时节点电价，机组发电收入为各时段日前中标出力乘以对应时段所在节点的日前节点电价按时段累计计算，计算方法及数学表达式均符合规则要求。"
+            },
+            {
+                "description": "实时电能量市场偏差结算收入",
+                "type": "depends",
+                "calculation_method": "实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\cdot P^{RT}_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则8.3、8.6相关条款，机组实际出力与日前中标出力的偏差部分按对应时段实时节点电价结算，偏差为正时为发电企业收入，偏差为负时为发电企业支出，类型定义及计算、表达式均符合规则要求。"
+            },
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P^{LT}_{i,t} - P^{sys}_{t})$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则6.1条款，山西现货市场采用“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”模式，中长期合约按合约价格与现货市场统一结算点电价的差价结算，差价正负决定收支，类型定义及计算、表达式均符合规则要求。"
+            },
+            {
+                "description": "调频辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\left( Q^{reg}_{i,t} \\cdot P^{reg}_{t} + \\Delta Q^{reg}_{i,t} \\cdot P^{comp}_{t} \\cdot \\mathbb{I}_{comp} \\right)$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则6.3.1条款，调频辅助服务补偿包含调频里程收益（调频里程乘以调频里程价格）及满足补偿触发条件的调频量价补偿，均为发电企业正向收益，计算及表达式符合规则要求。"
+            },
+            {
+                "description": "备用辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "备用容量乘以备用容量价格(当备用市场启动时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{res}_{i,t} \\cdot P^{res}_{t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则6.3.2条款，正备用辅助服务市场与现货电能量市场分别定价、各自结算，机组中标备用容量按对应备用容量价格获得补偿，属于正向收益，计算及表达式符合规则要求。"
+            },
+            {
+                "description": "电能量变动运行成本",
+                "type": "cost",
+                "calculation_method": "机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{m \\in M} Q^{seg}_{i,t,m} \\cdot C^{mar}_{i,m}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.6.1、7.6.2相关条款，机组运行费用为与申报出力区间及对应能量价格相关的多段线性函数，等于各出力段中标电力乘以对应段申报能量价格的分段累加值，属于发电企业成本项，计算及表达式符合规则要求。"
+            },
+            {
+                "description": "机组空载运行成本",
+                "type": "cost",
+                "calculation_method": "机组处于开机状态的时段数乘以申报的空载费用(元/小时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} u_{i,t} \\cdot C^{nl}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.3.1、7.6.1相关条款，空载费用为机组维持开机状态、输出功率为零时每小时需消耗的成本，按开机时段累计计算，属于发电企业成本项，计算及表达式符合规则要求。"
+            },
+            {
+                "description": "机组启动成本",
+                "type": "cost",
+                "calculation_method": "机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.3.1、7.6.1相关条款，机组启动费用分为热态、温态、冷态三个档次，按实际启动次数对应档次的费用标准计取，属于发电企业成本项，计算及表达式符合规则要求。"
+            },
+            {
+                "description": "网络潮流约束松弛惩罚成本",
+                "type": "cost",
+                "calculation_method": "线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项",
+                "math_expression": "$M \\cdot \\left[ \\sum_{l \\in L} \\sum_{t \\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\sum_{s \\in S} \\sum_{t \\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\right]$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则7.6.1、7.6.2、8.3相关条款，日前SCUC、SCED及实时SCED出清模型的优化目标中均包含网络潮流约束松弛惩罚项，以松弛罚因子M乘以线路、断面的正反向潮流松弛变量之和计算，用于保障优化问题可行性，属于成本项，计算及表达式符合规则要求。"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "日前电能量市场发电收入",
+                "type": "profit",
+                "calculation_method": "机组日前中标出力乘以日前市场节点电价，按15分钟时段累计",
+                "math_expression": "$\\max \\sum_{i \\in I} \\sum_{t \\in T} Q^{DA}_{i,t} \\cdot P_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.5明确日前市场出清形成节点电价，7.6.4定义了节点电价计算模型；在山西现货市场“全电量集中竞价”模式下，发电企业日前中标电量按日前节点电价结算，该项收入计算方式与规则一致。"
+            },
+            {
+                "description": "实时电能量市场偏差结算收入",
+                "type": "depends",
+                "calculation_method": "实时市场节点电价乘以(实时实际出力与日前中标出力的偏差量)，根据偏差方向可能为收入或支出",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA}_{i,t}) \\cdot P^{RT}_{k(i),t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则8.1、8.3明确实时市场在日前出清基础上滚动优化，形成实时节点电价；8.6规定实时节点电价作为结算依据。发电企业实际发电量与日前中标量的偏差按实时节点电价结算，符合现货市场偏差结算机制。"
+            },
+            {
+                "description": "中长期合约差价结算",
+                "type": "depends",
+                "calculation_method": "中长期合约电量乘以(中长期合约价格与日前市场统一结算点电价之差)，差价为正时发电企业获得补偿，为负时支付差价",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P^{LT}_{i,t} - P^{sys}_{t})$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则6.1明确“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”，中长期交易结果不作为调度执行依据，仅用于结算风险管理；该项差价合约（CfD）结算方式与规则描述的中长期现货协调机制一致。"
+            },
+            {
+                "description": "调频辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "调频里程乘以调频里程价格，加上调频量价补偿(当实际出力偏离日前计划且满足补偿条件时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\left( Q^{reg}_{i,t} \\cdot P^{reg}_{t} + \\Delta Q^{reg}_{i,t} \\cdot P^{comp}_{t} \\cdot \\mathbb{I}_{comp} \\right)$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则6.3.1明确调频市场采取集中竞价、边际出清方式，确定调频容量和调频机组序列；同时规定了调频里程收益补偿及调频量价补偿机制，包括实际出力高于或低于日前计划且满足报价条件时的补偿计算方法。"
+            },
+            {
+                "description": "备用辅助服务补偿收入",
+                "type": "profit",
+                "calculation_method": "备用容量乘以备用容量价格(当备用市场启动时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} Q^{res}_{i,t} \\cdot P^{res}_{t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则6.3.2明确适时启动正备用辅助服务市场，三个市场顺序组织、依次出清、分别定价、各自结算；备用容量按备用市场价格结算，该项描述与规则一致。"
+            },
+            {
+                "description": "电能量变动运行成本",
+                "type": "cost",
+                "calculation_method": "机组各出力段中标电力乘以该段申报的能量价格，分段累加得到总变动成本",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} \\sum_{m \\in M} Q^{seg}_{i,t,m} \\cdot C^{mar}_{i,m}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1明确机组运行费用$C_{i,t}(P_{i,t})$是与机组申报的各段出力区间和对应能量价格有关的多段线性函数，表达式为$\\sum_{m=1}^{NM} C_{i,m} P_{i,t,m}$，该项数学表达式与规则完全一致。"
+            },
+            {
+                "description": "机组空载运行成本",
+                "type": "cost",
+                "calculation_method": "机组处于开机状态的时段数乘以申报的空载费用(元/小时)",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} u_{i,t} \\cdot C^{nl}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1明确空载费用是指发电机维持同步转速、输出电功率为零需要消耗的燃料费用，单位为元/小时，机组在开机状态每个小时需要付出该成本；规则7.6.1日前SCUC目标函数明确包含空载费用$C_{i,t}^K$项。"
+            },
+            {
+                "description": "机组启动成本",
+                "type": "cost",
+                "calculation_method": "机组启动次数乘以根据停机状态确定的热态/温态/冷态启动费用",
+                "math_expression": "$\\sum_{i \\in I} \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.3.1明确机组启动费用包括热态、温态、冷态启动费用；规则7.6.1日前SCUC目标函数明确包含启动费用$C_{i,t}^U = \\eta_{i,t} C_i^U$，该项描述与规则一致。"
+            },
+            {
+                "description": "网络潮流约束松弛惩罚成本",
+                "type": "cost",
+                "calculation_method": "线路和断面正反向潮流松弛变量乘以松弛罚因子M，用于确保优化问题可行性的惩罚项",
+                "math_expression": "$M \\cdot \\left[ \\sum_{l \\in L} \\sum_{t \\in T} (s^{+}_{l,t} + s^{-}_{l,t}) + \\sum_{s \\in S} \\sum_{t \\in T} (r^{+}_{s,t} + r^{-}_{s,t}) \\right]$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1和7.6.2的日前市场出清数学模型（SCUC/SCED）目标函数中，均明确包含线路和断面潮流约束松弛惩罚项$\\sum M[SL^{+} + SL^{-}]$，用于确保优化可行性，该项数学表达式与规则完全一致。"
+            }
+        ]
+    }
+}

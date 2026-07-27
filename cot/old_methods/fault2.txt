@@ -1,0 +1,98 @@
+**1. 变量定义**
+
+**优化变量 (Decision Variables):**
+
+*   $Q^{LT,bid}_{d,t,n}$: 特定日期 $d$ 和时间点 $t$ 的旬度中长期市场第 $n$ 段申报电量 (MWh)。
+*   $P^{LT,bid}_{d,t,n}$: 特定日期 $d$ 和时间点 $t$ 的旬度中长期市场第 $n$ 段申报电价 (元/MWh)。
+
+**已知参数 (Parameters):**
+
+*   $Q^{user}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的用户实际用电量 (MWh)。
+*   $Q^{LT,fixed}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的旬以上中长期交易电量 (MWh)，由系统设定为用户分时电量的60%。
+*   $P^{LT,clear}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的旬度中长期市场出清电价 (元/MWh)。
+*   $P^{DA,clear}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的日前市场用户侧统一结算点加权均价 (元/MWh)。
+*   $P^{LT,max}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的旬度中长期市场申报价格上限 (元/MWh)。
+*   $P^{LT,min}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的旬度中长期市场申报价格下限 (元/MWh)。
+*   $Q^{LT,buy\_max}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的旬度中长期市场可买量上限 (MWh)。
+*   $Q^{LT,sell\_max}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的旬度中长期市场可卖量上限 (MWh)。
+*   $Ratio^{clear}_{d,t}$: 特定日期 $d$ 和时间点 $t$ 的市场出清比例，当申报价格与市场出清价格相同时使用。
+
+**2. 约束条件**
+
+*   **申报电量分段要求:**
+    $Q^{LT,bid}_{d,t,1} = Q^{LT,bid}_{d,t,2}$
+
+*   **申报电量非负:**
+    $Q^{LT,bid}_{d,t,n} \ge 0 \quad \forall n \in \{1, 2\}$
+
+*   **申报电价限价区间:**
+    $P^{LT,min}_{d,t} \le P^{LT,bid}_{d,t,n} \le P^{LT,max}_{d,t} \quad \forall n \in \{1, 2\}$
+
+*   **申报电量上下限:**
+    $-Q^{LT,sell\_max}_{d,t} \le Q^{LT,bid}_{d,t,1} + Q^{LT,bid}_{d,t,2} \le Q^{LT,buy\_max}_{d,t}$
+    (注：此处假设正值表示买入，负值表示卖出，因此可买量上限和可卖量上限需要根据实际申报方向进行调整。若申报电量为买入，则 $Q^{LT,bid}_{d,t,1} + Q^{LT,bid}_{d,t,2} \le Q^{LT,buy\_max}_{d,t}$；若申报电量为卖出，则 $-(Q^{LT,bid}_{d,t,1} + Q^{LT,bid}_{d,t,2}) \le Q^{LT,sell\_max}_{d,t}$。由于问题描述中未明确申报电量的正负表示买卖方向，此处采用通用形式，实际建模时需根据具体定义调整。)
+
+*   **旬度中长期净合约电量计算 (函数形式):**
+    $Q^{LT,clear}_{d,t} = f(Q^{LT,bid}_{d,t,1}, Q^{LT,bid}_{d,t,2}, P^{LT,bid}_{d,t,1}, P^{LT,bid}_{d,t,2}, P^{LT,clear}_{d,t}, Ratio^{clear}_{d,t})$
+    其中，函数 $f$ 的定义如下：
+    *   若申报方向为买入：
+        *   如果 $P^{LT,clear}_{d,t} < P^{LT,bid}_{d,t,1}$，则 $Q^{LT,clear}_{d,t} = Q^{LT,bid}_{d,t,1} + Q^{LT,bid}_{d,t,2}$
+        *   如果 $P^{LT,bid}_{d,t,1} \le P^{LT,clear}_{d,t} < P^{LT,bid}_{d,t,2}$，则 $Q^{LT,clear}_{d,t} = Q^{LT,bid}_{d,t,1}$
+        *   如果 $P^{LT,clear}_{d,t} \ge P^{LT,bid}_{d,t,2}$，则 $Q^{LT,clear}_{d,t} = 0$
+        *   如果 $P^{LT,clear}_{d,t} = P^{LT,bid}_{d,t,n}$，则 $Q^{LT,clear}_{d,t}$ 按照 $Ratio^{clear}_{d,t}$ 等比例成交。
+    *   若申报方向为卖出：
+        *   如果 $P^{LT,clear}_{d,t} > P^{LT,bid}_{d,t,1}$，则 $Q^{LT,clear}_{d,t} = Q^{LT,bid}_{d,t,1} + Q^{LT,bid}_{d,t,2}$
+        *   如果 $P^{LT,bid}_{d,t,1} \ge P^{LT,clear}_{d,t} > P^{LT,bid}_{d,t,2}$，则 $Q^{LT,clear}_{d,t} = Q^{LT,bid}_{d,t,1}$
+        *   如果 $P^{LT,clear}_{d,t} \le P^{LT,bid}_{d,t,2}$，则 $Q^{LT,clear}_{d,t} = 0$
+        *   如果 $P^{LT,clear}_{d,t} = P^{LT,bid}_{d,t,n}$，则 $Q^{LT,clear}_{d,t}$ 按照 $Ratio^{clear}_{d,t}$ 等比例成交。
+    (注：由于问题描述中未明确售电公司申报的买卖方向，此处假设售电公司可以申报买入或卖出。实际建模时需根据售电公司的具体角色和申报方向来确定 $f$ 的具体形式。同时，由于出清电量是申报电量、申报价格和出清价格的分段函数形式，这通常需要引入二元变量或特殊函数来处理，但根据要求，此处仅以函数形式表示。)
+
+**3. 目标函数分析**
+
+目标是最小化售电公司在该时段参与旬度中长期市场所面临的套利收益损失与考核回收成本的总和。
+
+*   **套利收益损失:**
+    售电公司在中长期市场买到合约后，要在日前市场以日前市场的价格将合约卖出，从而实现套利。套利收益损失即为未能实现的套利收益。
+    套利收益 = $(P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times Q^{LT,clear}_{d,t}$
+    套利收益损失 = $- (P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times Q^{LT,clear}_{d,t}$
+
+*   **考核回收成本:**
+
+    1.  **旬度集中竞价缺额回收:**
+        当旬度交易各时点申报电量低于该时点实际用电量的30%时被考核。
+        缺额电量 = $\max(0, 0.3 \times Q^{user}_{d,t} - (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}))$
+        考核成本1 = $1.5 \times \max(0, P^{LT,clear}_{d,t} - P^{DA,clear}_{d,t}) \times \max(0, 0.3 \times Q^{user}_{d,t} - (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}))$
+
+    2.  **旬度集中竞价超额回收:**
+        当旬度交易各时点申报电量超过当旬该时点实际用电量的108%时被考核。
+        超额电量 = $\max(0, (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}) - 1.08 \times Q^{user}_{d,t})$
+        考核成本2 = $1.2 \times \max(0, P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times \max(0, (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}) - 1.08 \times Q^{user}_{d,t})$
+
+    3.  **中长期曲线偏差回收 (缺额):**
+        当每天各时点中长期净合约电量（$Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}$）若小于实际用电量的80%时被考核。
+        偏差缺额电量 = $\max(0, 0.8 \times Q^{user}_{d,t} - (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}))$
+        考核成本3 = $1.1 \times \max(0, P^{LT,clear}_{d,t} - P^{DA,clear}_{d,t}) \times \max(0, 0.8 \times Q^{user}_{d,t} - (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}))$
+
+    4.  **中长期曲线偏差回收 (超额):**
+        当每天各时点中长期净合约电量（$Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}$）若大于实际用电量的115%时被考核。
+        偏差超额电量 = $\max(0, (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}) - 1.15 \times Q^{user}_{d,t})$
+        考核成本4 = $0.9 \times \max(0, P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times \max(0, (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}) - 1.15 \times Q^{user}_{d,t})$
+
+**总目标函数:**
+$Minimize \quad -(P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times Q^{LT,clear}_{d,t} + \text{考核成本1} + \text{考核成本2} + \text{考核成本3} + \text{考核成本4}$
+
+**4. 问题的最终形式**
+
+$Minimize \quad -(P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times Q^{LT,clear}_{d,t} \\
++ 1.5 \times \max(0, P^{LT,clear}_{d,t} - P^{DA,clear}_{d,t}) \times \max(0, 0.3 \times Q^{user}_{d,t} - (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t})) \\
++ 1.2 \times \max(0, P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times \max(0, (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}) - 1.08 \times Q^{user}_{d,t}) \\
++ 1.1 \times \max(0, P^{LT,clear}_{d,t} - P^{DA,clear}_{d,t}) \times \max(0, 0.8 \times Q^{user}_{d,t} - (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t})) \\
++ 0.9 \times \max(0, P^{DA,clear}_{d,t} - P^{LT,clear}_{d,t}) \times \max(0, (Q^{LT,clear}_{d,t} + Q^{LT,fixed}_{d,t}) - 1.15 \times Q^{user}_{d,t})$
+
+Subject to:
+$Q^{LT,bid}_{d,t,1} = Q^{LT,bid}_{d,t,2}$
+$Q^{LT,bid}_{d,t,n} \ge 0 \quad \forall n \in \{1, 2\}$
+$P^{LT,min}_{d,t} \le P^{LT,bid}_{d,t,n} \le P^{LT,max}_{d,t} \quad \forall n \in \{1, 2\}$
+$-Q^{LT,sell\_max}_{d,t} \le Q^{LT,bid}_{d,t,1} + Q^{LT,bid}_{d,t,2} \le Q^{LT,buy\_max}_{d,t}$
+$Q^{LT,clear}_{d,t} = f(Q^{LT,bid}_{d,t,1}, Q^{LT,bid}_{d,t,2}, P^{LT,bid}_{d,t,1}, P^{LT,bid}_{d,t,2}, P^{LT,clear}_{d,t}, Ratio^{clear}_{d,t})$
+(其中 $f$ 为上述定义的出清电量分段函数)

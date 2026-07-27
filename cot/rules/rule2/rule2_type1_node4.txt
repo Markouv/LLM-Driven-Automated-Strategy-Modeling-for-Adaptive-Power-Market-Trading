@@ -1,0 +1,136 @@
+作为参赛者4（拥有节点4的两台燃煤机组和节点5的一台燃气机组），在**价格接受者（Price Taker）**的策略偏好下，您的核心任务是制定**自调度（Self-Scheduling）**策略。
+
+由于您假设日前电价已知（预测值），且不考虑实时市场偏差，原有的市场出清内生化约束（报价与出清的关系）可以简化。优化模型的目标变为：在满足机组物理约束的前提下，根据预测电价调整机组出力，以最大化日前市场收益与中长期合约结算收益之和，并减去发电成本。
+
+以下是为您构建的数学优化模型：
+
+### 1. 符号定义
+
+#### **集合与下标**
+
+*   $\mathcal{T}$: 日前市场的时间点集合, $t \in \mathcal{T} = \{1, 2, ..., 96\}$。
+*   $\mathcal{G}$: 参赛者4拥有的机组集合, $g \in \{G_{4\_300}, G_{4\_600}, G_{5\_100}\}$。
+    *   $G_{4\_300}$: 位于节点4的300MW燃煤机组。
+    *   $G_{4\_600}$: 位于节点4的600MW燃煤机组。
+    *   $G_{5\_100}$: 位于节点5的100MW燃气机组。
+*   $\mathcal{N}_g$: 机组 $g$ 的出力成本分段集合, $n \in \mathcal{N}_g = \{1, 2, ..., 10\}$。
+
+#### **已知参数 (输入数据)**
+
+*   **市场价格参数**：
+    *   $\hat{P}_{g,t}^{DA}$: 预测的时段 $t$ 机组 $g$ 所在节点的日前市场出清电价 (元/MWh)。
+        *   *注：对于节点4的机组，使用节点4的预测电价；对于节点5的机组，使用节点5的预测电价。*
+    *   $P_{g,t}^{LT}$: 机组 $g$ 在时段 $t$ 的中长期合约价格 (元/MWh)。
+    *   $Q_{g,t}^{LT}$: 机组 $g$ 在时段 $t$ 的中长期合约电量 (MWh)。
+
+*   **机组物理与成本参数**：
+    *   $C_{g,n}^{seg}$: 机组 $g$ 第 $n$ 段出力的边际成本 (元/MWh)。
+    *   $Q_{g,n}^{seg,max}$: 机组 $g$ 第 $n$ 段出力的容量上限 (MW)。
+    *   $C_g^{nl}$: 机组 $g$ 的空载成本 (元/h)。
+    *   $C_g^{su}$: 机组 $g$ 的启动成本 (元/次)。
+    *   $Q_g^{eco,min}$: 机组 $g$ 开机后的经济出力下限 (MW)。
+    *   $Q_g^{max}$: 机组 $g$ 的最大技术出力 (MW)。
+    *   $R_g^{up}$: 机组 $g$ 的向上爬坡速率限制 (MW/15min)。
+    *   $R_g^{down}$: 机组 $g$ 的向下爬坡速率限制 (MW/15min)。
+    *   $T_g^{on,min}$: 机组 $g$ 的最小连续开机时间 (时段数)。
+    *   $T_g^{off,min}$: 机组 $g$ 的最小连续停机时间 (时段数)。
+    *   $U_{g,0}, T_{g,0}^{on}, T_{g,0}^{off}$: 机组初始状态参数。
+    *   $\Delta t$: 时段长度 (0.25小时)。
+
+#### **优化变量 (决策变量)**
+
+*   $u_{g,t}$: 机组 $g$ 在时段 $t$ 的运行状态 (0-1变量, 1开机, 0停机)。
+*   $y_{g,t}$: 机组 $g$ 在时段 $t$ 的启动动作 (0-1变量)。
+*   $z_{g,t}$: 机组 $g$ 在时段 $t$ 的停机动作 (0-1变量)。
+*   $q_{g,t}$: 机组 $g$ 在时段 $t$ 的计划中标出力 (MW)。
+    *   *注：在价格接受者策略下，此变量即为您的最优日前申报量。*
+*   $q_{g,t,n}$: 机组 $g$ 在时段 $t$ 在第 $n$ 成本分段的出力 (MW)。
+
+---
+
+### 2. 约束条件
+
+由于您是价格接受者，无需模拟市场出清过程，只需遵守机组自身的物理约束。
+
+#### **机组运行逻辑约束**
+
+1.  **启停状态逻辑**:
+    $$ u_{g,t} - u_{g,t-1} = y_{g,t} - z_{g,t} \quad \forall g \in \mathcal{G}, \forall t \in \mathcal{T} $$
+2.  **启停互斥**:
+    $$ y_{g,t} + z_{g,t} \le 1 \quad \forall g \in \mathcal{G}, \forall t \in \mathcal{T} $$
+
+#### **机组物理约束**
+
+3.  **出力上下限**:
+    $$ Q_g^{eco,min} \cdot u_{g,t} \le q_{g,t} \le Q_g^{max} \cdot u_{g,t} \quad \forall g \in \mathcal{G}, \forall t \in \mathcal{T} $$
+4.  **爬坡约束**:
+    $$ q_{g,t} - q_{g,t-1} \le R_g^{up} \cdot u_{g,t-1} + Q_g^{max} \cdot y_{g,t} \quad \forall g \in \mathcal{G}, \forall t \in \mathcal{T} $$
+5.  **滑坡约束**:
+    $$ q_{g,t-1} - q_{g,t} \le R_g^{down} \cdot u_{g,t} + Q_g^{max} \cdot z_{g,t} \quad \forall g \in \mathcal{G}, \forall t \in \mathcal{T} $$
+6.  **最小开机时间**:
+    $$ \sum_{\tau=t-T_g^{on,min}+1}^{t} u_{g,\tau} \ge T_g^{on,min} \cdot y_{g,t} \quad \forall g \in \mathcal{G}, \forall t \in \{T_g^{on,min}, ..., 96\} $$
+7.  **最小停机时间**:
+    $$ \sum_{\tau=t-T_g^{off,min}+1}^{t} (1 - u_{g,\tau}) \ge T_g^{off,min} \cdot z_{g,t} \quad \forall g \in \mathcal{G}, \forall t \in \{T_g^{off,min}, ..., 96\} $$
+
+#### **成本计算辅助约束**
+
+8.  **总出力分解**:
+    $$ q_{g,t} = \sum_{n \in \mathcal{N}_g} q_{g,t,n} \quad \forall g \in \mathcal{G}, \forall t \in \mathcal{T} $$
+9.  **分段出力限制**:
+    $$ 0 \le q_{g,t,n} \le Q_{g,n}^{seg,max} \quad \forall g \in \mathcal{G}, \forall t \in \mathcal{T}, \forall n \in \mathcal{N}_g $$
+
+---
+
+### 3. 目标函数分析
+
+目标是最大化总利润 ($\Pi_{total}$)。根据您的偏好，不考虑实时市场，且预测电价已知。
+
+$$ \max \Pi_{total} = \Pi_{DA} + \Pi_{LT} - C_{total} $$
+
+各项含义及表达如下：
+
+1.  **日前市场售电收入 ($\Pi_{DA}$)**:
+    *   **经济含义**: 机组计划出力 $q_{g,t}$ 按照预测的节点电价 $\hat{P}_{g,t}^{DA}$ 获得的收入。
+    *   **数学表达**:
+        $$ \Pi_{DA} = \sum_{t \in \mathcal{T}} \sum_{g \in \mathcal{G}} \left( \hat{P}_{g,t}^{DA} \cdot q_{g,t} \cdot \Delta t \right) $$
+
+2.  **中长期合约差价结算 ($\Pi_{LT}$)**:
+    *   **经济含义**: 差价合约结算。无论实际发多少电，合约部分按照 (合约价 - 日前价) 进行结算。由于价格和合约量均为已知参数，此项在优化中为常数，但为了计算总利润需包含在内。
+    *   **数学表达**:
+        $$ \Pi_{LT} = \sum_{t \in \mathcal{T}} \sum_{g \in \mathcal{G}} \left( (P_{g,t}^{LT} - \hat{P}_{g,t}^{DA}) \cdot Q_{g,t}^{LT} \right) $$
+
+3.  **总发电成本 ($C_{total}$)**:
+    *   **经济含义**: 包含机组的空载成本、启动成本以及各分段的边际发电成本。
+    *   **数学表达**:
+        $$ C_{total} = \sum_{t \in \mathcal{T}} \sum_{g \in \mathcal{G}} \left( C_g^{nl} \cdot u_{g,t} \cdot \Delta t + C_g^{su} \cdot y_{g,t} + \sum_{n \in \mathcal{N}_g} (C_{g,n}^{seg} \cdot q_{g,t,n} \cdot \Delta t) \right) $$
+
+---
+
+### **最终优化模型汇总**
+
+$$
+\max_{u_{g,t}, y_{g,t}, z_{g,t}, q_{g,t}, q_{g,t,n}} \sum_{t \in \mathcal{T}} \sum_{g \in \mathcal{G}} \left[
+\hat{P}_{g,t}^{DA} \cdot q_{g,t} \cdot \Delta t + (P_{g,t}^{LT} - \hat{P}_{g,t}^{DA}) \cdot Q_{g,t}^{LT}
+- \left( C_g^{nl} \cdot u_{g,t} \cdot \Delta t + C_g^{su} \cdot y_{g,t} + \sum_{n \in \mathcal{N}_g} C_{g,n}^{seg} \cdot q_{g,t,n} \cdot \Delta t \right)
+\right]
+$$
+
+**Subject to:**
+
+1.  $ u_{g,t} - u_{g,t-1} = y_{g,t} - z_{g,t} $
+2.  $ y_{g,t} + z_{g,t} \le 1 $
+3.  $ Q_g^{eco,min} \cdot u_{g,t} \le q_{g,t} \le Q_g^{max} \cdot u_{g,t} $
+4.  $ q_{g,t} - q_{g,t-1} \le R_g^{up} \cdot u_{g,t-1} + Q_g^{max} \cdot y_{g,t} $
+5.  $ q_{g,t-1} - q_{g,t} \le R_g^{down} \cdot u_{g,t} + Q_g^{max} \cdot z_{g,t} $
+6.  $ \sum_{\tau=t-T_g^{on,min}+1}^{t} u_{g,\tau} \ge T_g^{on,min} \cdot y_{g,t} $
+7.  $ \sum_{\tau=t-T_g^{off,min}+1}^{t} (1 - u_{g,\tau}) \ge T_g^{off,min} \cdot z_{g,t} $
+8.  $ q_{g,t} = \sum_{n \in \mathcal{N}_g} q_{g,t,n} $
+9.  $ 0 \le q_{g,t,n} \le Q_{g,n}^{seg,max} $
+10.  $ u_{g,t}, y_{g,t}, z_{g,t} \in \{0, 1\} $
+11.  $ q_{g,t}, q_{g,t,n} \ge 0 $
+
+**策略执行说明**：
+求解上述模型后，得到最优出力序列 $q_{g,t}^*$。在实际日前市场申报时，您应按照以下方式构建报单以确保中标该电量：
+
+*   **报量**：申报 $q_{g,t}^*$ 的电量。
+*   **报价**：由于您是价格接受者，为了确保这部分电量中标，应申报**地板价**（如 -200元/MWh）或机组的边际成本，只要低于预测的 $\hat{P}_{g,t}^{DA}$ 即可。根据您的偏好“中标电量取决于成本曲线”，模型已经通过 $C_{g,n}^{seg}$ 与 $\hat{P}_{g,t}^{DA}$ 的比较自动决定了 $q_{g,t}^*$ 的大小。

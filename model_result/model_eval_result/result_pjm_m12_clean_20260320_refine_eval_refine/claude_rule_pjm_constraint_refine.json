@@ -1,0 +1,354 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "Regulation range requirement: The Regulation range of a resource must be at least twice the amount of Regulation assigned to that resource, and the resource must symmetrically provide the total amount of Regulation assigned (full raise and lower from set-point). Formally: Regulation Range >= 2 * AReg, and the resource can provide +/- AReg symmetrically from its set-point.",
+            "type": "inequality",
+            "math_expression": "Q^{reg,range}_{g} \\geq 2 \\cdot AReg_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Energy dispatch range reduction due to Regulation: When a resource capable of automatic energy dispatch is also providing Regulation, its energy dispatch range is reduced. The upper limit of the new dispatch range equals the resource's Regulation maximum minus the assigned Regulation MW; the lower limit equals the resource's Regulation minimum plus the assigned Regulation MW.",
+            "type": "equality",
+            "math_expression": "Q^{disp,max}_{g,t} = Q^{reg,max}_{g} - AReg_{g,t}, \\quad Q^{disp,min}_{g,t} = Q^{reg,min}_{g} + AReg_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation response time requirement: Resources assigned to meet the Regulation Requirement must be capable of responding to the Regulation control signal immediately and achieve their bid capability within five minutes, and must increase or decrease their outputs at the ramping rates specified in the data submitted to PJM.",
+            "type": "inequality",
+            "math_expression": "\\tau^{reg,response}_{g} \\leq 5 \\text{ min}, \\quad \\Delta Q^{RT}_{g,t} \\leq R^{up}_{g} \\cdot \\Delta t, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation certification threshold: A resource may be certified for the Regulation market only after achieving two consecutive Regulation test scores of 75 percent or better. For increasing Regulation capability, one successful test of 75 percent or better is required.",
+            "type": "inequality",
+            "math_expression": "\\delta^{qual}_{g} = 1 \\iff N^{cert}_{g} \\geq 2 \\text{ and } \\sigma^{qual}_{g} \\geq 0.75, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation disqualification threshold: When a resource's historical (rolling average) performance score falls below 40 percent, the resource is disqualified and is no longer eligible to offer into the Regulation market until it successfully re-qualifies.",
+            "type": "inequality",
+            "math_expression": "\\delta^{disq}_{g} = 1 \\iff \\bar{\\sigma}^{hist}_{g} < 0.40, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Historical performance score calculation: When a regulating resource has no historic performance available (new resource or re-qualified resource), the average of the qualification test scores is used as a proxy for the historical performance rolling average. The formula is: Historical Score = (X × Qualification Performance Score + Y × Actual Performance Score) / 100, where X + Y = 200 and Y is the number of intervals after qualification. After 200 30-minute intervals of actual performance scores, X approaches 0.",
+            "type": "equality",
+            "math_expression": "\\bar{\\sigma}^{hist}_{g} = \\frac{X_{g} \\cdot \\sigma^{qual}_{g} + Y_{g} \\cdot \\sigma^{act}_{g}}{100}, \\quad X_{g} + Y_{g} = 200, \\quad Y_{g} = \\text{number of intervals after qualification}, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Interval performance score calculation: For each 10-second interval, the performance score is calculated as: Error = Avg of Abs((Abs(Response_10sec) - Signal_10sec) / (0.5 * IntervalSignal_AvgAbs + 0.5 * AReg)); IntervalSignal_AvgAbs = (1/n) * Sum(Abs(Signal)); Performance Score = 1 - (1/n) * Sum(Abs(Error)). The performance score allows a 10-second latency for signal propagation delay.",
+            "type": "equality",
+            "math_expression": "\\bar{S}_{g,t} = \\frac{1}{n} \\sum_{s \\in S} |Signal_{g,t,s}|, \\quad \\varepsilon_{g,t,s} = \\left|\\frac{|Response_{g,t,s}| - Signal_{g,t,s}}{0.5 \\cdot \\bar{S}_{g,t} + 0.5 \\cdot AReg_{g,t}}\\right|, \\quad \\sigma_{g,t} = 1 - \\frac{1}{n} \\sum_{s \\in S} \\varepsilon_{g,t,s}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Performance scoring start delay for limited notification assignments: Performance scoring begins 10 minutes after PJM Dispatch logs a resource to provide Regulation service. The 15-contiguous-minutes condition for insufficient data periods also begins 10 minutes after the PJM dispatch log indicates resource start time.",
+            "type": "inequality",
+            "math_expression": "\\tau^{score,start}_{g,t} \\geq \\tau^{dispatch,log}_{g,t} + 10 \\text{ min}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Self-de-assignment performance score penalty: If a resource self-de-assigns from Regulation, it receives a zero performance score for the remainder of the commitment period. PJM Dispatcher de-assignment does not impact the performance score.",
+            "type": "equality",
+            "math_expression": "\\sigma_{g,t} = 0 \\quad \\text{if } \\delta^{sda}_{g,t} = 1, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Insufficient data performance score rule: For operating intervals with at least 15 contiguous minutes of sufficient data, PJM calculates performance scores using available samples. For intervals without 15 contiguous minutes of sufficient data, or when a partial-interval Regulation assignment does not result in 15 contiguous minutes of data, the historical performance score is used as the interval performance score.",
+            "type": "equality",
+            "math_expression": "\\sigma_{g,t} = \\begin{cases} 1 - \\frac{1}{n}\\sum_{s \\in S}\\varepsilon_{g,t,s} & \\text{if sufficient data} \\geq 15 \\text{ min} \\\\ \\bar{\\sigma}^{hist}_{g} & \\text{otherwise} \\end{cases}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation test duration and base point holding requirement: The Regulation test must run during a continuous 40-minute period. All resources performing a Regulation test must set and hold the MW-value base point for the full 40-minute test duration. Changes in base loading during the test period invalidate the test.",
+            "type": "equality",
+            "math_expression": "\\tau^{test}_{g} = 40 \\text{ min}, \\quad Q^{base}_{g,t} = \\text{const} \\quad \\forall t \\in [t^{test,start}_{g},\\, t^{test,start}_{g} + 40\\text{ min}], \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation test range requirement: During the Regulation test, the resource must be able to achieve its full Regulation testing range (+/- TREG) and must have been providing Regulation for the full 40-minute duration.",
+            "type": "inequality",
+            "math_expression": "Q^{reg,range}_{g} \\geq 2 \\cdot TReg_{g,t} \\quad \\forall t \\in [t^{test,start}_{g},\\, t^{test,start}_{g} + 40\\text{ min}], \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation test fleet isolation requirement: No other resources within the testing fleet may be in the Regulation market during the testing period, and no more than one resource within the same Regulation fleet may be testing within the same hour.",
+            "type": "inequality",
+            "math_expression": "\\sum_{g' \\in G \\setminus \\{g\\}} AReg_{g',t} = 0 \\quad \\forall t \\in [t^{test,start}_{g},\\, t^{test,start}_{g} + 40\\text{ min}], \\quad \\sum_{g \\in G} \\delta^{test}_{g,h} \\leq 1 \\quad \\forall h",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Self-administered test limit: Up to three self-administered Regulation tests may be performed on a resource each day. Only one PJM-administered test may be performed on a resource each day.",
+            "type": "inequality",
+            "math_expression": "\\sum_{d} N^{self-test}_{g,d} \\leq 3, \\quad \\sum_{d} N^{PJM-test}_{g,d} \\leq 1, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Self-scheduled Regulation exclusivity: Once Regulation on a resource is self-scheduled by a resource owner, it is no longer eligible to participate as a pool-assigned regulating resource for the current operating day.",
+            "type": "equality",
+            "math_expression": "\\delta^{ss}_{g,t} = 1 \\implies \\delta^{pool}_{g,t'} = 0 \\quad \\forall t' \\in T^{RT}_{day}, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Economic Minimum constraint in real-time energy market: Resources may not submit an Economic Minimum that exceeds the greater of the resource's physical minimum operating level or the level of their Capacity Interconnection Rights (CIR) in the real-time energy market. This restriction does not apply to the day-ahead market.",
+            "type": "inequality",
+            "math_expression": "Q^{eco,min}_{g} \\leq \\max(Q^{phys,min}_{g},\\, CIR_{g}), \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Dispatchable range constraint: Resources must be dispatchable in the range between the greater of the resource's physical minimum operating level or Capacity Interconnection Rights (CIR) and Maximum Facility Output (MFO). The fixed generation flag must not be selected.",
+            "type": "inequality",
+            "math_expression": "\\max(Q^{phys,min}_{g},\\, CIR_{g}) \\leq Q^{RT}_{g,t} \\leq MFO_{g}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Hybrid Resource dispatch response time: The output of a Hybrid Resource should achieve its dispatch point within 5 minutes or consistent with the resource's ramp rate bid. PJM must be notified if the response time is expected to exceed 5 minutes.",
+            "type": "inequality",
+            "math_expression": "\\tau^{hybrid,response}_{g} \\leq 5 \\text{ min}, \\quad \\forall g \\in G^{hybrid}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Intermittent resource curtailment response time: Intermittent resource curtailment should be achieved within 15 minutes or consistent with the resource's ramp rate bid. PJM must be notified if curtailment is expected to exceed 15 minutes.",
+            "type": "inequality",
+            "math_expression": "\\tau^{curt,response}_{g} \\leq 15 \\text{ min}, \\quad \\forall g \\in G^{intermittent}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Synchronized Reserve response time: Synchronized Reserve must be capable of being converted fully into energy within 10 minutes from the request of the PJM dispatcher, and must be provided by equipment that is electrically synchronized to the Transmission System.",
+            "type": "inequality",
+            "math_expression": "\\tau^{syn,response}_{g} \\leq 10 \\text{ min}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Cost-effective redispatch objective during constrained operations: During constrained operations, resources are re-dispatched to minimize the function (Current Dispatch Rate - Unit Bid) / Unit Generation Shift Factor. The unit default cost/price bid is assumed to be 0 unless provided via Markets Gateway.",
+            "type": "equality",
+            "math_expression": "\\min_{g} \\frac{CDR_{g,t} - P^{bid}_{g,t}}{GSF_{g}}, \\quad P^{bid}_{g,t} = 0 \\text{ if not submitted}, \\quad \\forall t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Primary frequency response expected response calculation: For frequency below governor deadband: Expected Response = Frequency Responsive Capacity * (60.0 - Frequency) / (Droop * 60.0). For frequency above governor deadband: Expected Response = Frequency Responsive Capacity * (Frequency - 60.0) / (Droop * 60.0). Actual Response = (AvgMW_20-52sec - AvgMW_-16-0sec) - Ramped MW during event.",
+            "type": "equality",
+            "math_expression": "Q^{pfr,exp}_{g} = \\begin{cases} Q^{frc}_{g} \\cdot \\frac{60.0 - f}{D_{g} \\cdot 60.0} & f < 60.0 - DB_{g} \\\\ Q^{frc}_{g} \\cdot \\frac{f - 60.0}{D_{g} \\cdot 60.0} & f > 60.0 + DB_{g} \\end{cases}, \\quad Q^{pfr,act}_{g} = (\\overline{Q}^{20\\text{-}52s}_{g} - \\overline{Q}^{-16\\text{-}0s}_{g}) - Q^{ramp}_{g}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Primary frequency response performance threshold: A 50 percent or greater average performance over evaluated frequency events will be considered frequency responsive. PJM evaluates a quarterly average over a 12-month window with a minimum of three applicable events required.",
+            "type": "inequality",
+            "math_expression": "\\frac{1}{|E|} \\sum_{e \\in E} \\frac{Q^{pfr,act}_{g,e}}{Q^{pfr,exp}_{g,e}} \\geq 0.50, \\quad |E| \\geq 3, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation re-qualification requirement: When a resource's historical performance score falls below 40 percent, one Regulation Certification Test is required for re-qualification. Upon successful re-qualification, the performance score starts a new rolling average without any intervals from the previous period.",
+            "type": "equality",
+            "math_expression": "\\delta^{disq}_{g} = 1 \\implies N^{cert,req}_{g} = 1 \\text{ and } \\bar{\\sigma}^{hist}_{g} \\leftarrow \\sigma^{qual,new}_{g} \\text{ upon re-qualification}, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Performance group eligibility criteria: Resources may only be part of a performance group if they satisfy one of the following: (1) resources not eligible for LOC totaling <= 10 MW across Transmission Owner boundaries; (2) any number of resources not eligible for LOC inside a Transmission Owner's boundary; (3) resources within a fleet with equivalent applicable offers and point of interconnection.",
+            "type": "inequality",
+            "math_expression": "\\delta^{pg}_{g,pg} = 1 \\implies \\left( \\sum_{g' \\notin LOC, \\text{cross-TO}} Q^{reg,clear}_{g',t} \\leq 10 \\text{ MW} \\right) \\text{ or } \\left( \\text{same TO boundary} \\right) \\text{ or } \\left( \\text{same fleet, offers, POI} \\right), \\quad \\forall g \\in G, \\, pg \\in PG",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation Requirement response capability: Resources assigned to meet the PJM RTO Regulation Requirement must be capable of responding to the Regulation control signal immediately and achieve their bid capability within five minutes.",
+            "type": "inequality",
+            "math_expression": "\\tau^{reg,response}_{g} \\leq 5 \\text{ min}, \\quad \\forall g \\in G : AReg_{g,t} > 0, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation assignment economic ordering: PJM assigns Regulation in economic order based on the total cost of each available resource to provide Regulation, including real-time opportunity cost and the resource's Regulation offer price. Market Sellers must comply with the Regulation control signal transmitted by PJM.",
+            "type": "equality",
+            "math_expression": "\\text{Assign } AReg_{g,t} \\text{ in order of } \\left( P^{reg,cap}_{g,t} + OC^{reg}_{g,t} \\right) \\text{ (ascending)}, \\quad \\forall t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation deficiency reporting: Participants must report to the PJM dispatcher changes of at least +/- 1 MW for duration greater than 15 minutes to assigned Regulation capability.",
+            "type": "inequality",
+            "math_expression": "|\\Delta AReg_{g,t}| \\geq 1 \\text{ MW and } \\Delta\\tau \\geq 15 \\text{ min} \\implies \\text{report to PJM dispatcher}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "New resource owner re-test requirement: For previously qualified resources purchased by a new resource owner (constituting a change in the Regulation signal path), a single successful re-test must be conducted. During the transition, resources are not qualified to offer Regulation. After the re-test, the resource performance score is set to the re-test qualification score.",
+            "type": "equality",
+            "math_expression": "\\delta^{qual}_{g} = 0 \\text{ during transition}; \\quad \\bar{\\sigma}^{hist}_{g} \\leftarrow \\sigma^{qual,retest}_{g} \\text{ after successful re-test}, \\quad \\forall g \\in G^{new\\_owner}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Existing resource owner signal path re-test: For previously qualified resources where an existing resource owner makes changes to EMS/GMS or other changes constituting a change in the Regulation signal path, testing must be conducted based on mutual agreement with PJM. After system verification, the resource performance score is set to the re-test qualification score.",
+            "type": "equality",
+            "math_expression": "\\bar{\\sigma}^{hist}_{g} \\leftarrow \\sigma^{qual,retest}_{g} \\text{ after system verification and re-test}, \\quad \\forall g \\in G^{signal\\_path\\_change}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Pseudo-Tie Ancillary Services eligibility: Resources connected via Pseudo-Tie are eligible for Regulation, Synchronized Reserves, Non-Synchronized Reserves, and Secondary Reserve if they meet PJM criteria. Regulation qualification and scoring are the same as for PJM internal resources.",
+            "type": "equality",
+            "math_expression": "g \\in G^{pseudo-tie} \\implies g \\text{ eligible for } a \\in A \\text{ subject to PJM criteria}, \\quad \\forall g \\in G^{pseudo-tie}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Dynamic Schedule Ancillary Services ineligibility: Resources connected via Dynamic Schedule are not eligible for Regulation, Synchronized Reserves, Non-Synchronized Reserves, or Secondary Reserve.",
+            "type": "equality",
+            "math_expression": "g \\in G^{dynamic-schedule} \\implies Q^{reg,bid}_{g,t} = Q^{syn,bid}_{g,t} = Q^{nsyn,bid}_{g,t} = Q^{sec,bid}_{g,t} = 0, \\quad \\forall t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "Physical output bounds: The actual dispatched energy output of resource g in any interval must be non-negative and must not exceed the resource's Maximum Facility Output (MFO): 0 <= actual output <= MFO. When the unit is offline, output must be zero.",
+            "type": "inequality",
+            "math_expression": "0 \\leq Q^{RT}_{g,t} \\leq MFO_{g} \\cdot u_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Minimum operating level constraint: When resource g is online, its output must be at or above its physical minimum operating level (Economic Minimum): actual output >= Economic Minimum * online status binary variable.",
+            "type": "inequality",
+            "math_expression": "Q^{RT}_{g,t} \\geq Q^{eco,min}_{g} \\cdot u_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Ramp rate constraint between consecutive intervals: The change in output of resource g between consecutive real-time intervals must not exceed the resource's upward or downward ramp rate limits as submitted in offer data to PJM.",
+            "type": "inequality",
+            "math_expression": "Q^{RT}_{g,t} - Q^{RT}_{g,t-1} \\leq R^{up}_{g} \\cdot \\Delta t, \\quad Q^{RT}_{g,t-1} - Q^{RT}_{g,t} \\leq R^{down}_{g} \\cdot \\Delta t, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation offer quantity non-negativity: The Regulation offer quantity submitted by resource g must be non-negative.",
+            "type": "inequality",
+            "math_expression": "Q^{reg,bid}_{g,t} \\geq 0, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Assigned Regulation non-negativity: The assigned Regulation quantity (AReg) for resource g in any interval must be non-negative.",
+            "type": "inequality",
+            "math_expression": "AReg_{g,t} \\geq 0, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation offer quantity upper bound: The Regulation offer quantity submitted by resource g must not exceed the resource's certified Regulation capability (half of the Regulation range), and the resource must be certified and qualified to offer Regulation.",
+            "type": "inequality",
+            "math_expression": "Q^{reg,bid}_{g,t} \\leq \\frac{Q^{reg,range}_{g}}{2} \\cdot \\delta^{qual}_{g} \\cdot (1 - \\delta^{disq}_{g}), \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Synchronized Reserve offer quantity bounds: The Synchronized Reserve offer quantity for resource g must be non-negative and must not exceed the resource's available headroom (MFO minus current output) for synchronized resources.",
+            "type": "inequality",
+            "math_expression": "0 \\leq Q^{syn,bid}_{g,t} \\leq MFO_{g} - Q^{RT}_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Non-Synchronized Reserve offer quantity bounds: The Non-Synchronized Reserve offer quantity for resource g must be non-negative and must not exceed the resource's available quick-start capacity.",
+            "type": "inequality",
+            "math_expression": "0 \\leq Q^{nsyn,bid}_{g,t} \\leq Q^{qs,cap}_{g}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Secondary Reserve offer quantity bounds: The Secondary Reserve offer quantity for resource g must be non-negative and must not exceed the resource's available capacity beyond Synchronized Reserve.",
+            "type": "inequality",
+            "math_expression": "0 \\leq Q^{sec,bid}_{g,t} \\leq MFO_{g} - Q^{RT}_{g,t} - Q^{syn,clear}_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Mutual exclusivity of Regulation and primary frequency response evaluation: Units that are assigned Regulation are excluded from the primary frequency response performance evaluation.",
+            "type": "equality",
+            "math_expression": "AReg_{g,t} > 0 \\implies g \\notin G^{pfr,eval}_{t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Primary frequency response exclusions: Nuclear generation, units offline during a frequency event, units with no available headroom/footroom, units assigned Regulation, and units with an active eDART ticket for governor outage are excluded from the primary frequency response performance evaluation.",
+            "type": "equality",
+            "math_expression": "g \\in G^{nuclear} \\cup G^{offline} \\cup G^{no\\_headroom} \\cup G^{reg\\_assigned} \\cup G^{gov\\_outage} \\implies g \\notin G^{pfr,eval}_{t}, \\quad \\forall t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Performance score bounds: The interval performance score for resource g in any interval must be between 0 and 1 (inclusive): 0 <= Performance Score <= 1.",
+            "type": "inequality",
+            "math_expression": "0 \\leq \\sigma_{g,t} \\leq 1, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Historical performance score bounds: The historical rolling average performance score for resource g must be between 0 and 1 (inclusive): 0 <= Historical Performance Score <= 1.",
+            "type": "inequality",
+            "math_expression": "0 \\leq \\bar{\\sigma}^{hist}_{g} \\leq 1, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Offer price non-negativity: Energy offer prices, Regulation capability offer prices, Regulation performance offer prices, Synchronized Reserve offer prices, Non-Synchronized Reserve offer prices, and Secondary Reserve offer prices must all be non-negative.",
+            "type": "inequality",
+            "math_expression": "P^{DA,bid}_{g,t,k} \\geq 0, \\; P^{reg,cap}_{g,t} \\geq 0, \\; P^{reg,perf}_{g,t} \\geq 0, \\; P^{syn}_{g,t} \\geq 0, \\; P^{nsyn}_{g,t} \\geq 0, \\; P^{sec}_{g,t} \\geq 0, \\quad \\forall g \\in G, \\, t \\in T^{RT}, \\, k \\in K",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Online status consistency with start-up and shut-down decisions: The online status binary variable for resource g in interval t must be consistent with start-up and shut-down binary variables: online_status(g,t) - online_status(g,t-1) = startup(g,t) - shutdown(g,t).",
+            "type": "equality",
+            "math_expression": "u_{g,t} - u_{g,t-1} = v_{g,t} - w_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Mutual exclusivity of start-up and shut-down: Resource g cannot simultaneously start up and shut down in the same interval: startup(g,t) + shutdown(g,t) <= 1.",
+            "type": "inequality",
+            "math_expression": "v_{g,t} + w_{g,t} \\leq 1, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation assignment requires online status: A resource can only be assigned Regulation if it is online and certified: AReg(g,t) <= AReg_max(g) * online_status(g,t) * qualified(g).",
+            "type": "inequality",
+            "math_expression": "AReg_{g,t} \\leq \\frac{Q^{reg,range}_{g}}{2} \\cdot u_{g,t} \\cdot \\delta^{qual}_{g}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Synchronized Reserve requires online and synchronized status: A resource can only provide Synchronized Reserve if it is online and electrically synchronized to the transmission system.",
+            "type": "inequality",
+            "math_expression": "Q^{syn,clear}_{g,t} \\leq MFO_{g} \\cdot u_{g,t} \\cdot \\delta^{sync}_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Total ancillary service capacity does not exceed available headroom: The sum of Regulation MW, Synchronized Reserve MW, and other upward ancillary service commitments for resource g in interval t must not exceed the resource's available headroom above its current economic basepoint.",
+            "type": "inequality",
+            "math_expression": "AReg_{g,t} + Q^{syn,clear}_{g,t} + Q^{sec,clear}_{g,t} \\leq MFO_{g} - Q^{base}_{g,t}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation test notification lead time: The resource owner must notify PJM's Performance Compliance Department at least 24 hours prior to any Regulation test, and must notify PJM Dispatch at least 60 minutes prior to a PJM-administered test.",
+            "type": "inequality",
+            "math_expression": "\\tau^{notify,compliance}_{g} \\geq 24 \\text{ hours before test}; \\quad \\tau^{notify,dispatch}_{g} \\geq 60 \\text{ min before PJM-administered test}, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation certification test count constraint: For initial certification, the resource must complete either (Option 1) one self-administered test followed by one PJM-administered test, or (Option 2) two PJM-administered tests, with both tests achieving scores of 75 percent or better consecutively.",
+            "type": "inequality",
+            "math_expression": "\\delta^{qual}_{g} = 1 \\iff \\left( N^{self-test}_{g} \\geq 1 \\text{ and } N^{PJM-test}_{g} \\geq 1 \\right) \\text{ or } \\left( N^{PJM-test}_{g} \\geq 2 \\right), \\text{ with } \\sigma^{qual}_{g} \\geq 0.75 \\text{ consecutively}, \\quad \\forall g \\in G",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Self-scheduled Regulation resource online reporting: Resource owners that have self-scheduled Regulation on any of their resources must inform the PJM dispatcher when those resources are online and able to provide the self-scheduled Regulation.",
+            "type": "equality",
+            "math_expression": "\\delta^{ss}_{g,t} = 1 \\text{ and } u_{g,t} = 1 \\implies \\text{notify PJM dispatcher}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Intermittent resource Economic Minimum: An Intermittent or Hybrid Resource's Economic Minimum shall represent the lowest operating MW point of the resource.",
+            "type": "equality",
+            "math_expression": "Q^{eco,min}_{g} = Q^{phys,min}_{g}, \\quad \\forall g \\in G^{intermittent} \\cup G^{hybrid}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Hybrid Resource with solar/wind/battery emergency minimum: A Hybrid Resource comprised exclusively of solar, wind, and/or battery components should set its emergency minimum to 0. A Hybrid Resource with a non-inverter component must set emergency minimum at or below the Economic Minimum of the non-inverter component.",
+            "type": "inequality",
+            "math_expression": "Q^{emerg,min}_{g} = 0 \\quad \\forall g \\in G^{hybrid,inverter-only}; \\quad Q^{emerg,min}_{g} \\leq Q^{eco,min}_{g,non-inverter} \\quad \\forall g \\in G^{hybrid,non-inverter}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Regulation performance score is not calculated when assigned Regulation is zero: For periods when AReg equals zero, no performance score is calculated for resource g. Null scores are not included in the interval average performance score.",
+            "type": "equality",
+            "math_expression": "AReg_{g,t} = 0 \\implies \\sigma_{g,t} = \\text{null (not included in average)}, \\quad \\forall g \\in G, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resource allocation percentages in a performance group must sum to 100 percent: The sum of individual resource allocation percentages within a performance group must equal 100 percent across all resources in the group. Resources not assigned Regulation send 0 percent allocation.",
+            "type": "equality",
+            "math_expression": "\\sum_{g \\in G_{pg}} \\alpha_{g,pg,t} = 1, \\quad \\alpha_{g,pg,t} = 0 \\text{ if } AReg_{g,t} = 0, \\quad \\forall pg \\in PG, \\, t \\in T^{RT}",
+            "evaluation_label": "Consistent"
+        }
+    ]
+}

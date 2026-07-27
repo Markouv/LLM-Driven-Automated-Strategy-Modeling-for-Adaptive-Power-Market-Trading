@@ -1,0 +1,972 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{u \\in \\mathcal{{U}}}} \\sum_{{m \\in \\mathcal{{M}}}} Q^{{actual}}_{{u,m}} \\cdot x^{{sign}}_{{s,u,m}} \\leq \\min(Q^{{asset}}_{{s}}, Q^{{guarantee}}_{{s}}), \\quad \\forall s \\in \\mathcal{{S}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.4明确规定“售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额”，约束描述与规则一致，数学表达式准确体现了“不得超过两者最小值”的限额逻辑。"
+                },
+                {
+                    "description": "零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]",
+                    "type": "不等式",
+                    "math_expression": "-0.12 \\cdot P^{{coal}} \\leq \\Delta P^{{retail}}_{{s,u,m,t}} \\leq 0.12 \\cdot P^{{coal}}, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.4明确规定“价差值为固定值，上下限为燃煤基准电价×(±12%)”，约束描述和数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq P^{{dev}}_{{u}} \\leq 5 \\text{{ 元/MWh}}, \\quad \\forall u \\in \\mathcal{{U}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.2.3明确规定“偏差电量价格参数采用固定价格值，偏差电量价格参考范围为0-5元/兆瓦时”，约束描述和数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐",
+                    "type": "等式",
+                    "math_expression": "\\mathbb{{I}}(V^{{level}}_{{u}} \\geq 35) \\cdot (1 - z^{{time}}_{{u}}) = 0, \\quad \\forall u \\in \\mathcal{{U}} \\text{{ (其中 }} z^{{time}}_{{u}}=1 \\text{{ 表示选择分时套餐，}} \\mathbb{{I}} \\text{{ 为指示函数)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.5(1)明确规定“除国家规定的不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户须选择带有分时段属性的零售套餐”，约束描述和数学表达式准确体现了该强制要求。"
+                },
+                {
+                    "description": "用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算",
+                    "type": "不等式",
+                    "math_expression": "V^{{min}}_{{p}} \\leq V^{{level}}_{{u}} \\leq V^{{max}}_{{p}}, \\quad \\forall u \\in \\mathcal{{U}}, p \\in \\mathcal{{P}} \\text{{ (其中 }} V^{{min}}_{{p}}, V^{{max}}_{{p}} \\text{{ 为套餐}}p\\text{{的电压上下限)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.8明确规定“用户电压等级范围指零售套餐中针对购买该套餐的零售用户的电压等级限制。多个电压等级的用户的电压等级按最高电压等级计算”，约束描述和数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间",
+                    "type": "不等式",
+                    "math_expression": "Q^{{min}}_{{p}} \\leq \\bar{{Q}}^{{hist}}_{{u}} \\leq Q^{{max}}_{{p}}, \\quad \\forall u \\in \\mathcal{{U}}, p \\in \\mathcal{{P}} \\text{{ (其中 }} Q^{{min}}_{{p}}, Q^{{max}}_{{p}} \\text{{ 为套餐}}p\\text{{的电量约束)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.7明确规定“用户月均电量最大/小约束指零售套餐中，针对购买该套餐的零售用户上一年度月均电量进行限制的约束”，约束描述和数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）",
+                    "type": "不等式",
+                    "math_expression": "\\max\\left(1, M^{{\\min}}_{{p}}\\right) \\leq \\sum_{{m \\in \\mathcal{{M}}}} x^{{sign}}_{{s,u,p,m}} \\leq \\min\\left(12, M^{{\\max}}_{{p}}\\right), \\quad \\forall s, u, p",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.2和7.4.6明确规定“零售合约签订的周期不低于1个月，不超过1年”以及“最大/小购买月份数”限制，约束描述和数学表达式准确体现了规则要求。"
+                },
+                {
+                    "description": "组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量",
+                    "type": "等式",
+                    "math_expression": "Q^{{contract}}_{{u,m,t}} = 0, \\quad \\forall u \\in \\mathcal{{U}}, m \\in \\mathcal{{M}}, t \\in \\mathcal{{T}} \\text{{ (当选择组合套餐时)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.3(4)明确规定“电力零售市场运营初期，选用组合价格模式的零售套餐，暂不可约定电量”，约束描述和数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{t \\in \\mathcal{{T}}}} Q^{{contract}}_{{u,m,t}} \\leq C^{{trans}}_{{u}} \\times 24 \\times D_{{m}}, \\quad \\forall u, m \\text{{ (其中 }} D_{{m}} \\text{{ 为月份}}m\\text{{的天数)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.2.1明确规定“标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数”，约束描述和数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{{penalty}} \\leq 30 \\text{{ 元/MWh}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.12(1)明确规定“双方可在零售套餐中约定违约金标准，上限不超30元/兆瓦时”，约束描述和数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{{energy}} \\leq 50 \\text{{ 元/MWh}} \\quad \\text{{(其中 }} P^{{energy}} \\text{{ 为综合能源溢价)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.4明确规定“存在综合能源服务合同的，可在电力交易平台提交相关凭证、合同约定综合能源溢价，标准上限暂定为50元/兆瓦时”，约束描述和数学表达式与规则完全一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量",
+                    "type": "等式",
+                    "math_expression": "Q^{settle}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s \\in \\mathcal{S}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本9.6.3.2明确规定：售电公司月度结算电量=Σ代理零售用户月度市场化实际用电量，与所给等式完全一致。"
+                },
+                {
+                    "description": "调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差",
+                    "type": "等式",
+                    "math_expression": "Q^{balance}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} - \\sum_{u \\in \\mathcal{U}} \\sum_{t \\in \\mathcal{T}} Q^{actual}_{u,m,t} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s, m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本9.6.3.2明确定义：售电公司月度调平电量=Σ代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差，与所给等式完全一致。"
+                },
+                {
+                    "description": "非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负",
+                    "type": "不等式",
+                    "math_expression": "Q^{contract}_{u,m,t}, Q^{actual}_{u,m,t}, Q^{LT}_{s,m,t}, Q^{DA}_{s,m,t}, Q^{balance}_{s,m} \\geq 0, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则中所有电量变量（约定电量、实际用电量、偏差电量、调平电量等）均隐含非负要求，数学表达式正确。"
+                },
+                {
+                    "description": "价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定",
+                    "type": "不等式",
+                    "math_expression": "P^{retail}_{s,u,m,t} = P^{base}_{u,m,t} + \\rho^{up}_{u} \\cdot \\max(\\Delta P_{m,t}, 0) + \\rho^{down}_{u} \\cdot \\min(\\Delta P_{m,t}, 0) \\quad \\text{(其中 } \\Delta P_{m,t} = P^{float}_{m,t} - P^{base}_{m,t}\\text{)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本9.7.2明确使用分情形计算：当C基准≥C浮动时使用向下系数，当C基准<C浮动时使用向上系数，且是基于总电费C而非直接对价格P；所给表达式中max/min及系数应用方式与规则中分情形公式不完全一致。"
+                },
+                {
+                    "description": "偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)",
+                    "type": "等式",
+                    "math_expression": "Q^{dev+}_{u,m,t} = \\max(Q^{actual}_{u,m,t} - Q^{contract}_{u,m,t}(1+\\delta^{+}_{u}), 0), \\quad Q^{dev-}_{u,m,t} = \\max(Q^{contract}_{u,m,t}(1-\\delta^{-}_{u}) - Q^{actual}_{u,m,t}, 0)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本9.7.1(3)明确定义Q_{i约定下限}=Q_{i约定}×(1-λ负偏差免除比例)、Q_{i约定上限}=Q_{i约定}×(1+λ正偏差免除比例)，以及正负偏差电量的分情形计算公式，与所给表达式完全一致。"
+                },
+                {
+                    "description": "交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时",
+                    "type": "不等式",
+                    "math_expression": "x^{sign}_{s,u,m} \\leq x^{lock}_{s,u,m-1}, \\quad \\forall s, u, m \\geq 2 \\text{ (其中 } x^{lock} \\text{ 表示上月锁定状态，或时间逻辑约束：签约时间} \\leq \\text{标的月前月最后一日)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.2明确规定零售交易的最小签约与交割周期为自然月，交易标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时，所给约束正确体现了该时序要求。"
+                },
+                {
+                    "description": "单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买",
+                    "type": "等式",
+                    "math_expression": "\\sum_{s \\in \\mathcal{S}} x^{sign}_{s,u,m} \\leq 1, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.1明确规定：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买，所给约束与之完全一致。"
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": "```json\n{\n  \"explicit_constraints\": [\n    {\n      \"description\": \"可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"\\\\sum_{{u \\\\in \\\\mathcal{{U}}}} \\\\sum_{{m \\\\in \\\\mathcal{{M}}}} Q^{{actual}}_{{u,m}} \\\\cdot x^{{sign}}_{{s,u,m}} \\\\leq \\\\min(Q^{{asset}}_{{s}}, Q^{{guarantee}}_{{s}}), \\\\quad \\\\forall s \\\\in \\\\mathcal{{S}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.1.4条明确规定\"售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额\"，即实际售出电量须不超过两者的最小值，数学表达式与规则含义一致。\"\n    },\n    {\n      \"description\": \"零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"-0.12 \\\\cdot P^{{coal}} \\\\leq \\\\Delta P^{{retail}}_{{s,u,m,t}} \\\\leq 0.12 \\\\cdot P^{{coal}}, \\\\quad \\\\forall s, u, m, t\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.4条明确规定\"价差值为固定值，上下限为燃煤基准电价×(±12%)\"，且无需分时设置。数学表达式正确表达了价差值的上下限约束，与规则一致。\"\n    },\n    {\n      \"description\": \"偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"0 \\\\leq P^{{dev}}_{{u}} \\\\leq 5 \\\\text{{ 元/MWh}}, \\\\quad \\\\forall u \\\\in \\\\mathcal{{U}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.3条明确规定\"偏差电量价格参数采用固定价格值，偏差电量价格参考范围为0-5元/兆瓦时\"，同时第9.7.1节公式中亦标注 $0 \\\\leq P_{i_{偏差}} \\\\leq 5$ 元/兆瓦时，数学表达式与规则一致。\"\n    },\n    {\n      \"description\": \"分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐\",\n      \"type\": \"等式\",\n      \"math_expression\": \"\\\\mathbb{{I}}(V^{{level}}_{{u}} \\\\geq 35) \\\\cdot (1 - z^{{time}}_{{u}}) = 0, \\\\quad \\\\forall u \\\\in \\\\mathcal{{U}} \\\\text{{ (其中 }} z^{{time}}_{{u}}=1 \\\\text{{ 表示选择分时套餐，}} \\\\mathbb{{I}} \\\\text{{ 为指示函数)}}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.1.5条规定\"参与现货市场的35千伏及以上电压等级零售用户（多电压等级经营主体按最高电压等级）须选择带有分时段属性的零售套餐\"，但电气化铁路牵引用户可自主选择是否签订带分时属性套餐，属于例外情形。数学表达式仅考虑了电压等级≥35kV这一条件，未体现\"参与现货市场\"这一前提条件，也未排除电气化铁路牵引用户的例外情形，导致约束范围不完整。\"\n    },\n    {\n      \"description\": \"用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"V^{{min}}_{{p}} \\\\leq V^{{level}}_{{u}} \\\\leq V^{{max}}_{{p}}, \\\\quad \\\\forall u \\\\in \\\\mathcal{{U}}, p \\\\in \\\\mathcal{{P}} \\\\text{{ (其中 }} V^{{min}}_{{p}}, V^{{max}}_{{p}} \\\\text{{ 为套餐}}p\\\\text{{的电压上下限)}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.8条明确规定\"零售套餐中针对购买该套餐的零售用户的电压等级限制，多个电压等级的用户的电压等级按最高电压等级计算\"，数学表达式正确表达了用户电压等级须在套餐规定范围内的约束，与规则一致。\"\n    },\n    {\n      \"description\": \"用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"Q^{{min}}_{{p}} \\\\leq \\\\bar{{Q}}^{{hist}}_{{u}} \\\\leq Q^{{max}}_{{p}}, \\\\quad \\\\forall u \\\\in \\\\mathcal{{U}}, p \\\\in \\\\mathcal{{P}} \\\\text{{ (其中 }} Q^{{min}}_{{p}}, Q^{{max}}_{{p}} \\\\text{{ 为套餐}}p\\\\text{{的电量约束)}}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.4.7条规定\"要求用户上一年度月均电量（无该数据时，采用上月结算电量）应介于月均电量最大/小约束之间\"，即历史月均电量存在数据缺失时需回退使用上月结算电量。数学表达式中 $\\\\bar{Q}^{hist}_{u}$ 仅代表上一年度月均电量，未体现规则要求的数据缺失时采用上月结算电量的备用取值逻辑，表达不完整。\"\n    },\n    {\n      \"description\": \"零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"\\\\max\\\\left(1, M^{{\\\\min}}_{{p}}\\\\right) \\\\leq \\\\sum_{{m \\\\in \\\\mathcal{{M}}}} x^{{sign}}_{{s,u,p,m}} \\\\leq \\\\min\\\\left(12, M^{{\\\\max}}_{{p}}\\\\right), \\\\quad \\\\forall s, u, p\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.1.2条规定\"零售合约签订的周期不低于1个月，不超过1年\"，第7.4.6条规定套餐对购买周期设有最大/小月份数限制，\"零售用户购买套餐时，交易标的时间应大于等于该最小可购买月份，小于等于最大购买月份\"。数学表达式综合了两层约束，通过max和min取两者中更严格的边界，与规则一致。\"\n    },\n    {\n      \"description\": \"组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量\",\n      \"type\": \"等式\",\n      \"math_expression\": \"Q^{{contract}}_{{u,m,t}} = 0, \\\\quad \\\\forall u \\\\in \\\\mathcal{{U}}, m \\\\in \\\\mathcal{{M}}, t \\\\in \\\\mathcal{{T}} \\\\text{{ (当选择组合套餐时)}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.3条第(4)款明确规定\"电力零售市场运营初期，选用组合价格模式的零售套餐，暂不可约定电量\"，数学表达式将选择组合套餐时约定电量强制置零，与规则一致。\"\n    },\n    {\n      \"description\": \"约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"\\\\sum_{{t \\\\in \\\\mathcal{{T}}}} Q^{{contract}}_{{u,m,t}} \\\\leq C^{{trans}}_{{u}} \\\\times 24 \\\\times D_{{m}}, \\\\quad \\\\forall u, m \\\\text{{ (其中 }} D_{{m}} \\\\text{{ 为月份}}m\\\\text{{的天数)}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.2.1条明确规定\"标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数\"，数学表达式与规则完全一致。\"\n    },\n    {\n      \"description\": \"违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"P^{{penalty}} \\\\leq 30 \\\\text{{ 元/MWh}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.12条第1)款明确规定\"双方可在零售套餐中约定违约金标准，上限不超30元/兆瓦时\"，数学表达式与规则一致。\"\n    },\n    {\n      \"description\": \"综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"P^{{energy}} \\\\leq 50 \\\\text{{ 元/MWh}} \\\\quad \\\\text{{(其中 }} P^{{energy}} \\\\text{{ 为综合能源溢价)}}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.4.4条明确规定\"售电公司和零售用户存在综合能源服务合同的，可约定综合能源溢价，标准上限暂定为50元/兆瓦时\"，数学表达式与规则一致。\"\n    }\n  ],\n  \"implicit_constraints\": []\n}\n```",
+        "implicit_constraints": "```json\n{\n  \"explicit_constraints\": [],\n  \"implicit_constraints\": [\n    {\n      \"description\": \"电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量\",\n      \"type\": \"等式\",\n      \"math_expression\": \"Q^{settle}_{s,m} = \\\\sum_{u \\\\in \\\\mathcal{U}} Q^{actual}_{u,m} \\\\cdot x^{sign}_{s,u,m}, \\\\quad \\\\forall s \\\\in \\\\mathcal{S}, m \\\\in \\\\mathcal{M}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.6.3.2条明确规定\"售电公司月度结算电量 = Σ代理零售用户月度市场化实际用电量\"，数学表达式通过签约状态变量x^{sign}_{s,u,m}对售电公司s在月份m所代理的零售用户用电量求和，与规则描述一致。\"\n    },\n    {\n      \"description\": \"调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差\",\n      \"type\": \"等式\",\n      \"math_expression\": \"Q^{balance}_{s,m} = \\\\sum_{u \\\\in \\\\mathcal{U}} Q^{actual}_{u,m} \\\\cdot x^{sign}_{s,u,m} - \\\\sum_{u \\\\in \\\\mathcal{U}} \\\\sum_{t \\\\in \\\\mathcal{T}} Q^{actual}_{u,m,t} \\\\cdot x^{sign}_{s,u,m}, \\\\quad \\\\forall s, m\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.6.3.2条规定\"售电公司月度调平电量 = Σ代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差\"，数学表达式准确反映了月度总量与分时累计量之差的计算逻辑，与规则一致。\"\n    },\n    {\n      \"description\": \"非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"Q^{contract}_{u,m,t}, Q^{actual}_{u,m,t}, Q^{LT}_{s,m,t}, Q^{DA}_{s,m,t}, Q^{balance}_{s,m} \\\\geq 0, \\\\quad \\\\forall s, u, m, t\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第9.4条规定\"主表扣减定量结果小于零时按零计算\"，即部分电量可能在中间计算环节出现负值但结果取零，表明调平电量Q^{balance}_{s,m}在规则中并非天然非负（调平电量为月度总量与分时累计之差，可正可负）。将调平电量纳入非负约束与规则实际情况不完全一致。\"\n    },\n    {\n      \"description\": \"价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"P^{retail}_{s,u,m,t} = P^{base}_{u,m,t} + \\\\rho^{up}_{u} \\\\cdot \\\\max(\\\\Delta P_{m,t}, 0) + \\\\rho^{down}_{u} \\\\cdot \\\\min(\\\\Delta P_{m,t}, 0) \\\\quad \\\\text{(其中 } \\\\Delta P_{m,t} = P^{float}_{m,t} - P^{base}_{m,t}\\\\text{)}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第9.7.2条规定组合套餐差价基于电费（C_基准、C_浮动）而非电价直接比较，公式为P_{组合套餐差价} = (C_{浮动} - C_{基准}) / Q_{实际} × K_{向上/向下}，即差价是由两个套餐在同一实际用电量下计算的综合电费之差除以实际用电量再乘以系数得到，而非直接对分时电价差值取max/min后乘以系数。该数学表达式简化了规则中基于电费计算的逻辑，与规则表述不完全一致。\"\n    },\n    {\n      \"description\": \"偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)\",\n      \"type\": \"等式\",\n      \"math_expression\": \"Q^{dev+}_{u,m,t} = \\\\max(Q^{actual}_{u,m,t} - Q^{contract}_{u,m,t}(1+\\\\delta^{+}_{u}), 0), \\\\quad Q^{dev-}_{u,m,t} = \\\\max(Q^{contract}_{u,m,t}(1-\\\\delta^{-}_{u}) - Q^{actual}_{u,m,t}, 0)\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第9.7.1条明确规定：Q_{i约定下限} = Q_{i约定} × (1 - λ_{负偏差免除比例})，Q_{i约定上限} = Q_{i约定} × (1 + λ_{正偏差免除比例})，在实际用电量低于下限时产生负偏差，高于上限时产生正偏差，在上下限区间内偏差为零。数学表达式与规则定义的三种情形完全对应。\"\n    },\n    {\n      \"description\": \"交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时\",\n      \"type\": \"不等式\",\n      \"math_expression\": \"x^{sign}_{s,u,m} \\\\leq x^{lock}_{s,u,m-1}, \\\\quad \\\\forall s, u, m \\\\geq 2 \\\\text{ (其中 } x^{lock} \\\\text{ 表示上月锁定状态，或时间逻辑约束：签约时间} \\\\leq \\\\text{标的月前月最后一日)}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则第7.1.2条规定\"交易标的月零售交易原则上应在上月完成\"及\"零售合约变更截止时间为上月最后一日24时\"，但该约束实质上是对交易平台操作时间窗口的限制，属于时序管理约束，并非一个可以用签约状态变量相互依赖来完整表达的数学不等式。x^{sign}_{s,u,m} \\\\leq x^{lock}_{s,u,m-1}的表述引入了未在规则中定义的\"上月锁定状态\"概念，数学表达形式与规则原意存在偏差。\"\n    },\n    {\n      \"description\": \"单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买\",\n      \"type\": \"等式\",\n      \"math_expression\": \"\\\\sum_{s \\\\in \\\\mathcal{S}} x^{sign}_{s,u,m} \\\\leq 1, \\\\quad \\\\forall u \\\\in \\\\mathcal{U}, m \\\\in \\\\mathcal{M}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则第7.1.1条明确规定\"在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系\"，数学表达式用Σx^{sign}_{s,u,m} ≤ 1约束同一用户在同一月份最多与一家售电公司签约，与规则描述一致。\"\n    }\n  ]\n}\n```"
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{u \\in \\mathcal{U}} \\sum_{m \\in \\mathcal{M}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} \\leq \\min(Q^{asset}_{s}, Q^{guarantee}_{s}), \\quad \\forall s \\in \\mathcal{S}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.1.4明确规定售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]",
+                    "type": "不等式",
+                    "math_expression": "-0.12 \\cdot P^{coal} \\leq \\Delta P^{retail}_{s,u,m,t} \\leq 0.12 \\cdot P^{coal}, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.4明确规定价差值为固定值，上下限为燃煤基准电价的±12%，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq P^{dev}_{u} \\leq 5 \\text{ 元/MWh}, \\quad \\forall u \\in \\mathcal{U}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.2.3(3)明确规定偏差电量价格参数采用固定价格值，偏差电量价格参考范围为0-5元/兆瓦时，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐",
+                    "type": "等式",
+                    "math_expression": "\\mathbb{I}(V^{level}_{u} \\geq 35) \\cdot (1 - z^{time}_{u}) = 0, \\quad \\forall u \\in \\mathcal{U} \\text{ (其中 } z^{time}_{u}=1 \\text{ 表示选择分时套餐，} \\mathbb{I} \\text{ 为指示函数)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.1.5明确规定除国家规定的不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户须选择带有分时段属性的零售套餐，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算",
+                    "type": "不等式",
+                    "math_expression": "V^{min}_{p} \\leq V^{level}_{u} \\leq V^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } V^{min}_{p}, V^{max}_{p} \\text{ 为套餐}p\\text{的电压上下限)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.8明确规定零售套餐中针对购买该套餐的零售用户的电压等级限制，多个电压等级的用户的电压等级按最高电压等级计算，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间",
+                    "type": "不等式",
+                    "math_expression": "Q^{min}_{p} \\leq \\bar{Q}^{hist}_{u} \\leq Q^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } Q^{min}_{p}, Q^{max}_{p} \\text{ 为套餐}p\\text{的电量约束)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.7明确规定零售套餐中针对购买该套餐的零售用户上一年度月均电量进行限制的约束，要求用户上一年度月均电量应介于月均电量最大/小约束之间，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）",
+                    "type": "不等式",
+                    "math_expression": "\\max\\left(1, M^{\\min}_{p}\\right) \\leq \\sum_{m \\in \\mathcal{M}} x^{sign}_{s,u,p,m} \\leq \\min\\left(12, M^{\\max}_{p}\\right), \\quad \\forall s, u, p",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.1.2规定零售合约签订的周期不低于1个月，不超过1年；规则7.4.6规定零售用户购买套餐时，交易标的时间应大于等于该最小可购买月份，小于等于最大购买月份。数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量",
+                    "type": "等式",
+                    "math_expression": "Q^{contract}_{u,m,t} = 0, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}, t \\in \\mathcal{T} \\text{ (当选择组合套餐时)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.3(4)明确规定电力零售市场运营初期，选用组合价格模式的零售套餐，暂不可约定电量，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} Q^{contract}_{u,m,t} \\leq C^{trans}_{u} \\times 24 \\times D_{m}, \\quad \\forall u, m \\text{ (其中 } D_{m} \\text{ 为月份}m\\text{的天数)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.2.1明确规定标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{penalty} \\leq 30 \\text{ 元/MWh}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.12(1)明确规定双方可在零售套餐中约定违约金标准，上限不超30元/兆瓦时，数学表达式正确表达了这一约束。"
+                },
+                {
+                    "description": "综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{energy} \\leq 50 \\text{ 元/MWh} \\quad \\text{(其中 } P^{energy} \\text{ 为综合能源溢价)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.4明确规定售电公司和零售用户存在综合能源服务合同的，合同约定综合能源溢价标准上限暂定为50元/兆瓦时，数学表达式正确表达了这一约束。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量",
+                    "type": "等式",
+                    "math_expression": "Q^{settle}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s \\in \\mathcal{S}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "依据细则9.4和9.6.3.2条款，售电公司月度结算电量等于其代理零售用户月度市场化实际用电量之和，数学表达式准确反映了该汇总逻辑。"
+                },
+                {
+                    "description": "调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差",
+                    "type": "等式",
+                    "math_expression": "Q^{balance}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} - \\sum_{u \\in \\mathcal{U}} \\sum_{t \\in \\mathcal{T}} Q^{actual}_{u,m,t} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s, m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "依据细则9.6.3.2条款，售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差，数学表达式准确反映了该计算公式。"
+                },
+                {
+                    "description": "非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负",
+                    "type": "不等式",
+                    "math_expression": "Q^{contract}_{u,m,t}, Q^{actual}_{u,m,t}, Q^{LT}_{s,m,t}, Q^{DA}_{s,m,t}, Q^{balance}_{s,m} \\geq 0, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "依据电力市场基本常识及细则中对电量参数的定义，各项电量（如实际用电量、约定电量、市场交易电量等）作为物理量和结算量应为非负值，该隐式约束合理且符合实际业务逻辑。"
+                },
+                {
+                    "description": "价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定",
+                    "type": "不等式",
+                    "math_expression": "P^{retail}_{s,u,m,t} = P^{base}_{u,m,t} + \\rho^{up}_{u} \\cdot \\max(\\Delta P_{m,t}, 0) + \\rho^{down}_{u} \\cdot \\min(\\Delta P_{m,t}, 0) \\quad \\text{(其中 } \\Delta P_{m,t} = P^{float}_{m,t} - P^{base}_{m,t}\\text{)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "依据细则7.4.3和9.7.2条款，组合价格套餐中，当浮动套餐电价高于基准套餐时，用户按向上承担比例系数承担差值；低于时按向下分成比例系数分享差值。数学表达式通过max和min函数准确表达了这一分段计算逻辑。"
+                },
+                {
+                    "description": "偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)",
+                    "type": "等式",
+                    "math_expression": "Q^{dev+}_{u,m,t} = \\max(Q^{actual}_{u,m,t} - Q^{contract}_{u,m,t}(1+\\delta^{+}_{u}), 0), \\quad Q^{dev-}_{u,m,t} = \\max(Q^{contract}_{u,m,t}(1-\\delta^{-}_{u}) - Q^{actual}_{u,m,t}, 0)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "依据细则9.7.1中关于分时且约定电量套餐的偏差电费计算原则，正负偏差电量分别在超出约定电量上限和低于约定电量下限时产生，数学表达式准确反映了免除比例和偏差电量的计算逻辑。"
+                },
+                {
+                    "description": "交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时",
+                    "type": "不等式",
+                    "math_expression": "x^{sign}_{s,u,m} \\leq x^{lock}_{s,u,m-1}, \\quad \\forall s, u, m \\geq 2 \\text{ (其中 } x^{lock} \\text{ 表示上月锁定状态，或时间逻辑约束：签约时间} \\leq \\text{标的月前月最后一日)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "依据细则7.1.2条款，零售交易的最小签约与交割周期为自然月，且标的月零售合约变更截止时间为上月最后一日24时，数学表达式通过时间锁定状态准确反映了该时序要求。"
+                },
+                {
+                    "description": "单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买",
+                    "type": "等式",
+                    "math_expression": "\\sum_{s \\in \\mathcal{S}} x^{sign}_{s,u,m} \\leq 1, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "依据细则7.1.1条款，在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，数学表达式中求和小于等于1准确反映了该唯一性约束。"
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{u \\in \\mathcal{U}} \\sum_{m \\in \\mathcal{M}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} \\leq \\min(Q^{asset}_{s}, Q^{guarantee}_{s}), \\quad \\forall s \\in \\mathcal{S}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第7.1.4条仅明确“售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额”，说明约束对象是售电公司可售电量上限，但未明确应以“零售用户实际用电量”乘签约变量作为事前约束口径。实际用电量属于结算后结果，难以作为交易阶段优化约束；更合理的应是签约电量、可售规模或套餐销量口径。因此“同时满足两类限额”的规则含义基本符合，但数学表达式中的左端量选择不严谨，故判为不完全符合。"
+                },
+                {
+                    "description": "零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]",
+                    "type": "不等式",
+                    "math_expression": "-0.12 \\cdot P^{coal} \\leq \\Delta P^{retail}_{s,u,m,t} \\leq 0.12 \\cdot P^{coal}, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第7.4.4条明确“零售套餐中价格值均为浮动值，并配置价差值。价差值为固定值，上下限为燃煤基准电价×(±12%)，且无需分时设置。”该约束抓住了价差值上下限这一核心内容，但表达式将价差值索引到时段t，等同于分时设置价差，和“无需分时设置”不一致；同时规则强调的是固定值，而表达式未体现其对月/套餐固定不变特性。因此仅部分符合。"
+                },
+                {
+                    "description": "偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq P^{dev}_{u} \\leq 5 \\text{ 元/MWh}, \\quad \\forall u \\in \\mathcal{U}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第7.4.2.3（3）明确“偏差电量价格参数采用固定价格值，偏差电量价格参考范围为0-5元/兆瓦时，售电公司与零售用户自行配置正负偏差免除比例。”该表达式正确体现了0到5元/MWh的范围，但偏差电价在规则中是套餐/时段层面的参数，特别在9.7.1分时且约定电量套餐中写作P_{i,偏差}，并非单纯按用户统一一个P^{dev}_u。数学表达过于简化，未反映分时或套餐维度，因此不完全符合。"
+                },
+                {
+                    "description": "分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐",
+                    "type": "等式",
+                    "math_expression": "\\mathbb{I}(V^{level}_{u} \\geq 35) \\cdot (1 - z^{time}_{u}) = 0, \\quad \\forall u \\in \\mathcal{U} \\text{ (其中 } z^{time}_{u}=1 \\text{ 表示选择分时套餐，} \\mathbb{I} \\text{ 为指示函数)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第7.1.5（1）明确适用对象为“除国家规定的不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户”。该公式只判断了电压等级是否大于等于35千伏，并未体现“参与现货市场”这一前提，也未排除“国家规定不执行峰谷电价的用户”这一例外条件。因此约束方向基本正确，但条件不完整。"
+                },
+                {
+                    "description": "用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算",
+                    "type": "不等式",
+                    "math_expression": "V^{min}_{p} \\leq V^{level}_{u} \\leq V^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } V^{min}_{p}, V^{max}_{p} \\text{ 为套餐}p\\text{的电压上下限)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第7.4.8条规定用户购买套餐时需满足套餐设置的用户电压等级范围，多个电压等级按最高电压等级计算。该表达式与规则主旨一致，但写成“对所有用户u和所有套餐p都必须满足”，会错误地要求用户同时满足全部套餐的电压约束。应只对用户实际选择或购买的套餐生效，如与购买变量联动。因此数学适用域不正确。"
+                },
+                {
+                    "description": "用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间",
+                    "type": "不等式",
+                    "math_expression": "Q^{min}_{p} \\leq \\bar{Q}^{hist}_{u} \\leq Q^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } Q^{min}_{p}, Q^{max}_{p} \\text{ 为套餐}p\\text{的电量约束)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第7.4.7条明确“即要求用户上一年度月均电量（无该数据时，采用上月结算电量，下同）应介于月均电量最大/小约束之间。”该公式体现了区间约束，但未反映“无该数据时采用上月结算电量”的替代口径；同时同样存在适用于所有套餐而非仅适用于已购买套餐的问题。因此仅部分符合。"
+                },
+                {
+                    "description": "零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）",
+                    "type": "不等式",
+                    "math_expression": "\\max\\left(1, M^{\\min}_{p}\\right) \\leq \\sum_{m \\in \\mathcal{M}} x^{sign}_{s,u,p,m} \\leq \\min\\left(12, M^{\\max}_{p}\\right), \\quad \\forall s, u, p",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.6条规定交易标的时间应大于等于最小可购买月份、小于等于最大购买月份；第7.1.2条进一步规定零售合约签订周期不低于1个月、不超过1年。该式将套餐自定义购买月份约束与总体1到12个月的合同周期约束合并表达，逻辑与规则一致。"
+                },
+                {
+                    "description": "组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量",
+                    "type": "等式",
+                    "math_expression": "Q^{contract}_{u,m,t} = 0, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}, t \\in \\mathcal{T} \\text{ (当选择组合套餐时)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.3（4）明确规定“电力零售市场运营初期，选用组合价格模式的零售套餐，暂不可约定电量。”该表达式在选择组合套餐条件下令约定电量为0，准确反映了规则要求。"
+                },
+                {
+                    "description": "约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} Q^{contract}_{u,m,t} \\leq C^{trans}_{u} \\times 24 \\times D_{m}, \\quad \\forall u, m \\text{ (其中 } D_{m} \\text{ 为月份}m\\text{的天数)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.2.1条明确“标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数”。该式与规则文字完全一致，数学表达正确。"
+                },
+                {
+                    "description": "违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{penalty} \\leq 30 \\text{ 元/MWh}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.12（1）规定“双方可在零售套餐中约定违约金标准，上限不超30元/兆瓦时。”该约束直接对应规则上限要求，表达正确。"
+                },
+                {
+                    "description": "综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{energy} \\leq 50 \\text{ 元/MWh} \\quad \\text{(其中 } P^{energy} \\text{ 为综合能源溢价)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.4条规定“售电公司和零售用户存在综合能源服务合同的，可…约定综合能源溢价，标准上限暂定为50元/兆瓦时”。该约束正确体现了上限要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量",
+                    "type": "等式",
+                    "math_expression": "Q^{settle}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s \\in \\mathcal{S}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本9.6.3.2明确规定“售电公司月度结算电量 = Σ代理零售用户月度市场化实际用电量”，且9.4也明确“售电公司以其代理零售用户市场化实际用电量之和，作为其市场化结算电量”。该数学表达式用签约指示变量筛选代理关系，与规则一致。"
+                },
+                {
+                    "description": "调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差",
+                    "type": "等式",
+                    "math_expression": "Q^{balance}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} - \\sum_{u \\in \\mathcal{U}} \\sum_{t \\in \\mathcal{T}} Q^{actual}_{u,m,t} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s, m",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本9.6.3.2明确规定“售电公司月度调平电量=Σ代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差”。该式虽然体现了“月度量减分时累计量”的结构，但式中的Q^{actual}_{u,m}未明确包含线、变损电量，而规则对此有明确要求；若Q^{actual}_{u,m}仅表示月度市场化实际用电量，则表达不完整，因此只能判定为不完全符合。"
+                },
+                {
+                    "description": "非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负",
+                    "type": "不等式",
+                    "math_expression": "Q^{contract}_{u,m,t}, Q^{actual}_{u,m,t}, Q^{LT}_{s,m,t}, Q^{DA}_{s,m,t}, Q^{balance}_{s,m} \\geq 0, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本可支持约定电量、实际用电量、偏差电量等物理电量非负，但“调平电量”依据9.6.3.2定义为“月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差”，规则并未要求该差值恒非负，其可能取负值。将Q^{balance}_{s,m}强行设为非负会缩窄规则允许的取值范围，因此该约束不完全符合。"
+                },
+                {
+                    "description": "价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定",
+                    "type": "不等式",
+                    "math_expression": "P^{retail}_{s,u,m,t} = P^{base}_{u,m,t} + \\rho^{up}_{u} \\cdot \\max(\\Delta P_{m,t}, 0) + \\rho^{down}_{u} \\cdot \\min(\\Delta P_{m,t}, 0) \\quad \\text{(其中 } \\Delta P_{m,t} = P^{float}_{m,t} - P^{base}_{m,t}\\text{)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本9.7.2规定组合价格套餐差价应按“电能量电费差/实际电量”计算，即基于C_{浮动}与C_{基准}比较后形成P_{组合套餐差价}，再得到结算价格；分时基准套餐时还需按C_{i电能(组合)}、C_{调平}及偏差电费规则结算。该式仅用时段价格差ΔP直接构造零售价格，未体现规则要求的以综合电费比较和总实际电量为基础的计算逻辑，也未体现偏差与调平处理，因此不完全符合。"
+                },
+                {
+                    "description": "偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)",
+                    "type": "等式",
+                    "math_expression": "Q^{dev+}_{u,m,t} = \\max(Q^{actual}_{u,m,t} - Q^{contract}_{u,m,t}(1+\\delta^{+}_{u}), 0), \\quad Q^{dev-}_{u,m,t} = \\max(Q^{contract}_{u,m,t}(1-\\delta^{-}_{u}) - Q^{actual}_{u,m,t}, 0)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本9.7.1（3）明确给出Q_{i约定上限}=Q_{i约定}(1+λ_{正偏差免除比例})、Q_{i约定下限}=Q_{i约定}(1-λ_{负偏差免除比例})，并按实际电量高于上限或低于下限时分别产生偏差电量。该表达式准确刻画了正、负偏差电量的形成逻辑，与规则一致。"
+                },
+                {
+                    "description": "交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时",
+                    "type": "不等式",
+                    "math_expression": "x^{sign}_{s,u,m} \\leq x^{lock}_{s,u,m-1}, \\quad \\forall s, u, m \\geq 2 \\text{ (其中 } x^{lock} \\text{ 表示上月锁定状态，或时间逻辑约束：签约时间} \\leq \\text{标的月前月最后一日)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.1.2规定：最小签约与交割周期为自然月；标的月零售交易原则上应在上月完成；变更截止时间为上月最后一日24时。该约束的文字说明与规则一致，但给出的数学式x^{sign}_{s,u,m} ≤ x^{lock}_{s,u,m-1}并不能准确表达“签约截止时间”“变更截止时间”等时间边界，仅是引入了一个未在规则中定义的锁定状态变量，表达不充分，因此不完全符合。"
+                },
+                {
+                    "description": "单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买",
+                    "type": "等式",
+                    "math_expression": "\\sum_{s \\in \\mathcal{S}} x^{sign}_{s,u,m} \\leq 1, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.1.1明确“零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买”。该不等式能表达“至多一家”，但不能保证在用户为零售用户且参与零售交易时“必须且仅能有一家”以及“全部市场化用电量均通过该售电公司购买”的完整要求；更严格地通常应结合身份变量或购电分配变量表达。因此该约束仅部分覆盖规则要求，不完全符合。"
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{u \\in \\mathcal{{U}}}} \\sum_{{m \\in \\mathcal{{M}}}} Q^{{actual}}_{{u,m}} \\cdot x^{{sign}}_{{s,u,m}} \\leq \\min(Q^{{asset}}_{{s}}, Q^{{guarantee}}_{{s}}), \\quad \\forall s \\in \\mathcal{{S}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.1.4节规定'售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额'，但未明确说明'同时满足'意味着取最小值。数学表达式使用最小值函数，逻辑上合理，但规则文本未明确指定为取最小值，可能存在其他解释（如必须同时满足两个独立约束）。因此，数学表达式不完全符合规则文本的明确表述。"
+                },
+                {
+                    "description": "零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]",
+                    "type": "不等式",
+                    "math_expression": "-0.12 \\cdot P^{{coal}} \\leq \\Delta P^{{retail}}_{{s,u,m,t}} \\leq 0.12 \\cdot P^{{coal}}, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.4节明确规定'价差值为固定值，上下限为燃煤基准电价 × (±12%)'。数学表达式正确反映了这一约束。"
+                },
+                {
+                    "description": "偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq P^{{dev}}_{{u}} \\leq 5 \\text{{ 元/MWh}}, \\quad \\forall u \\in \\mathcal{{U}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.2.3节规定'偏差电量价格参数采用固定价格值，偏差电量价格参考范围为0-5元/兆瓦时'。数学表达式正确反映了这一约束。"
+                },
+                {
+                    "description": "分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐",
+                    "type": "等式",
+                    "math_expression": "\\mathbb{{I}}(V^{{level}}_{{u}} \\geq 35) \\cdot (1 - z^{{time}}_{{u}}) = 0, \\quad \\forall u \\in \\mathcal{{U}} \\text{{ (其中 }} z^{{time}}_{{u}}=1 \\text{{ 表示选择分时套餐，}} \\mathbb{{I}} \\text{{ 为指示函数)}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.1.5节规定'参与现货市场的35千伏及以上电压等级零售用户（多电压等级经营主体按最高电压等级）须选择带有分时段属性的零售套餐'，但前提是'除国家规定的不执行峰谷电价的用户外'。数学表达式未排除国家规定不执行峰谷电价的用户，因此不完全符合规则文本。"
+                },
+                {
+                    "description": "用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算",
+                    "type": "不等式",
+                    "math_expression": "V^{{min}}_{{p}} \\leq V^{{level}}_{{u}} \\leq V^{{max}}_{{p}}, \\quad \\forall u \\in \\mathcal{{U}}, p \\in \\mathcal{{P}} \\text{{ (其中 }} V^{{min}}_{{p}}, V^{{max}}_{{p}} \\text{{ 为套餐}}p\\text{{的电压上下限)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.8节规定'用户电压等级范围指零售套餐中针对购买该套餐的零售用户的电压等级限制。多个电压等级的用户的电压等级按最高电压等级计算'。数学表达式正确反映了这一约束。"
+                },
+                {
+                    "description": "用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间",
+                    "type": "不等式",
+                    "math_expression": "Q^{{min}}_{{p}} \\leq \\bar{{Q}}^{{hist}}_{{u}} \\leq Q^{{max}}_{{p}}, \\quad \\forall u \\in \\mathcal{{U}}, p \\in \\mathcal{{P}} \\text{{ (其中 }} Q^{{min}}_{{p}}, Q^{{max}}_{{p}} \\text{{ 为套餐}}p\\text{{的电量约束)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.7节规定'用户月均电量最大/小约束指零售套餐中，针对购买该套餐的零售用户上一年度月均电量进行限制的约束。即要求用户上一年度月均电量（无该数据时，采用上月结算电量，下同）应介于月均电量最大/小约束之间'。数学表达式正确反映了这一约束。"
+                },
+                {
+                    "description": "零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）",
+                    "type": "不等式",
+                    "math_expression": "\\max\\left(1, M^{{\\min}}_{{p}}\\right) \\leq \\sum_{{m \\in \\mathcal{{M}}}} x^{{sign}}_{{s,u,p,m}} \\leq \\min\\left(12, M^{{\\max}}_{{p}}\\right), \\quad \\forall s, u, p",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.1.2节规定'零售合约签订的周期不低于1个月，不超过1年'，7.4.6节规定'零售用户购买套餐时，交易标的时间应大于等于该最小可购买月份，小于等于最大购买月份'。数学表达式将两者合并，但使用max和min函数可能不准确。例如，若套餐最小可购买月份为0（允许购买1个月），则max(1,0)=1，符合；但若套餐最大可购买月份为13，则min(12,13)=12，符合。然而，规则未明确说明套餐最大可购买月份不能超过12个月，但零售合约周期本身不超过1年（12个月），因此套餐最大可购买月份应≤12。表达式逻辑基本正确，但表述可能不够精确，且未明确考虑合约周期是连续月份。"
+                },
+                {
+                    "description": "组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量",
+                    "type": "等式",
+                    "math_expression": "Q^{{contract}}_{{u,m,t}} = 0, \\quad \\forall u \\in \\mathcal{{U}}, m \\in \\mathcal{{M}}, t \\in \\mathcal{{T}} \\text{{ (当选择组合套餐时)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.3节规定'电力零售市场运营初期，选用组合价格模式的零售套餐，暂不可约定电量'。数学表达式正确反映了这一约束。"
+                },
+                {
+                    "description": "约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{t \\in \\mathcal{{T}}}} Q^{{contract}}_{{u,m,t}} \\leq C^{{trans}}_{{u}} \\times 24 \\times D_{{m}}, \\quad \\forall u, m \\text{{ (其中 }} D_{{m}} \\text{{ 为月份}}m\\text{{的天数)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.2.1节规定'标的月约定总电量不得超过零售用户变压器合同容量 × 24 × 标的月日历天数'。数学表达式正确反映了这一约束。"
+                },
+                {
+                    "description": "违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{{penalty}} \\leq 30 \\text{{ 元/MWh}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.12节规定'双方可在零售套餐中约定违约金标准，上限不超30元/兆瓦时'。数学表达式正确反映了这一约束。"
+                },
+                {
+                    "description": "综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{{energy}} \\leq 50 \\text{{ 元/MWh}} \\quad \\text{{(其中 }} P^{{energy}} \\text{{ 为综合能源溢价)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4.4节规定'售电公司和零售用户存在综合能源服务合同的，可在电力交易平台提交相关凭证、合同约定综合能源溢价，标准上限暂定为50元/兆瓦时'。数学表达式正确反映了这一约束。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量",
+                    "type": "等式",
+                    "math_expression": "Q^{settle}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s \\in \\mathcal{S}, m \\in \\mathcal{M}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本9.4节明确：'售电公司以其代理零售用户市场化实际用电量之和，作为其市场化结算电量。' 该数学表达式正确反映了此定义，但变量定义（如x^{sign}_{s,u,m}）在规则中未明确，且规则未要求乘以签约关系变量。表达式在逻辑上正确，但变量表示不完全符合规则文本的明确表述。"
+                },
+                {
+                    "description": "调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差",
+                    "type": "等式",
+                    "math_expression": "Q^{balance}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} - \\sum_{u \\in \\mathcal{U}} \\sum_{t \\in \\mathcal{T}} Q^{actual}_{u,m,t} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s, m",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本9.7.1节定义调平电量为'零售用户月度市场化用电量（包括线、变损电量）与累计分时实际用电量之差'，并对售电公司定义为'售电公司月度调平电量 = Σ代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差'。该表达式试图对售电公司求和，但数学表达式中两个求和项都乘以了签约关系变量x^{sign}_{s,u,m}，这可能导致重复计算或逻辑错误，因为x^{sign}_{s,u,m}可能为0或1，但规则是直接对代理用户求和。表达式未清晰体现'累计分时实际用电量'是分时电量之和，且变量定义不完全符合规则。"
+                },
+                {
+                    "description": "非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负",
+                    "type": "不等式",
+                    "math_expression": "Q^{contract}_{u,m,t}, Q^{actual}_{u,m,t}, Q^{LT}_{s,m,t}, Q^{DA}_{s,m,t}, Q^{balance}_{s,m} \\geq 0, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本虽未明确写出'非负'二字，但根据物理意义和上下文（如电量、价格等），电量应为非负值。该约束是合理的隐式约束，符合市场实际。"
+                },
+                {
+                    "description": "价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定",
+                    "type": "不等式",
+                    "math_expression": "P^{retail}_{s,u,m,t} = P^{base}_{u,m,t} + \\rho^{up}_{u} \\cdot \\max(\\Delta P_{m,t}, 0) + \\rho^{down}_{u} \\cdot \\min(\\Delta P_{m,t}, 0) \\quad \\text{(其中 } \\Delta P_{m,t} = P^{float}_{m,t} - P^{base}_{m,t}\\text{)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.4.3节定义了组合价格套餐的计算原则，包括用户向上承担比例系数和用户向下分成比例系数。该表达式试图用max和min函数以及系数来模拟，但规则中明确是'用户在基准套餐综合电价基础上承担高出部分综合电价差值的权重系数'和'用户在基准套餐综合电价基础上分享低于综合电价差值部分的权重系数'，且计算是基于综合电价（即总电费除以总电量）的差值，而非直接对分时电价差值应用系数。表达式未体现综合电价的计算，且变量下标和定义与规则不完全一致。"
+                },
+                {
+                    "description": "偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)",
+                    "type": "等式",
+                    "math_expression": "Q^{dev+}_{u,m,t} = \\max(Q^{actual}_{u,m,t} - Q^{contract}_{u,m,t}(1+\\delta^{+}_{u}), 0), \\quad Q^{dev-}_{u,m,t} = \\max(Q^{contract}_{u,m,t}(1-\\delta^{-}_{u}) - Q^{actual}_{u,m,t}, 0)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本9.7.1节定义了偏差电量的计算，包括约定电量上下限和正负偏差免除比例。该数学表达式准确反映了规则中的定义：当实际用电量超过约定电量上限时产生正偏差，低于约定电量下限时产生负偏差，且偏差电量非负。"
+                },
+                {
+                    "description": "交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时",
+                    "type": "不等式",
+                    "math_expression": "x^{sign}_{s,u,m} \\leq x^{lock}_{s,u,m-1}, \\quad \\forall s, u, m \\geq 2 \\text{ (其中 } x^{lock} \\text{ 表示上月锁定状态，或时间逻辑约束：签约时间} \\leq \\text{标的月前月最后一日)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.1.2节规定了零售交易的时间要求，包括最小签约周期、交易截止时间等。该表达式试图用数学不等式表示时序逻辑，但变量x^{lock}在规则中未定义，且规则并未明确要求签约状态必须依赖于上月锁定状态。表达式不完全符合规则文本的明确描述，规则更多是时间节点规定而非严格的数学状态转移约束。"
+                },
+                {
+                    "description": "单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买",
+                    "type": "等式",
+                    "math_expression": "\\sum_{s \\in \\mathcal{S}} x^{sign}_{s,u,m} \\leq 1, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.1节明确规定：'在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买。' 该数学表达式用求和小于等于1来约束每个用户每月最多与一家售电公司签约，完全符合规则要求。"
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{u \\in \\mathcal{{U}}}} \\sum_{{m \\in \\mathcal{{M}}}} Q^{{actual}}_{{u,m}} \\cdot x^{{sign}}_{{s,u,m}} \\leq \\min(Q^{{asset}}_{{s}}, Q^{{guarantee}}_{{s}}), \\quad \\forall s \\in \\mathcal{{S}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.1.4条规定，售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额，数学表达式正确。"
+                },
+                {
+                    "description": "零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]",
+                    "type": "不等式",
+                    "math_expression": "-0.12 \\cdot P^{{coal}} \\leq \\Delta P^{{retail}}_{{s,u,m,t}} \\leq 0.12 \\cdot P^{{coal}}, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.4条规定，零售套餐中价差值为固定值，上下限为燃煤基准电价×(±12%)，数学表达式正确。"
+                },
+                {
+                    "description": "偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq P^{{dev}}_{{u}} \\leq 5 \\text{{ 元/MWh}}, \\quad \\forall u \\in \\mathcal{{U}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.2.3条规定，偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，数学表达式正确。"
+                },
+                {
+                    "description": "分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐",
+                    "type": "等式",
+                    "math_expression": "\\mathbb{{I}}(V^{{level}}_{{u}} \\geq 35) \\cdot (1 - z^{{time}}_{{u}}) = 0, \\quad \\forall u \\in \\mathcal{{U}} \\text{{ (其中 }} z^{{time}}_{{u}}=1 \\text{{ 表示选择分时套餐，}} \\mathbb{{I}} \\text{{ 为指示函数)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.1.5条第1款规定，除国家规定的不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户须选择带有分时段属性的零售套餐，数学表达式正确。"
+                },
+                {
+                    "description": "用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算",
+                    "type": "不等式",
+                    "math_expression": "V^{{min}}_{{p}} \\leq V^{{level}}_{{u}} \\leq V^{{max}}_{{p}}, \\quad \\forall u \\in \\mathcal{{U}}, p \\in \\mathcal{{P}} \\text{{ (其中 }} V^{{min}}_{{p}}, V^{{max}}_{{p}} \\text{{ 为套餐}}p\\text{{的电压上下限)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.8条规定，零售套餐针对购买该套餐的零售用户的电压等级进行限制，多个电压等级的用户按最高电压等级计算，用户电压等级需在套餐规定范围内，数学表达式正确。"
+                },
+                {
+                    "description": "用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间",
+                    "type": "不等式",
+                    "math_expression": "Q^{{min}}_{{p}} \\leq \\bar{{Q}}^{{hist}}_{{u}} \\leq Q^{{max}}_{{p}}, \\quad \\forall u \\in \\mathcal{{U}}, p \\in \\mathcal{{P}} \\text{{ (其中 }} Q^{{min}}_{{p}}, Q^{{max}}_{{p}} \\text{{ 为套餐}}p\\text{{的电量约束)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.7条规定，零售套餐要求购买用户上一年度月均电量介于套餐设定的月均电量最大/小约束之间，数学表达式正确。"
+                },
+                {
+                    "description": "零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）",
+                    "type": "不等式",
+                    "math_expression": "\\max\\left(1, M^{{\\min}}_{{p}}\\right) \\leq \\sum_{{m \\in \\mathcal{{M}}}} x^{{sign}}_{{s,u,p,m}} \\leq \\min\\left(12, M^{{\\max}}_{{p}}\\right), \\quad \\forall s, u, p",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.1.2条（零售合约签订周期不低于1个月、不超过1年）和第7.4.6条（需满足套餐最小/最大可购买月份数限制）的规定，数学表达式正确。"
+                },
+                {
+                    "description": "组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量",
+                    "type": "等式",
+                    "math_expression": "Q^{{contract}}_{{u,m,t}} = 0, \\quad \\forall u \\in \\mathcal{{U}}, m \\in \\mathcal{{M}}, t \\in \\mathcal{{T}} \\text{{ (当选择组合套餐时)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.3条第4款规定，电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量，数学表达式正确。"
+                },
+                {
+                    "description": "约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{t \\in \\mathcal{{T}}}} Q^{{contract}}_{{u,m,t}} \\leq C^{{trans}}_{{u}} \\times 24 \\times D_{{m}}, \\quad \\forall u, m \\text{{ (其中 }} D_{{m}} \\text{{ 为月份}}m\\text{{的天数)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.2.1条规定，约定零售电量的套餐标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数，数学表达式正确。"
+                },
+                {
+                    "description": "违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{{penalty}} \\leq 30 \\text{{ 元/MWh}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.12条第1款规定，零售套餐约定的违约金标准上限不超过30元/兆瓦时，数学表达式正确。"
+                },
+                {
+                    "description": "综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{{energy}} \\leq 50 \\text{{ 元/MWh}} \\quad \\text{{(其中 }} P^{{energy}} \\text{{ 为综合能源溢价)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《电力零售市场实施细则》第7.4.4条规定，售电公司和零售用户存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时，数学表达式正确。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量",
+                    "type": "等式",
+                    "math_expression": "Q^{settle}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s \\in \\mathcal{S}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则9.6.3.2明确规定，售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，数学表达式与规则要求一致。"
+                },
+                {
+                    "description": "调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差",
+                    "type": "等式",
+                    "math_expression": "Q^{balance}_{s,m} = \\sum_{u \\in \\mathcal{U}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} - \\sum_{u \\in \\mathcal{U}} \\sum_{t \\in \\mathcal{T}} Q^{actual}_{u,m,t} \\cdot x^{sign}_{s,u,m}, \\quad \\forall s, m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则9.6.3.2中调平电量的定义，售电公司月度调平电量为其代理零售用户月度市场化实际用电量（包含线、变损电量）与累计分时实际用电量之差，数学表达式符合规则要求。"
+                },
+                {
+                    "description": "非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负",
+                    "type": "不等式",
+                    "math_expression": "Q^{contract}_{u,m,t}, Q^{actual}_{u,m,t}, Q^{LT}_{s,m,t}, Q^{DA}_{s,m,t}, Q^{balance}_{s,m} \\geq 0, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "约定电量、实际用电量、偏差电量、调平电量等均为物理电量，不存在负值情况，规则中相关电量计算逻辑也隐含非负要求，数学表达式正确。"
+                },
+                {
+                    "description": "价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定",
+                    "type": "不等式",
+                    "math_expression": "P^{retail}_{s,u,m,t} = P^{base}_{u,m,t} + \\rho^{up}_{u} \\cdot \\max(\\Delta P_{m,t}, 0) + \\rho^{down}_{u} \\cdot \\min(\\Delta P_{m,t}, 0) \\quad \\text{(其中 } \\Delta P_{m,t} = P^{float}_{m,t} - P^{base}_{m,t}\\text{)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则9.7.2组合价格套餐计算原则，当浮动套餐综合电价高于基准套餐时，用户按向上承担比例系数承担价差；当浮动套餐综合电价低于基准套餐时，用户按向下分成比例系数分享价差，数学表达式逻辑与规则一致。"
+                },
+                {
+                    "description": "偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)",
+                    "type": "等式",
+                    "math_expression": "Q^{dev+}_{u,m,t} = \\max(Q^{actual}_{u,m,t} - Q^{contract}_{u,m,t}(1+\\delta^{+}_{u}), 0), \\quad Q^{dev-}_{u,m,t} = \\max(Q^{contract}_{u,m,t}(1-\\delta^{-}_{u}) - Q^{actual}_{u,m,t}, 0)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则9.7.1.3分时且约定电量套餐的偏差电量计算规则，约定电量上限为约定电量乘以（1+正偏差免除比例），约定电量下限为约定电量乘以（1-负偏差免除比例），正负偏差电量计算方式与表达式完全一致。"
+                },
+                {
+                    "description": "交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时",
+                    "type": "不等式",
+                    "math_expression": "x^{sign}_{s,u,m} \\leq x^{lock}_{s,u,m-1}, \\quad \\forall s, u, m \\geq 2 \\text{ (其中 } x^{lock} \\text{ 表示上月锁定状态，或时间逻辑约束：签约时间} \\leq \\text{标的月前月最后一日)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则7.1.2零售交易时间要求，零售交易最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时，时间逻辑约束符合规则要求。"
+                },
+                {
+                    "description": "单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买",
+                    "type": "等式",
+                    "math_expression": "\\sum_{s \\in \\mathcal{S}} x^{sign}_{s,u,m} \\leq 1, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则7.1.1基本要求，同一零售交易周期内零售用户原则上只能与一家售电公司建立零售服务关系，全部市场化用电量均通过该售电公司购买，数学表达式正确反映该约束要求。"
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{u \\in \\mathcal{U}} \\sum_{m \\in \\mathcal{M}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} \\leq \\min(Q^{asset}_{s}, Q^{guarantee}_{s}), \\quad \\forall s \\in \\mathcal{S}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.1.4条明确规定“售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额”，数学表达式通过取最小值准确反映了该双重限额要求。"
+                },
+                {
+                    "description": "零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]",
+                    "type": "不等式",
+                    "math_expression": "-0.12 \\cdot P^{coal} \\leq \\Delta P^{retail}_{s,u,m,t} \\leq 0.12 \\cdot P^{coal}, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.4条明确规定“价差值为固定值，上下限为燃煤基准电价×(±12%)”，数学表达式正确描述了该上下限约束。"
+                },
+                {
+                    "description": "偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq P^{dev}_{u} \\leq 5 \\text{ 元/MWh}, \\quad \\forall u \\in \\mathcal{U}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.2.3条及第9.7.1条均明确规定偏差电量价格参数参考范围为0-5元/兆瓦时，数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐",
+                    "type": "等式",
+                    "math_expression": "\\mathbb{I}(V^{level}_{u} \\geq 35) \\cdot (1 - z^{time}_{u}) = 0, \\quad \\forall u \\in \\mathcal{U} \\text{ (其中 } z^{time}_{u}=1 \\text{ 表示选择分时套餐，} \\mathbb{I} \\text{ 为指示函数)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.1.5条第(1)款明确规定了35千伏及以上电压等级零售用户须选择分时段套餐的强制条件，数学表达式通过指示函数准确刻画了该逻辑约束。"
+                },
+                {
+                    "description": "用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算",
+                    "type": "不等式",
+                    "math_expression": "V^{min}_{p} \\leq V^{level}_{u} \\leq V^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } V^{min}_{p}, V^{max}_{p} \\text{ 为套餐}p\\text{的电压上下限)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.8条定义了用户电压等级范围约束及多电压等级按最高等级计算的原则，数学表达式正确反映了用户电压等级需满足套餐设定范围的要求。"
+                },
+                {
+                    "description": "用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间",
+                    "type": "不等式",
+                    "math_expression": "Q^{min}_{p} \\leq \\bar{Q}^{hist}_{u} \\leq Q^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } Q^{min}_{p}, Q^{max}_{p} \\text{ 为套餐}p\\text{的电量约束)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.7条明确规定用户上一年度月均电量应介于套餐设定的月均电量最大/小约束之间，数学表达式准确对应此规则描述。"
+                },
+                {
+                    "description": "零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）",
+                    "type": "不等式",
+                    "math_expression": "\\max\\left(1, M^{\\min}_{p}\\right) \\leq \\sum_{m \\in \\mathcal{M}} x^{sign}_{s,u,p,m} \\leq \\min\\left(12, M^{\\max}_{p}\\right), \\quad \\forall s, u, p",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.6条规定了套餐最大/小购买月份数限制，第7.1.2条规定零售合约签订周期不低于1个月且不超过1年，数学表达式通过取最值准确融合了这两项规则要求。"
+                },
+                {
+                    "description": "组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量",
+                    "type": "等式",
+                    "math_expression": "Q^{contract}_{u,m,t} = 0, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}, t \\in \\mathcal{T} \\text{ (当选择组合套餐时)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.3条第(4)款明确规定运营初期组合价格套餐暂不可约定电量，数学表达式令约定电量为0，符合规则要求。"
+                },
+                {
+                    "description": "约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} Q^{contract}_{u,m,t} \\leq C^{trans}_{u} \\times 24 \\times D_{m}, \\quad \\forall u, m \\text{ (其中 } D_{m} \\text{ 为月份}m\\text{的天数)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.2.1条明确规定标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数，数学表达式与该规定完全一致。"
+                },
+                {
+                    "description": "违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{penalty} \\leq 30 \\text{ 元/MWh}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.12条第1)款明确规定双方可在零售套餐中约定违约金标准，上限不超30元/兆瓦时，数学表达式正确反映了该上限约束。"
+                },
+                {
+                    "description": "综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{energy} \\leq 50 \\text{ 元/MWh} \\quad \\text{(其中 } P^{energy} \\text{ 为综合能源溢价)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.4条明确规定售电公司和零售用户存在综合能源服务合同时，约定综合能源溢价标准上限暂定为50元/兆瓦时，数学表达式准确描述了该约束。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量",
+                    "type": "等式",
+                    "math_expression": "Q^{{settle}}_{{s,m}} = \\sum_{{u \\in \\mathcal{{U}}}} Q^{{actual}}_{{u,m}} \\cdot x^{{sign}}_{{s,u,m}}, \\quad \\forall s \\in \\mathcal{{S}}, m \\in \\mathcal{{M}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第9.4节及9.6.3.2节明确规定“售电公司以其代理零售用户市场化实际用电量之和，作为其市场化结算电量”，该数学表达式与规则定义完全一致。"
+                },
+                {
+                    "description": "调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差",
+                    "type": "等式",
+                    "math_expression": "Q^{{balance}}_{{s,m}} = \\sum_{{u \\in \\mathcal{{U}}}} Q^{{actual}}_{{u,m}} \\cdot x^{{sign}}_{{s,u,m}} - \\sum_{{u \\in \\mathcal{{U}}}} \\sum_{{t \\in \\mathcal{{T}}}} Q^{{actual}}_{{u,m,t}} \\cdot x^{{sign}}_{{s,u,m}}, \\quad \\forall s, m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第9.6.3.2节明确定义“售电公司月度调平电量 = Σ 代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差”，表达式准确还原了该结算定义。"
+                },
+                {
+                    "description": "非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负",
+                    "type": "不等式",
+                    "math_expression": "Q^{{contract}}_{{u,m,t}}, Q^{{actual}}_{{u,m,t}}, Q^{{LT}}_{{s,m,t}}, Q^{{DA}}_{{s,m,t}}, Q^{{balance}}_{{s,m}} \\geq 0, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则虽未以独立公式列出，但基于电力市场物理特性及第9章各项电量结算与偏差考核的计算逻辑，所有电量变量在实际业务中均隐含非负前提，符合优化模型的标准隐含约束设定。"
+                },
+                {
+                    "description": "价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定",
+                    "type": "不等式",
+                    "math_expression": "P^{{retail}}_{{s,u,m,t}} = P^{{base}}_{{u,m,t}} + \\rho^{{up}}_{{u}} \\cdot \\max(\\Delta P_{{m,t}}, 0) + \\rho^{{down}}_{{u}} \\cdot \\min(\\Delta P_{{m,t}}, 0) \\quad \\text{{(其中 }} \\Delta P_{{m,t}} = P^{{float}}_{{m,t}} - P^{{base}}_{{m,t}}\\text{{)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.4.3节及9.7.2节详细规定了组合价格套餐的浮动系数机制（用户向上承担比例系数与向下分成比例系数），该数学表达式利用max/min函数准确等效了规则中的分段比价与差价计算逻辑。"
+                },
+                {
+                    "description": "偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)",
+                    "type": "等式",
+                    "math_expression": "Q^{{dev+}}_{{u,m,t}} = \\max(Q^{{actual}}_{{u,m,t}} - Q^{{contract}}_{{u,m,t}}(1+\\delta^{{+}}_{{u}}), 0), \\quad Q^{{dev-}}_{{u,m,t}} = \\max(Q^{{contract}}_{{u,m,t}}(1-\\delta^{{-}}_{{u}}) - Q^{{actual}}_{{u,m,t}}, 0)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第9.7.1节第(3)款明确了约定电量上下限的计算公式（含正负偏差免除比例），并规定了实际电量超出上限或低于下限时的偏差考核情形，该表达式精准概括了规则中的分段偏差电量计算逻辑。"
+                },
+                {
+                    "description": "交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时",
+                    "type": "不等式",
+                    "math_expression": "x^{{sign}}_{{s,u,m}} \\leq x^{{lock}}_{{s,u,m-1}}, \\quad \\forall s, u, m \\geq 2 \\text{{ (其中 }} x^{{lock}} \\text{{ 表示上月锁定状态，或时间逻辑约束：签约时间}} \\leq \\text{{标的月前月最后一日)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.1.2节“时间要求”明确规定零售交易最小周期为自然月，标的月交易及合约变更需在上月规定截止时间前完成，该约束合理抽象了市场交易的时间序列与截止逻辑。"
+                },
+                {
+                    "description": "单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{s \\in \\mathcal{{S}}}} x^{{sign}}_{{s,u,m}} \\leq 1, \\quad \\forall u \\in \\mathcal{{U}}, m \\in \\mathcal{{M}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第7.1.1节“交易要求”明确指出“在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系”，该数学约束准确表达了用户签约的排他性要求。"
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "可售电量限额约束：售电公司可售电量应同时满足资产总额年售电量限额与履约保障凭证计算电量限额，即实际售出电量不得超过两者的最小值",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{u \\in \\mathcal{U}} \\sum_{m \\in \\mathcal{M}} Q^{actual}_{u,m} \\cdot x^{sign}_{s,u,m} \\leq \\min(Q^{asset}_{s}, Q^{guarantee}_{s}), \\quad \\forall s \\in \\mathcal{S}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.1.4明确售电公司可售电量应同时满足资产总额年售电量、履约保障凭证计算的电量限额，数学表达式以两者的最小值作为实际售出电量上限，逻辑与规则一致。"
+                },
+                {
+                    "description": "零售套餐价格约束：零售套餐中价差值（固定值）的上下限为燃煤基准电价的±12%，即价差值 ∈ [燃煤基准电价×(-12%), 燃煤基准电价×12%]",
+                    "type": "不等式",
+                    "math_expression": "-0.12 \\cdot P^{coal} \\leq \\Delta P^{retail}_{s,u,m,t} \\leq 0.12 \\cdot P^{coal}, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.4规定价差值为固定值，上下限为燃煤基准电价的±12%，数学表达式准确刻画了该上下限范围。"
+                },
+                {
+                    "description": "偏差电量价格参数约束：偏差电量价格参数采用固定价格值，参考范围为0-5元/兆瓦时，即0 ≤ 偏差电量价格 ≤ 5元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq P^{dev}_{u} \\leq 5 \\text{ 元/MWh}, \\quad \\forall u \\in \\mathcal{U}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.2.3第(3)点明确偏差电量价格参考范围为0-5元/兆瓦时，数学表达式正确反映了该范围约束。"
+                },
+                {
+                    "description": "分时属性约束：除国家规定不执行峰谷电价的用户外，参与现货市场的35千伏及以上电压等级零售用户必须选择带有分时段属性的零售套餐",
+                    "type": "等式",
+                    "math_expression": "\\mathbb{I}(V^{level}_{u} \\geq 35) \\cdot (1 - z^{time}_{u}) = 0, \\quad \\forall u \\in \\mathcal{U} \\text{ (其中 } z^{time}_{u}=1 \\text{ 表示选择分时套餐，} \\mathbb{I} \\text{ 为指示函数)}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则7.1.5(1)明确规定'除国家规定的不执行峰谷电价的用户外'，35千伏及以上零售用户须选择分时套餐，数学表达式未体现该例外条款，强制所有35千伏及以上用户选择分时套餐，与规则文本不完全一致。"
+                },
+                {
+                    "description": "用户电压等级范围约束：零售套餐针对购买用户的电压等级进行限制，用户电压等级必须位于套餐规定的电压等级范围内，多电压等级用户按最高电压等级计算",
+                    "type": "不等式",
+                    "math_expression": "V^{min}_{p} \\leq V^{level}_{u} \\leq V^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } V^{min}_{p}, V^{max}_{p} \\text{ 为套餐}p\\text{的电压上下限)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.8规定零售套餐针对购买用户电压等级进行限制且多电压等级用户按最高电压等级计算，数学表达式要求用户电压等级位于套餐规定范围内，符合规则。"
+                },
+                {
+                    "description": "用户月均电量约束：零售套餐针对购买用户上一年度月均电量进行限制，要求用户上一年度月均电量介于套餐设定的月均电量最小约束与最大约束之间",
+                    "type": "不等式",
+                    "math_expression": "Q^{min}_{p} \\leq \\bar{Q}^{hist}_{u} \\leq Q^{max}_{p}, \\quad \\forall u \\in \\mathcal{U}, p \\in \\mathcal{P} \\text{ (其中 } Q^{min}_{p}, Q^{max}_{p} \\text{ 为套餐}p\\text{的电量约束)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.7明确要求用户上一年度月均电量介于套餐设定的月均电量最大/最小约束之间，数学表达式准确。"
+                },
+                {
+                    "description": "零售用户购买套餐的签约月份数应满足套餐设置的最小可购买月份数和最大可购买月份数限制，同时零售合约签订周期不低于1个月且不超过1年（12个月）",
+                    "type": "不等式",
+                    "math_expression": "\\max\\left(1, M^{\\min}_{p}\\right) \\leq \\sum_{m \\in \\mathcal{M}} x^{sign}_{s,u,p,m} \\leq \\min\\left(12, M^{\\max}_{p}\\right), \\quad \\forall s, u, p",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.1.2规定零售合约签订周期不低于1个月且不超过1年，规则7.4.6规定购买月份数应满足套餐最大/最小月份限制，数学表达式通过max/min同时体现两层约束，符合规则。"
+                },
+                {
+                    "description": "组合套餐电量约定约束：电力零售市场运营初期，选用组合价格模式的零售套餐暂不可约定电量",
+                    "type": "等式",
+                    "math_expression": "Q^{contract}_{u,m,t} = 0, \\quad \\forall u \\in \\mathcal{U}, m \\in \\mathcal{M}}, t \\in \\mathcal{T} \\text{ (当选择组合套餐时)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.3(4)明确电力零售市场运营初期组合价格套餐暂不可约定电量，数学表达式将约定电量置为0，符合规则要求。"
+                },
+                {
+                    "description": "约定电量上限约束：标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} Q^{contract}_{u,m,t} \\leq C^{trans}_{u} \\times 24 \\times D_{m}, \\quad \\forall u, m \\text{ (其中 } D_{m} \\text{ 为月份}m\\text{的天数)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.2.1规定标的月约定总电量不得超过零售用户变压器合同容量×24×标的月日历天数，数学表达式正确。"
+                },
+                {
+                    "description": "违约金标准约束：双方约定的违约金标准上限不超过30元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{penalty} \\leq 30 \\text{ 元/MWh}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.12明确违约金标准上限不超30元/兆瓦时，数学表达式正确。"
+                },
+                {
+                    "description": "综合能源溢价约束：存在综合能源服务合同的，综合能源溢价标准上限暂定为50元/兆瓦时",
+                    "type": "不等式",
+                    "math_expression": "P^{energy} \\leq 50 \\text{ 元/MWh} \\quad \\text{(其中 } P^{energy} \\text{ 为综合能源溢价)}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.4.4规定存在综合能源服务合同的溢价标准上限暂定为50元/兆瓦时，数学表达式正确。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "电量平衡约束：售电公司月度结算电量等于其代理的全部零售用户月度市场化实际用电量之和，即Σ代理零售用户月度市场化实际用电量",
+                    "type": "等式",
+                    "math_expression": "Q^{{settle}}_{{s,m}} = \\sum_{{u \\in \\mathcal{{U}}}} Q^{{actual}}_{{u,m}} \\cdot x^{{sign}}_{{s,u,m}}, \\quad \\forall s \\in \\mathcal{{S}}, m \\in \\mathcal{{M}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本第9.6.3.2节'售电公司月度结算电量=Σ代理零售用户月度市场化实际用电量'，该约束准确描述了售电公司结算电量与其代理零售用户实际用电量之间的平衡关系。"
+                },
+                {
+                    "description": "调平电量定义约束：售电公司月度调平电量等于代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差",
+                    "type": "等式",
+                    "math_expression": "Q^{{balance}}_{{s,m}} = \\sum_{{u \\in \\mathcal{{U}}}} Q^{{actual}}_{{u,m}} \\cdot x^{{sign}}_{{s,u,m}} - \\sum_{{u \\in \\mathcal{{U}}}} \\sum_{{t \\in \\mathcal{{T}}}} Q^{{actual}}_{{u,m,t}} \\cdot x^{{sign}}_{{s,u,m}}, \\quad \\forall s, m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本第9.6.3.2节'售电公司月度调平电量=Σ代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差'，该约束准确定义了调平电量的计算方式。"
+                },
+                {
+                    "description": "非负约束：所有电量（包括约定电量、实际用电量、偏差电量等）必须非负",
+                    "type": "不等式",
+                    "math_expression": "Q^{{contract}}_{{u,m,t}}, Q^{{actual}}_{{u,m,t}}, Q^{{LT}}_{{s,m,t}}, Q^{{DA}}_{{s,m,t}}, Q^{{balance}}_{{s,m}} \\geq 0, \\quad \\forall s, u, m, t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据电力系统物理特性和规则文本中关于电量结算的基本逻辑（如第9.4节结算电量、第9.7节零售套餐计算原则），所有电量变量必须满足非负约束，符合电力市场实际运行要求。"
+                },
+                {
+                    "description": "价格逻辑约束：对于组合价格套餐，当浮动套餐综合电价高于基准套餐时，用户承担高出部分差值；当低于时，用户分享低于部分差值，具体比例由向上/向下系数决定",
+                    "type": "不等式",
+                    "math_expression": "P^{{retail}}_{{s,u,m,t}} = P^{{base}}_{{u,m,t}} + \\rho^{{up}}_{{u}} \\cdot \\max(\\Delta P_{{m,t}}, 0) + \\rho^{{down}}_{{u}} \\cdot \\min(\\Delta P_{{m,t}}, 0) \\quad \\text{{(其中 }} \\Delta P_{{m,t}} = P^{{float}}_{{m,t}} - P^{{base}}_{{m,t}}\\text{{)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本第9.7.2节组合价格套餐计算原则，当浮动套餐综合电价高于基准套餐时，用户按向上承担比例系数承担差值；当低于时，用户按向下分成比例系数分享差值。该数学表达式准确刻画了这一分段线性价格形成机制。"
+                },
+                {
+                    "description": "偏差电量计算约束：正偏差电量 = max(实际用电量 - 约定电量上限, 0)，负偏差电量 = max(约定电量下限 - 实际用电量, 0)，其中约定电量上限 = 约定电量×(1+正偏差免除比例)，约定电量下限 = 约定电量×(1-负偏差免除比例)",
+                    "type": "等式",
+                    "math_expression": "Q^{{dev+}}_{{u,m,t}} = \\max(Q^{{actual}}_{{u,m,t}} - Q^{{contract}}_{{u,m,t}}(1+\\delta^{{+}}_{{u}}), 0), \\quad Q^{{dev-}}_{{u,m,t}} = \\max(Q^{{contract}}_{{u,m,t}}(1-\\delta^{{-}}_{{u}}) - Q^{{actual}}_{{u,m,t}}, 0)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本第9.7.1节(3)分时且约定电量套餐的三种情形描述，偏差电量在超出约定上下限时计算，其中约定上下限由约定电量和正负偏差免除比例确定（第9.7.1节定义了Q_{i约定下限}和Q_{i约定上限}的计算公式）。该约束准确描述了偏差电量的分段计算逻辑。"
+                },
+                {
+                    "description": "交易时序约束：零售交易的最小签约与交割周期为自然月，标的月零售交易原则上应在上月完成，零售合约变更截止时间为上月最后一日24时",
+                    "type": "不等式",
+                    "math_expression": "x^{{sign}}_{{s,u,m}} \\leq x^{{lock}}_{{s,u,m-1}}, \\quad \\forall s, u, m \\geq 2 \\text{{ (其中 }} x^{{lock}} \\text{{ 表示上月锁定状态，或时间逻辑约束：签约时间}} \\leq \\text{{标的月前月最后一日)}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本第7.1.2节'交易标的月零售交易原则上应在上月完成...零售合约变更截止时间为上月最后一日24时'以及第7.5.5节下单确认的时间要求，该约束准确刻画了零售交易必须在标的月前完成的时序逻辑。"
+                },
+                {
+                    "description": "单一售电关系约束：在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{s \\in \\mathcal{{S}}}} x^{{sign}}_{{s,u,m}} \\leq 1, \\quad \\forall u \\in \\mathcal{{U}}, m \\in \\mathcal{{M}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本第7.1.1节'在一个零售交易周期内，零售用户原则上只能与一家售电公司建立零售服务关系，且全部市场化用电量均通过该售电公司购买'，该约束准确确保了零售用户在任一月份只能与唯一售电公司签约的排他性要求。"
+                }
+            ]
+        }
+    }
+}

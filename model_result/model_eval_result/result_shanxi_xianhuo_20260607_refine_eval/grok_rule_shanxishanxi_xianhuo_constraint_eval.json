@@ -1,0 +1,1834 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} T_{{j,t}} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(1)和7.6.2(1)明确将系统负荷平衡约束表述为\\sum P_{i,t} + \\sum T_{j,t} = D_t，与提供的数学表达式完全一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i \\in I}} u_{{i,t}} (Q^{{\\max}}_{{i}} - Q_{{i,t}}) \\geq Q^{{res,+}}_{{sys,t}}, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(2)明确正备用约束为\\sum \\alpha_{i,t} P_{i,t}^{max} \\geq D_t - \\sum T_{j,t} + R_t^U，而非基于(Q^{max}-Q)的上调备用形式，数学表达式与规则描述不符。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\min}} \\leq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(3)明确将系统负荷备用容量约束描述为\\sum \\alpha_{i,t} P_{i,t}^{min} \\leq D_t - \\sum T_{j,t} - R_t^D，与提供的数学表达式完全一致。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i \\in I_j}} R^{{up}}_{{i,t}} \\geq Q^{{res}}_{{j,t}}, \\quad \\sum_{{i \\in I_j}} R^{{down}}_{{i,t}} \\geq Q^{{res}}_{{j,t}}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(4)和7.6.2(2)使用min(\\Delta P_i^U, P_{i,t+1}^{max}-P_{i,t})等考虑爬坡和相邻时段出力的形式，而非直接使用R^{up}、R^{down}变量，数学表达式与规则不完全匹配。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}} Q^{{\\min}}_{{i,t}} \\leq Q_{{i,t}} \\leq u_{{i,t}} Q^{{\\max}}_{{i,t}}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(5)和7.6.2(3)明确机组出力上下限约束为\\alpha_{i,t} P_{i,t}^{min} \\leq P_{i,t} \\leq \\alpha_{i,t} P_{i,t}^{max}（SCED中停机时限为0），且7.1.2中要求考虑供热下限、运行下限申报和必开必停，与描述一致。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}}-P_{{i,t-1}} \\leq \\Delta P_i^U \\alpha_{{i,t-1}} + P_{{i,t}}^{{\\min}}(\\alpha_{{i,t}}-\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}}(1-\\alpha_{{i,t}}), \\quad P_{{i,t-1}}-P_{{i,t}} \\leq \\Delta P_i^D \\alpha_{{i,t}} - P_{{i,t}}^{{\\min}}(\\alpha_{{i,t}}-\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}}(1-\\alpha_{{i,t-1}}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(6)明确给出了完全相同的爬坡约束数学表达式，包含启停状态转移项，与规则描述一致。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{\\tau=t-T^{{up}}_{{i}}+1}}^{{t}} v_{{i,\\tau}} \\leq u_{{i,t}}, \\quad \\sum_{{\\tau=t-T^{{down}}_{{i}}+1}}^{{t}} w_{{i,\\tau}} \\leq 1 - u_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(7)使用T_{i,t}^U = \\sum_{k=t-T_U}^{t-1} \\alpha_{i,k} 和 T_{i,t}^D = \\sum (1-\\alpha) 的累计形式，而非v、w启动/停机变量形式，数学表达式不完全匹配规则。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{t \\in T}} v_{{i,t}} \\leq N^{{start}}_{{i}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(8)使用\\eta_{i,t}和\\gamma_{i,t}定义启动/停机切换变量，并约束\\sum \\eta_{i,t} \\leq \\eta_i^{max}，而非直接使用v_{i,t}变量，数学表达式不匹配。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{{\\max}}_{{l}} - r^{{-}}_{{l,t}} \\leq F_{{l,t}} \\leq F^{{\\max}}_{{l}} + r^{{+}}_{{l,t}}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(9)和7.6.2(5)明确线路潮流约束形式为 -P_l^{max} \\leq ... -SL_l^+ + SL_l^- \\leq P_l^{max}（松弛变量形式），与提供的表达式本质一致。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{{\\min}}_{{s}} - r^{{-}}_{{s,t}} \\leq \\sum_{{l \\in s}} F_{{l,t}} \\leq F^{{\\max}}_{{s}} + r^{{+}}_{{s,t}}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(10)和7.6.2(6)明确断面潮流约束为 P_s^{min} \\leq ... -SL_s^+ + SL_s^- \\leq P_s^{max}（含松弛变量），与表达式一致。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{{res}}_{{i,t}} \\leq Q^{{forecast}}_{{i,t}}, \\quad \\forall i \\in I^{{res}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(11)和7.6.2(7)明确新能源出力约束为 0 \\leq P_{i,t} \\leq P_{iF,t}，与提供的数学表达式完全一致。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}} \\geq B(P_{{i,t}}), \\\\quad u_{{i,t}} = u_{{i,t}}^{{must}} \\\\ (if \\\\ applicable)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(12)和7.6.2(8)明确将边界条件约束集表述为 P_{i,t} \\geq B(P_{i,t})，其中B包含联络线外送曲线、必开必停、N-1约束、供热下限等，与描述和表达式一致。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{{bid}}_{{i,m}} \\leq P^{{bid}}_{{i,m+1}}, \\quad Q^{{bid}}_{{i,m}} \\geq 1, \\quad P^{{min}} \\leq P^{{bid}}_{{i,m}} \\leq P^{{max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1(1)明确要求电能量报价曲线单调递增、每段长度不小于1MW、价格在申报上下限之间，与约束描述和表达式一致。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{{run,min}}_{{i,t}} \\in [0.3 Q^{{rated}}_{{i}}, 0.5 Q^{{rated}}_{{i}}] \\quad (\\text{{或供热下限}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.3.1和7.3.1(1)明确火电机组按五个时段申报运行下限，非供热期30%-50%额定容量，供热期符合核定供热下限，与约束一致。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}} \\geq Q^{{must,min}}_{{i,t}} \\cdot u^{{must}}_{{i,t}}, \\quad \\forall i \\in I^{{must}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.1明确必开机组在必开时段按最小必开出力曲线（取最小技术出力）优先出清，与约束描述一致。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\quad \\forall i \\in I^{{CHP}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.2明确热电联产机组供热下限以下优先出清，与约束描述一致。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{{i,t}} = Q^{{start,curve}}_{{i,t}} \\cdot v_{{i,t}} + Q^{{stop,curve}}_{{i,t}} \\cdot w_{{i,t}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.5明确处于开停机过程的机组出力按典型开机/停机曲线固定，不参与优化，与等式约束一致。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{{bid}}_{{i,m}} \\leq P^{{cap}}_{{i}} \\quad \\text{{if market power index triggered}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4明确市场力检测（RSI、MRR、HHI、Top-4）后采取限价、价格替代等缓解措施，与约束描述一致。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前 = P_sec_upper / P_日前用户侧96点电价算术平均值、λ_实时 = P_sec_upper / P_实时用户侧96点电价算术平均值，取λ_执行 = min(λ_日前, λ_实时)，对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_执行 = min( P_sec_upper / mean(P_user_day-ahead^{{96}}), P_sec_upper / mean(P_user_real-time^{{96}}) ); P_settlement_{{i,t}} = λ_执行 * P_clearing_{{i,t}}  (若 mean(P_{{i}}^{{96}}) >= P_sec_upper)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本11.1(2)明确给出了完全相同的二级价格限值执行公式和折算逻辑（λ_执行 = min(λ_日前, λ_实时)，阻塞时不折算），与约束一致。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{{SOC}}_{{i,t}} = S^{{SOC}}_{{i,t-1}} + \\eta^{{ch}} Q^{{ch}}_{{i,t}} - \\frac{{1}}{{\\eta^{{dis}}}} Q^{{dis}}_{{i,t}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1(g)和8.9明确独立储能/新型储能参与现货需满足SOC动态平衡、充放电上下限及互斥约束，提供的SOC等式符合规则隐含的物理逻辑。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{{hist,min}}_{{i,t}} \\leq Q_{{i,t}} \\leq \\beta Q^{{hist,max}}_{{i,t}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1(f)明确虚拟电厂申报的最大、最小用电负荷需满足测试最大负荷1.2倍和最小负荷0.8倍（或历史值计算方式），与约束一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t,m} \\geq 0, \\; C_{i,t} \\geq 0, \\; P_{i,m} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中7.6.1和7.6.2节SCUC/SCED模型明确定义所有出力变量P_{i,t}、P_{i,t,m}、新能源出力等均满足非负约束（如0 ≤ P_{i,t} ≤ P_{iF,t}），且价格、成本变量在市场申报和出清中天然非负，符合规则描述。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{i,t}, v_{i,t}, w_{i,t} \\in \\{0,1\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型中机组启停状态变量α_{i,t}明确定义为0-1变量（α_{i,t}=0表示停机，=1表示开机），并用于最小连续开停时间、爬坡、启停次数等约束，完全符合规则的数学模型描述。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{k,t} = P^{sys}_{t} + \\sum_{l} \\mu_{l,t} \\cdot GSF_{l,k}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.4节明确定义节点电价=系统边际电价+网络阻塞价格，并给出基于Lagrange乘子和PTDF/GSF的完整推导模型（ρ_i = MCP(...) - (∑ τ ... )），数学表达式与规则描述一致。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{i,t} = Q^{RT}_{i,t} - Q^{DA}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.3.1、8.7、8.8、8.9节明确规定实时偏差（包括调频补偿、火电机组价格替代、储能应急调用）按实时节点电价结算，偏差定义与公式一致，符合规则描述。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{bid}_{i,t} = P^{acc}_{t}, \\quad \\forall i \\in I^{special}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.3、7.7.6、8.4.3、8.4.6、8.4.7节明确规定调试机组、一次能源供应约束机组（存煤<5天）、故障机组在对应时段作为价格接受者，不参与市场定价，数学表达符合规则。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{DA}_{i,t} \\text{ independent of } Q^{LT}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.1节明确采用“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”模式，中长期曲线不作为调度执行依据，与公式描述完全一致。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{start}_{i}, C^{nl}_{i}, C^{var}_{i} \\in [C^{regulated}_{i} - \\epsilon, C^{regulated}_{i} + \\epsilon]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1、7.1.2.1节明确火电机组启动费用、空载费用、电能量费用需按核定成本申报，并建立动态更新调整机制，约束范围符合规则描述。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{dispatch}_{i,t}, \\; P_{t} = P^{admin}_{t} \\quad \\text{if intervention triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本10.6、10.7节明确市场熔断、中止或干预时，以调度指令作为出清结果，并采用替代价格（出力段报价或加权平均价）进行结算，符合规则机制。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{res}_{sys,t} \\geq Q^{res,emergency}_{t}, \\; F^{max}_{s,t} \\leq F^{adjusted}_{s,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.1.6、10.1、10.2节明确保供电、自然灾害期间可调整备用容量要求和断面限值（例如按80%或90%控制），并作为SCUC/SCED安全约束，符合规则。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} Q^{res}_{i,t} \\geq Q^{guaranteed}_{i}, \\quad \\text{priority order constraint}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.1节详细规定新能源政府定价电量按梯次（第一、二梯次）分配、保障性利用小时数约束及“以用定发”原则，约束形式与规则完全一致。"
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i=1}^{N} P_{i,t} + \\sum_{j=1}^{NT} T_{j,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束完全符合规则文本7.6.1（1）和7.6.2（1）中关于系统负荷平衡约束的描述，且数学表达式与原文一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I} u_{i,t} (Q^{\\max}_{i} - Q_{i,t}) \\geq Q^{res,+}_{sys,t}, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（2）中给出的系统正备用容量约束数学表达式为 \\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\max} \\geq D_t - \\sum_{j=1}^{NT} T_{j,t} + R_t^U，该项提供的数学表达式形式与原文不一致。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束完全符合规则文本7.6.1（3）中关于系统负荷备用容量约束的描述，且数学表达式与原文一致。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I_j} R^{up}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\sum_{i \\in I_j} R^{down}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（4）和7.6.2（2）中给出的旋转备用约束数学表达式包含了 \\min \\left\\{ \\Delta P_i^U, P_{i,t+1}^{\\max} - P_{i,t} \\right\\} 等具体的爬坡和容量限制取小逻辑，该项提供的数学表达式未能体现这一细节，与原文不一致。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t} Q^{\\min}_{i,t} \\leq Q_{i,t} \\leq u_{i,t} Q^{\\max}_{i,t}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.6.1（5）和7.6.2（3）中关于机组出力上下限约束的描述，数学表达式在逻辑上与原文等价。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t}-P_{i,t-1} \\leq \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t}), \\quad P_{i,t-1}-P_{i,t} \\leq \\Delta P_i^D \\alpha_{i,t} - P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t-1}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束完全符合规则文本7.6.1（6）中关于机组爬坡约束的描述，且数学表达式与原文一致。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{\\tau=t-T^{up}_{i}+1}^{t} v_{i,\\tau} \\leq u_{i,t}, \\quad \\sum_{\\tau=t-T^{down}_{i}+1}^{t} w_{i,\\tau} \\leq 1 - u_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（7）中给出的机组最小连续开停时间约束数学表达式为 T_{i,t}^{D} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{D} \\ge 0 和 T_{i,t}^{U} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{U} \\ge 0，该项提供的数学表达式形式与原文不一致。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq N^{start}_{i}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（8）中给出的机组最大启停次数约束包含了启动次数和停机次数的限制，该项提供的数学表达式仅包含了启动次数，且形式与原文不一致。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{\\max}_{l} - r^{-}_{l,t} \\leq F_{l,t} \\leq F^{\\max}_{l} + r^{+}_{l,t}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（9）和7.6.2（5）中给出的线路潮流约束数学表达式包含了发电机输出功率转移分布因子（PTDF）的展开计算，该项提供的数学表达式未能体现这一细节，与原文不一致。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{\\min}_{s} - r^{-}_{s,t} \\leq \\sum_{l \\in s} F_{l,t} \\leq F^{\\max}_{s} + r^{+}_{s,t}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（10）和7.6.2（6）中给出的断面潮流约束数学表达式包含了发电机输出功率转移分布因子（PTDF）的展开计算，该项提供的数学表达式未能体现这一细节，与原文不一致。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{res}_{i,t} \\leq Q^{forecast}_{i,t}, \\quad \\forall i \\in I^{res}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.6.1（11）和7.6.2（7）中关于新能源机组出力约束的描述，数学表达式在逻辑上与原文等价。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} \\geq B(P_{i,t}), \\quad u_{i,t} = u_{i,t}^{must} \\ (if \\ applicable)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.6.1（12）和7.6.2（8）中关于边界条件约束集的描述，数学表达式与原文一致。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{bid}_{i,m+1}, \\quad Q^{bid}_{i,m} \\geq 1, \\quad P^{min} \\leq P^{bid}_{i,m} \\leq P^{max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.3.1（1）中关于发电机组电能量报价曲线单调增加、每段长度不小于1MW、价格在上下限之间的描述。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{run,min}_{i,t} \\in [0.3 Q^{rated}_{i}, 0.5 Q^{rated}_{i}] \\quad (\\text{或供热下限})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本6.3.1中关于火电机组在非供热期和供热期申报运行下限范围的描述。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{must,min}_{i,t} \\cdot u^{must}_{i,t}, \\quad \\forall i \\in I^{must}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.7.1中关于必开机组日前最小必开出力曲线以下保障优先出清的描述。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{heat,min}_{i,t}, \\quad \\forall i \\in I^{CHP}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.7.2中关于热电联产机组供热下限以下优先出清的描述。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{start,curve}_{i,t} \\cdot v_{i,t} + Q^{stop,curve}_{i,t} \\cdot w_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.7.5中关于处于开机或停机过程中的机组发电出力为其典型开停机曲线且不参与优化的描述。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{cap}_{i} \\quad \\text{if market power index triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.4.1和10.4中关于市场力检测及缓解措施（包括调整限价范围、进行申报价格替代等）的描述。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前 = P_sec_upper / P_日前用户侧96点电价算术平均值、λ_实时 = P_sec_upper / P_实时用户侧96点电价算术平均值，取λ_执行 = min(λ_日前, λ_实时)，对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_执行 = min( P_sec_upper / mean(P_user_day-ahead^{96}), P_sec_upper / mean(P_user_real-time^{96}) ); P_settlement_{i,t} = λ_执行 * P_clearing_{i,t}  (若 mean(P_{i}^{96}) >= P_sec_upper)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束完全符合规则文本11.1中关于二级价格限值执行方式及折算比例计算公式的描述。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch} Q^{ch}_{i,t} - \\frac{1}{\\eta^{dis}} Q^{dis}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.3.1（3）g中关于独立储能申报充放电运行上下限、存储电量状态SOC等物理特性的描述。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{hist,min}_{i,t} \\leq Q_{i,t} \\leq \\beta Q^{hist,max}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则文本7.3.1（3）f中关于虚拟电厂最大用电负荷不超过测试最大用电负荷的1.2倍，且最小用电负荷不低于测试最小用电负荷的0.8倍的描述。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t,m} \\geq 0, \\; C_{i,t} \\geq 0, \\; P_{i,m} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "在电力市场数学优化模型中，机组的出力、申报价格、各项成本等物理和经济变量均隐含非负性要求，符合常规数学建模的隐式约束。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{i,t}, v_{i,t}, w_{i,t} \\in \\{0,1\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "在机组组合（SCUC）模型中，机组的启停状态、启动动作、停机动作等状态变量隐含为0-1整数变量，符合规则中对机组开停状态的定义。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{k,t} = P^{sys}_{t} + \\sum_{l} \\mu_{l,t} \\cdot GSF_{l,k}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则“7.6.4. 节点电价计算模型”中明确指出“节点电价 := 系统边际电价 + 网络阻塞价格”，该数学表达式准确反映了这一隐式定价逻辑。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{i,t} = Q^{RT}_{i,t} - Q^{DA}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则中多次提到（如6.3.1、8.3等章节），机组实际出力与日前计划的偏差部分按照实时现货市场价格进行结算，该约束准确表达了偏差电量的计算方式。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{bid}_{i,t} = P^{acc}_{t}, \\quad \\forall i \\in I^{special}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则“7.7 特殊机组在日前电能量市场中的出清机制”及“8.4 特殊机组在实时电能量市场中的出清机制”中明确规定，调试机组、一次能源供应约束机组、处于开/停机过程中的机组等在特定时段内作为市场价格接受者，不参与市场定价。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{DA}_{i,t} \\text{ independent of } Q^{LT}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则“6.1 中长期交易与现货交易的协调”中明确指出“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价的交易模式。中长期交易结果不作为调度执行依据”，符合该隐式约束的描述。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{start}_{i}, C^{nl}_{i}, C^{var}_{i} \\in [C^{regulated}_{i} - \\epsilon, C^{regulated}_{i} + \\epsilon]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则“7.3.1 发电机组申报交易信息”中明确提到“建立火电机组发电成本动态更新与调整机制”，且对供热机组的启动费用有明确的核定成本补偿标准，符合该约束逻辑。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{dispatch}_{i,t}, \\; P_{t} = P^{admin}_{t} \\quad \\text{if intervention triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则“10.6 实时市场熔断机制”和“10.7 市场干预与中止”中明确规定，在触发这些机制时，以调度机构下发的指令为出清结果，并采用规定的替代价格（如报价、加权平均值或最近交易日同相同时段价格）进行结算。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{res}_{sys,t} \\geq Q^{res,emergency}_{t}, \\; F^{\\max}_{s,t} \\leq F^{adjusted}_{s,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则“10.1 保供电时期处理机制”和“10.2 自然灾害影响期处理机制”中明确指出，在这些特殊时期可采取调整电网旋备、调整断面限额、设置临时断面等措施，符合该约束描述。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} Q^{res}_{i,t} \\geq Q^{guaranteed}_{i}, \\quad \\text{priority order constraint}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则“6.1 中长期交易与现货交易的协调”中详细规定了新能源政府定价电量的分配梯次规则，并明确“若某新能源企业已完成政府下达的年度保障性利用小时，则不再参与上述分配”，符合该隐式约束。"
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} T_{{j,t}} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(1)和7.6.2(1)均明确给出该等式：各机组出力之和加联络线计划功率（送入为正、输出为负）等于时段t的系统负荷D_t，数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i \\in I}} u_{{i,t}} (Q^{{\\max}}_{{i}} - Q_{{i,t}}) \\geq Q^{{res,+}}_{{sys,t}}, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(2)给出的正备用约束形式为：∑α_{i,t}·P_{i,t}^max ≥ D_t - ∑T_{j,t} + R_t^U，即开机机组最大出力之和不低于净负荷加正备用需求，而非'开机容量与当前出力之差（即可上调空间）之和≥备用需求'的形式。修正后的表达式含义为剩余调节空间之和，与规则原文表达不一致，规则原文要求的是总开机容量下限，不是剩余调节空间。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\min}} \\leq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(3)明确给出该约束：∑α_{i,t}·P_{i,t}^min ≤ D_t - ∑T_{j,t} - R_t^D，数学表达式与规则完全一致，确保开机机组最小出力之和不超过净负荷减去负荷备用需求，以保留足够的下调空间。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i \\in I_j}} R^{{up}}_{{i,t}} \\geq Q^{{res}}_{{j,t}}, \\quad \\sum_{{i \\in I_j}} R^{{down}}_{{i,t}} \\geq Q^{{res}}_{{j,t}}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(4)和7.6.2(2)中旋转备用约束的数学表达式为：∑min{ΔP_i^U, P_{i,t+1}^max - P_{i,t}} ≥ ΔSR_t^U 及 ∑min{ΔP_i^D, P_{i,t} - P_{i,t+1}^min} ≥ ΔSR_t^D，即上/下调能力需取机组爬坡速率与可调空间的较小值。此处简写为R_up/R_down未体现min{}约束，且上调和下调分别对应不同的备用需求参数（ΔSR_t^U和ΔSR_t^D），而非同一个Q^res_{j,t}，数学表达不够精确。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}} Q^{{\\min}}_{{i,t}} \\leq Q_{{i,t}} \\leq u_{{i,t}} Q^{{\\max}}_{{i,t}}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(5)明确给出：α_{i,t}·P_{i,t}^min ≤ P_{i,t} ≤ α_{i,t}·P_{i,t}^max，启停状态变量乘以出力上下限，停机时出力为零，开机时出力在上下限内，与修正后的表达式含义一致。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}}-P_{{i,t-1}} \\leq \\Delta P_i^U \\alpha_{{i,t-1}} + P_{{i,t}}^{{\\min}}(\\alpha_{{i,t}}-\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}}(1-\\alpha_{{i,t}}), \\quad P_{{i,t-1}}-P_{{i,t}} \\leq \\Delta P_i^D \\alpha_{{i,t}} - P_{{i,t}}^{{\\min}}(\\alpha_{{i,t}}-\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}}(1-\\alpha_{{i,t-1}}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(6)给出了完整的考虑启停转移的爬坡约束表达式，与修正后的数学表达式完全一致，包括启动时允许从零升至最小出力、停机时允许从最小出力降至零的处理方式。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{\\tau=t-T^{{up}}_{{i}}+1}}^{{t}} v_{{i,\\tau}} \\leq u_{{i,t}}, \\quad \\sum_{{\\tau=t-T^{{down}}_{{i}}+1}}^{{t}} w_{{i,\\tau}} \\leq 1 - u_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(7)给出的最小连续开停时间约束形式为：T_{i,t}^D - (α_{i,t}-α_{i,t-1})·T_D ≥ 0 及 T_{i,t}^U - (α_{i,t}-α_{i,t-1})·T_U ≥ 0，其中T_{i,t}^U = ∑_{k=t-T_U}^{t-1} α_{i,k}，T_{i,t}^D = ∑_{k=t-T_D}^{t-1}(1-α_{i,k})。修正后的公式使用∑v_{i,τ} ≤ u_{i,t}（v为启动标志变量）的等价表述，与规则原文的表达形式存在差异，虽逻辑等价但未完整反映规则原文同时包含开机和停机时间约束的完整形式，且参数定义方式不同。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{t \\in T}} v_{{i,t}} \\leq N^{{start}}_{{i}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(8)中同时给出了最大启动次数约束∑η_{i,t} ≤ η_i^max 和最大停机次数约束∑γ_{i,t} ≤ γ_i^max，而修正后仅包含启动次数约束，缺少停机次数约束，不完整。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{{\\max}}_{{l}} - r^{{-}}_{{l,t}} \\leq F_{{l,t}} \\leq F^{{\\max}}_{{l}} + r^{{+}}_{{l,t}}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(9)和7.6.2(5)中线路潮流约束的完整形式为：-P_l^max ≤ ∑G_{l-i}·P_{i,t} + ∑G_{l-j}·T_{j,t} - ∑G_{l-k}·D_{k,t} - SL_l^+ + SL_l^- ≤ P_l^max，包含了基于功率转移分布因子的潮流计算表达式及松弛变量的加入方式（松弛变量是减法形式在不等式内侧）。修正后仅写为简化的F_{l,t}上下限形式，且松弛变量处理方式（加在限值外侧）与规则原文（松弛变量在潮流表达式内部）不一致。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{{\\min}}_{{s}} - r^{{-}}_{{s,t}} \\leq \\sum_{{l \\in s}} F_{{l,t}} \\leq F^{{\\max}}_{{s}} + r^{{+}}_{{s,t}}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1(10)和7.6.2(6)中断面潮流约束的完整形式基于功率转移分布因子：P_s^min ≤ ∑G_{s-i}·P_{i,t} + ∑G_{s-j}·T_{j,t} - ∑G_{s-k}·D_{k,t} - SL_s^+ + SL_s^- ≤ P_s^max。修正后简化为∑F_{l,t}形式且松弛变量处理方式不一致（规则中松弛变量在潮流表达式内部，而修正后置于限值外侧），与规则原文数学表达不完全一致。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{{res}}_{{i,t}} \\leq Q^{{forecast}}_{{i,t}}, \\quad \\forall i \\in I^{{res}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(11)和7.6.2(7)明确给出：0 ≤ P_{i,t} ≤ P_{iF,t}（i∈E），即新能源机组出力不超过其申报的功率预测值且不低于0，与修正后的表达式完全一致。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}} \\geq B(P_{{i,t}}), \\quad u_{{i,t}} = u_{{i,t}}^{{must}} \\ (if \\ applicable)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1(12)和7.6.2(8)明确给出边界条件约束集形式P_{i,t} ≥ B(P_{i,t})，其中B(P_{i,t})为包含联络线外送电曲线、必开/必停、N-1安全约束等的集合。必开/必停状态约束可表示为u_{i,t} = u_{i,t}^must，修正后的表达式与规则描述的约束形式一致，采用混合不等式/等式表达，符合规则原文的多样性约束集合描述。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{{bid}}_{{i,m}} \\leq P^{{bid}}_{{i,m+1}}, \\quad Q^{{bid}}_{{i,m}} \\geq 1, \\quad P^{{min}} \\leq P^{{bid}}_{{i,m}} \\leq P^{{max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1(1)明确要求：报价曲线必须随出力单调增加，每段报价段长度不能小于1MW，报价价格不得超过申报价格上下限（暂定0-1500元/MWh）。修正后的表达式完整反映了上述三个约束要求。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{{run,min}}_{{i,t}} \\in [0.3 Q^{{rated}}_{{i}}, 0.5 Q^{{rated}}_{{i}}] \\quad (\\text{{或供热下限}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.3.1明确规定：非供热期火电机组申报运行下限应≥额定容量的30%且≤额定容量的50%；供热期非供热机组同上，供热机组申报下限应≥额定容量30%且≤山西能源监管办核定的供热运行下限。修正后的表达式涵盖了上述约束范围，与规则一致。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}} \\geq Q^{{must,min}}_{{i,t}} \\cdot u^{{must}}_{{i,t}}, \\quad \\forall i \\in I^{{must}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.1明确规定：必开机组在必开时段内最小必开出力曲线以下优先出清，最小必开出力曲线未做特别说明时取机组申报的最小技术出力。修正后的约束表达机组出力不低于最小必开出力与必开状态变量之积，与规则描述一致。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\quad \\forall i \\in I^{{CHP}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.2明确规定：热电联产机组供热下限以下优先出清，即机组出力不低于核定供热下限。修正后的约束形式与规则描述一致。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{{i,t}} = Q^{{start,curve}}_{{i,t}} \\cdot v_{{i,t}} + Q^{{stop,curve}}_{{i,t}} \\cdot w_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.7.5规定：处于开机过程中的机组从并网至最小稳定技术出力期间，出力为典型开机曲线；处于停机过程中的机组从最小技术出力至解列期间，出力为典型停机曲线，不参与优化。两个过程在时间上互斥（同一时刻机组不能同时处于启动和停机过程），修正后将两者线性叠加的等式表达可能导致逻辑错误，更准确的表达应分情况或使用互斥条件。此外，规则中v_{i,t}和w_{i,t}分别代表启动和停机切换状态，开停机过程并非仅发生在切换的单一时段，而是持续若干时段，等式形式不能完整反映整个过渡过程的约束。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{{bid}}_{{i,m}} \\leq P^{{cap}}_{{i}} \\quad \\text{{if market power index triggered}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.4描述的市场力检测与缓解机制包括HHI、RSI、MRR、Top-4四类指标，触发后采取申报价格替代、调整限价范围、选取近期平均价格等措施（见10.4节），并非单纯的报价上限约束P^bid_{i,m} ≤ P^cap_i。修正后的数学表达过于简化，未能反映规则中缓解措施的多样性（价格替代、事后追溯等），也未体现各指标的具体判断条件（如RSI<1、MRR>0等）。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前、λ_实时，取λ_执行 = min(λ_日前, λ_实时)对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_执行 = min( P_sec_upper / mean(P_user_day-ahead^{{96}}), P_sec_upper / mean(P_user_real-time^{{96}}) ); P_settlement_{{i,t}} = λ_执行 * P_clearing_{{i,t}}  (若 mean(P_{{i}}^{{96}}) >= P_sec_upper)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本11.1明确给出折算比例公式：λ_日前 = P_sec_upper/P_日前用户侧96点电价算术平均值，λ_实时 = P_sec_upper/P_实时用户侧96点电价算术平均值，λ_执行 = min(λ_日前, λ_实时)，发电侧各节点96点结算电价按λ_执行折算。同时规定因阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时不折算。修正后的数学表达与规则完全一致。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{{SOC}}_{{i,t}} = S^{{SOC}}_{{i,t-1}} + \\eta^{{ch}} Q^{{ch}}_{{i,t}} - \\frac{{1}}{{\\eta^{{dis}}}} Q^{{dis}}_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.3.1 g节描述了独立储能以'报量报价'方式参与市场，需申报充放电量价曲线、充放电运行上下限及SOC等，但规则文本未给出SOC动态平衡的具体数学公式。修正后的公式采用了标准储能能量平衡形式（含充放电效率），虽为工程上合理的隐含约束，但规则文本中仅对新型储能调频量价补偿中涉及到能量转换效率有所说明（见6.3.1），SOC动态平衡公式属于隐式约束而非明确表述的显式约束，将其列入显式约束分类不够准确。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{{hist,min}}_{{i,t}} \\leq Q_{{i,t}} \\leq \\beta Q^{{hist,max}}_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.3.1 f节规定虚拟电厂最大用电负荷不超过测试最大用电负荷的1.2倍（β=1.2），最小用电负荷不低于测试最小用电负荷的0.8倍（α=0.8）。但规则同时允许采用历史用电负荷计算方式，且各时段调节容量不低于20MW×80%=16MW等附加约束未在表达式中体现。修正后的表达式未明确α=0.8、β=1.2的具体数值，且未涵盖规则中关于调节容量下限（≥16MW）等完整约束内容，表达不够完整。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t,m}} \\geq 0, \\; C_{{i,t}} \\geq 0, \\; P_{{i,m}} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中机组出力、成本（启动费用、空载费用、电能量费用）等均为非负量。规则第7.6.1节明确机组出力上下限约束 α_{i,t}·P_{i,t}^min ≤ P_{i,t} ≤ α_{i,t}·P_{i,t}^max，申报价格下限为0元/兆瓦时（第7.3.1节），均隐含非负性要求，数学表达式方向正确。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{{i,t}}, v_{{i,t}}, w_{{i,t}} \\in \\{{0,1\\}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节明确定义机组启停状态变量 α_{i,t}∈{0,1}（0表示停机，1表示开机），以及启动切换变量 η_{i,t}、停机切换变量 γ_{i,t} 均为0-1整数变量，与该约束描述一致，数学表达式正确。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{{k,t}} = P^{{sys}}_{{t}} + \\sum_{{l}} \\mu_{{l,t}} \\cdot GSF_{{l,k}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.4节明确规定节点电价 := 系统边际电价 + 网络阻塞价格，并给出节点电价的推导公式 ρ_i = MCP·(1 - ∂ΣL_k/∂g_i) - (Στ_{k,max}·∂z_k/∂g_i - Στ_{k,min}·∂z_k/∂g_i)，其中前项为系统边际电价，后项为阻塞价格，与该约束数学结构一致。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{{i,t}} = Q^{{RT}}_{{i,t}} - Q^{{DA}}_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第8.1节和第6.3.1节确实规定实际发电曲线与日前计划的偏差按实时现货市场价格结算，偏差定义ΔQ=实时出力-日前计划出力方向正确。但该约束仅描述了偏差的定义式，未体现规则中调频补偿（出力高于/低于计划时有额外价格补偿条件）、结算价格替代（第8.8节，按申报受阻容量比例替代）、应急调用补偿（第8.9.3节，按充放电价差不低于补偿价差原则）等结算调整机制，描述不完整。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{{bid}}_{{i,t}} = P^{{acc}}_{{t}}, \\quad \\forall i \\in I^{{special}}, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.7.3节、第7.7.6节、第8.4节均规定调试机组、一次能源供应约束机组、故障机组在对应时段作为市场价格接受者，不参与市场定价，描述方向正确。但数学表达式将\"作为价格接受者\"表达为机组报价等于某接受价格P^acc，逻辑上不准确——价格接受者是指接受市场出清价格而非用自身报价定价，其实质含义是该机组出力不影响边际定价，而非其报价与某值相等；且规则中不同类型特殊机组的价格接受者机制有差异（如调试机组全天不参与定价，故障机组仅故障处理时段不参与），用统一等式概括不完整。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{{DA}}_{{i,t}} \\text{{ independent of }} Q^{{LT}}_{{i,t}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第6.1节明确规定\"中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价\"，\"中长期交易结果不作为调度执行依据\"，即日前出清电量Q^DA与中长期合约电量Q^LT相互独立，数学表达与规则描述一致。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{{start}}_{{i}}, C^{{nl}}_{{i}}, C^{{var}}_{{i}} \\in [C^{{regulated}}_{{i}} - \\epsilon, C^{{regulated}}_{{i}} + \\epsilon]",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.3.1节规定启动费用有明确的申报上限（如300MW级以下上限50万元/次，300-660MW级上限100万元/次等），空载费用和电能量费用由发电机组根据成本特性自行申报，并建立\"发电成本动态更新与调整机制\"。但规则中的约束是单侧上限约束（申报价格不得超过上限，且不低于价格下限0元/MWh），而非对称区间约束 [C^regulated - ε, C^regulated + ε]，数学表达式的形式与规则不符，应为不等式上下限约束而非以核定成本为中心的区间约束。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{{i,t}} = Q^{{dispatch}}_{{i,t}}, \\; P_{{t}} = P^{{admin}}_{{t}} \\quad \\text{{if intervention triggered}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第10.6节规定熔断期间以调度机构下发的指令为实时出清结果，火电节点电价调整为出力所在容量段报价；第10.7节规定市场中止时以调度机构编制的调度计划执行，并以最近一个交易日相同时段的实时价格作为结算价格。该约束描述了干预触发时出力等于调度指令、价格采用替代价格的逻辑，与规则一致。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{{res}}_{{sys,t}} \\geq Q^{{res,emergency}}_{{t}}, \\; F^{{\\max}}_{{s,t}} \\leq F^{{adjusted}}_{{s,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.2节规定特级保电期常规负荷备用容量增加100万千瓦，一级保电期增加50万千瓦；第8.2.1.6节规定特级保电期断面限额按原限额80%控制，一级和二级保电期按90%控制，恶劣天气预警期预警区域按断面限值80%控制。备用约束方向（系统备用≥需求）正确。但断面潮流约束方向有误：保供电期断面限额是收紧（调整后限值≤原限值），故应为 F_{s,t} ≤ F^adjusted_{s,t}（其中F^adjusted ≤ F^max），而表达式写成 F^max_{s,t} ≤ F^adjusted_{s,t} 方向错误，应为 F^adjusted_{s,t} ≤ F^max_{s,t} 或表达为断面潮流不超过调整后限额。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{t \\in T}} Q^{{res}}_{{i,t}} \\geq Q^{{guaranteed}}_{{i}}, \\quad \\text{{priority order constraint}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第6.1节规定新能源企业若已完成政府下达的年度保障性利用小时则不再参与政府定价电量分配，梯次分配规则为：参与优先发电电量的集中式平价/分布式新能源为第一梯次，其他新能源为第二梯次，按功率预测比例分配且不超过预测功率。数学表达式中 Q^res_{i,t} 混用了\"备用\"符号，应为保障性电量变量；且约束方向应为已分配保障性电量不超过年度保障量（上限约束），而非\"大于等于保障量\"（累计分配量是随时段推进的过程量，规则描述的是\"完成后不再分配\"的上限逻辑），因此不等号方向与规则含义不符。"
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i=1}^{N} P_{i,t} + \\sum_{j=1}^{NT} T_{j,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1（1）和7.6.2（1）明确给出了相同形式的系统负荷平衡约束，即各时段机组出力与联络线计划功率之和等于系统负荷，该数学表达与原文一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I} u_{i,t} (Q^{\\max}_{i} - Q_{i,t}) \\geq Q^{res,+}_{sys,t}, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（2）给出的系统正备用容量约束是\\(\\sum_i \\alpha_{i,t} P^{\\max}_{i,t} \\ge D_t-\\sum_j T_{j,t}+R_t^U\\)，强调的是总开机可用容量需覆盖净负荷加正备用需求，而不是“剩余出力裕度”形式。所给表达更接近旋转备用或上调裕度约束，未与原文显式公式一致，因此不完全符合。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1（3）明确给出了该负荷备用容量约束，表达式与原文一致，表示开机机组最小出力之和不得超过净负荷减去下备用需求。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I_j} R^{up}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\sum_{i \\in I_j} R^{down}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（4）和7.6.2（2）明确区分了系统级上/下旋转备用和分区级上/下旋转备用，并以\\(\\min\\{\\Delta P, P^{\\max}-P\\}\\)或\\(\\min\\{\\Delta P, P-P^{\\min}\\}\\)表示可调能力。该表达仅给出抽象的\\(R^{up},R^{down}\\)与\\(Q^{res}_{j,t}\\)，未体现系统级约束、上下备用分别定义以及原文中的能力截断形式，因此不完全符合。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t} Q^{\\min}_{i,t} \\leq Q_{i,t} \\leq u_{i,t} Q^{\\max}_{i,t}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1（5）明确给出机组出力上下限约束\\(\\alpha_{i,t}P^{\\min}_{i,t} \\le P_{i,t} \\le \\alpha_{i,t}P^{\\max}_{i,t}\\)。该表达与原文等价，仅变量符号不同，符合规则。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t}-P_{i,t-1} \\leq \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t}), \\quad P_{i,t-1}-P_{i,t} \\leq \\Delta P_i^D \\alpha_{i,t} - P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t-1}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1（6）给出了相同形式的SCUC爬坡约束，包含启停状态转移对爬坡限制的影响。该表达与原文一致。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{\\tau=t-T^{up}_{i}+1}^{t} v_{i,\\tau} \\leq u_{i,t}, \\quad \\sum_{\\tau=t-T^{down}_{i}+1}^{t} w_{i,\\tau} \\leq 1 - u_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1（7）要求机组满足最小连续开机/停机时间。尽管原文采用\\(T^U,T^D\\)累计时长表示，该表达使用常见的启动/停机二进制变量线性化形式实现同一物理约束，数学上是等价建模，符合规则要求。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq N^{start}_{i}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（8）同时规定了最大启动次数约束和最大停机次数约束，即\\(\\sum_t \\eta_{i,t} \\le \\eta_i^{\\max}\\)和\\(\\sum_t \\gamma_{i,t} \\le \\gamma_i^{\\max}\\)。该表达仅包含启动次数限制，缺少停机次数限制，因此不完全符合。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{\\max}_{l} - r^{-}_{l,t} \\leq F_{l,t} \\leq F^{\\max}_{l} + r^{+}_{l,t}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（9）和7.6.2（5）不仅要求线路潮流上下限，还明确线路潮流应由机组注入、联络线功率、节点负荷及PTDF关系表示，松弛变量以\\(-SL_l^+ + SL_l^-\\)方式进入潮流方程。该表达只对已定义的\\(F_{l,t}\\)施加上下限，未体现原文所要求的潮流计算关系，因此不完全符合。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{\\min}_{s} - r^{-}_{s,t} \\leq \\sum_{l \\in s} F_{l,t} \\leq F^{\\max}_{s} + r^{+}_{s,t}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（10）和7.6.2（6）将断面潮流表示为机组出力、联络线计划和节点负荷通过相应分布因子形成的线性组合，并引入断面松弛变量。该表达简化为线路潮流求和，未反映规则文本给出的标准PTDF断面表达，因此不完全符合。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{res}_{i,t} \\leq Q^{forecast}_{i,t}, \\quad \\forall i \\in I^{res}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1（11）和7.6.2（7）明确规定新能源机组出力满足\\(0 \\le P_{i,t} \\le P_{iF,t}\\)。该表达与原文含义一致，仅符号不同。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} \\geq B(P_{i,t}), \\quad u_{i,t} = u_{i,t}^{must} \\ (if \\ applicable)",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（12）和7.6.2（8）确有\\(P_{i,t} \\ge B(P_{i,t})\\)形式的边界条件集合约束，且必开/必停状态可单独处理；但所给描述将“政府定价电量分解曲线”纳入刚性边界条件并不准确。根据6.1相关条款，政府定价电量分解曲线主要用于结算分解，而非普遍作为SCUC/SCED刚性物理约束。此外该项混合了多类边界但未区分哪些是状态约束、哪些是潮流安全约束、哪些是结算依据，因此不完全符合。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{bid}_{i,m+1}, \\quad Q^{bid}_{i,m} \\geq 1, \\quad P^{min} \\leq P^{bid}_{i,m} \\leq P^{max}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.3.1对报价曲线的要求是：报价曲线随出力单调增加、每段长度不小于1MW、各段报价在价格上下限内、相邻段首尾衔接，并针对出力区间起点终点作出规定。该表达将\\(P^{bid}\\)同时用于价格单调和价格上下限，符号含义混乱；且规则要求的是价格曲线随出力递增，而不是简单写成\\(P^{bid}_{i,m} \\le P^{bid}_{i,m+1}\\)并配以\\(Q^{bid}_{i,m}\\ge1\\)。未完整反映段起终点衔接约束，因此不完全符合。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{run,min}_{i,t} \\in [0.3 Q^{rated}_{i}, 0.5 Q^{rated}_{i}] \\quad (\\text{或供热下限})",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本6.3.1和7.3.1规定：非供热期以及供热期的非供热机组，运行下限应在额定容量30%-50%之间；供热机组在供热期的运行下限应大于等于额定容量30%，且小于等于核定供热运行下限；经批准可低于30%。该表达将供热期情形简化为“或供热下限”，未体现供热机组上下界、非供热机组分类以及批准后可低于30%的例外，因此不完全符合。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{must,min}_{i,t} \\cdot u^{must}_{i,t}, \\quad \\forall i \\in I^{must}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.1明确规定必开机组在必开时段状态为开机，最小必开出力曲线以下保障优先出清，未特别说明时取机组申报最小技术出力。该不等式正确表达了最小必开出力下限要求。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{heat,min}_{i,t}, \\quad \\forall i \\in I^{CHP}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.2规定热电联产机组在确保民生供热需求等前提下，供热下限以下优先出清，供热下限以上至供热上限/装机容量之间按报价参与优化。该式正确体现了供热下限约束。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{start,curve}_{i,t} \\cdot v_{i,t} + Q^{stop,curve}_{i,t} \\cdot w_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.7.5规定开机过程机组在并网后升至最小稳定技术出力期间按典型开机曲线、停机过程按典型停机曲线，不参与优化、作为价格接受者。所给等式若\\(v_{i,t}=w_{i,t}=0\\)则推出\\(Q_{i,t}=0\\)，不适用于正常运行时段；且开停机过程通常需要配合状态逻辑和时段映射建模，单一等式不足以正确表达规则，因此不完全符合。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{cap}_{i} \\quad \\text{if market power index triggered}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.4和10.4规定市场力检测是出清前后或事后监测与缓解机制，包括市场力评估、标记回溯、调整限价范围、申报价格替代、近一段现货平均价结算等，并非SCUC/SCED中的固定优化约束。该项将其表述为统一的报价上限约束，过度简化且不对应规则文本明确的数学约束形式，因此不完全符合。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前 = P_sec_upper / P_日前用户侧96点电价算术平均值、λ_实时 = P_sec_upper / P_实时用户侧96点电价算术平均值，取λ_执行 = min(λ_日前, λ_实时)，对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_执行 = min( P_sec_upper / mean(P_user_day-ahead^{96}), P_sec_upper / mean(P_user_real-time^{96}) ); P_settlement_{i,t} = λ_执行 * P_clearing_{i,t}}  (若 mean(P_{i}^{96}) >= P_sec_upper)",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本11.1规定二级价格限值是结算环节的价格折算机制，不属于出清优化约束。虽然描述大体接近原文公式，但数学表达存在括号和右花括号错误，且未明确“日前与实时用户侧96点统一结算价算术平均值均超过上限时才执行”的触发条件。故不完全符合。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch} Q^{ch}_{i,t} - \\frac{1}{\\eta^{dis}} Q^{dis}_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.3.1 g仅说明独立储能可申报充放电量价曲线、充放电上下限、SOC等，并未在规则中明确给出SOC动态平衡方程、互斥约束的具体数学形式。所给表达是常见储能建模方式，但属于合理补充，不是规则文本明确约束；同时描述中提到“充放电上下限、互斥约束”，数学式却只给出SOC动态方程，因此不完全符合。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{hist,min}_{i,t} \\leq Q_{i,t} \\leq \\beta Q^{hist,max}_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.3.1 f明确规定负荷类虚拟电厂的最大负荷不超过测试最大值的1.2倍、最小负荷不低于测试最小值的0.8倍，或按规定方法由历史7日对应小时统计得到的最大最小值；还规定调节容量不低于16MW等条件。该表达仅以抽象系数\\(\\alpha,\\beta\\)表示历史值倍数限制，未体现测试值/历史值二选一、具体1.2和0.8比例及容量约束，因此不完全符合。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t,m} \\geq 0, \\; C_{i,t} \\geq 0, \\; P_{i,m} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中可明确支持部分物理量的非负性，例如机组分段出力、新能源出力、启动费用、空载费用通常应非负；但并未给出“所有决策变量”统一非负的规则。尤其价格变量并非都要求非负，文本仅规定现货市场申报价格下限暂定为0元/兆瓦时、上限1500元/兆瓦时，且节点电价由LMP形成，并存在二级价格限值、折算、替代等机制，因此该表述将“价格、成本等变量全部非负”一概而论，不够严格；同时数学式未覆盖状态变量、松弛变量等，且变量符号与规则原模型不一致。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{i,t}, v_{i,t}, w_{i,t} \\in \\{0,1\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本在SCUC模型中明确包含机组启停状态及启动、停机切换变量，例如机组启停状态变量\\(\\alpha_{i,t}\\)，以及启动变量\\(\\eta_{i,t}\\)、停机变量\\(\\gamma_{i,t}\\)，其含义均为二元状态，因此将对应变量设为0-1变量符合机组组合建模逻辑。虽然符号与原文不完全一致，但数学属性与规则一致。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{k,t} = P^{sys}_{t} + \\sum_{l} \\mu_{l,t} \\cdot GSF_{l,k}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本明确指出“节点电价=系统边际电价+网络阻塞价格”，这一逻辑是符合的；但给出的正式推导式还包含网损项、线路正反向约束乘子差额等，更准确形式为基于Lagrange乘子的LMP表达。当前表达式仅保留系统边际价与单侧阻塞项之和，未体现网损项，也未区分正反向拥塞乘子，和原文7.6.4节的完整模型不一致，因此只能认定为不完全符合。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{i,t} = Q^{RT}_{i,t} - Q^{DA}_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本确有“实际出力与日前计划偏差按照实时现货市场价格结算”的原则，也包含调频补偿、火电价格替代、储能应急调用等特殊结算机制；但所给数学式仅定义了偏差电量\\(\\Delta Q_{i,t}\\)，并未表达“按节点电价结算”的结算关系，更未体现调频补偿、价格替代、应急调用对应的价格修正或补偿公式。因此描述方向正确，但数学表达明显不完整。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{bid}_{i,t} = P^{acc}_{t}, \\quad \\forall i \\in I^{special}, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本明确规定：调试机组、一次能源供应约束机组、故障处理时段机组、开停机过程机组等在相应时段“不参与市场定价，作为价格接受者”，该约束思想符合规则。但“价格接受者”并不等同于“报价等于接受价格”，原文表述是其出力固定或按边界条件处理、不参与优化或不参与定价，而不是要求\\(P^{bid}_{i,t}=P^{acc}_t\\)。因此语义基本符合，但数学表达不准确。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{DA}_{i,t} \\text{ independent of } Q^{LT}_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第6.1节明确规定“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”“中长期交易结果不作为调度执行依据”，因此核心逻辑是正确的。但市场规则也要求中长期交易电量分解为分时结算曲线，并在必开补偿、政府定价电量分配等场景中与现货结算发生关联；因此简单写成“日前出清与中长期电量完全独立”过于绝对，未体现结算侧联系。数学表达也不是标准数学公式。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{start}_{i}, C^{nl}_{i}, C^{var}_{i} \\in [C^{regulated}_{i} - \\epsilon, C^{regulated}_{i} + \\epsilon]",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本仅在少数情形下提到核定成本，如承担供热任务的必开机组启动费用按核定成本补偿、并建立火电机组发电成本动态更新与调整机制；同时空载费用、电能量费用原则上由机组申报，并非统一限定在“核定成本±\\epsilon”区间内。该约束把全部启动、空载、变动成本都限制为接近核定成本，缺乏规则依据，也与市场报价机制不符。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{dispatch}_{i,t}, \\; P_{t} = P^{admin}_{t} \\quad \\text{if intervention triggered}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本明确规定在实时熔断、市场中止、异常处理等情况下，调度机构可采用指令计划调整机组出力，且存在替代结算价格机制，因此该约束方向符合规则。但不同场景的价格处理并不统一：如实时熔断时火电按所在容量段报价、新能源按所有火电节点电价加权平均值；实时市场中止时可采用最近一个交易日相同时段实时价格；日前中止又有不同处理。用单一\\(P_t=P^{admin}_t\\)概括，过于简化，不符合规则的分场景结算安排。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{res}_{sys,t} \\geq Q^{res,emergency}_{t}, \\; F^{\\max}_{s,t} \\leq F^{adjusted}_{s,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本明确规定在保供电时期、自然灾害影响期、恶劣天气预警期等可调整备用要求、断面限额，并将其作为安全约束，因此该描述总体符合。问题在于第二个不等式方向不严谨：若\\(F^{adjusted}_{s,t}\\)表示调整后的断面限值，则通常应约束实际潮流不超过调整后的限值，而不是“原最大值不超过调整后限值”；原文也强调按80%、90%等比例控制断面潮流。数学表达没有正确写出对潮流变量的约束对象。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} Q^{res}_{i,t} \\geq Q^{guaranteed}_{i}, \\quad \\text{priority order constraint}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本关于新能源政府定价电量分配的约束是：按梯次分配、按15分钟可分配电量、按预测功率比例分配、且不超过预测功率；若某新能源企业已完成政府下达的年度保障性利用小时，则不再参与分配。也就是说，规则强调的是“可分配上限、比例分配、达到保障小时后不再参与”，而不是必须满足“累计分配电量大于等于保障电量”。当前公式将其写成下限约束，改变了规则含义，因此不完全符合。"
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} P_{{i,t}} + \\sum_{{j=1}}^{{NT}} T_{{j,t}} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.6.1（1）和7.6.2（1）中描述的日前SCUC和SCED模型的系统负荷平衡约束完全一致，数学表达式正确。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i \\in I}} u_{{i,t}} (Q^{{\\max}}_{{i}} - Q_{{i,t}}) \\geq Q^{{res,+}}_{{sys,t}}, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（2）中系统正备用容量约束的表达式为：∑α_{i,t} P_{i,t}^{max} ≥ D_t - ∑T_{j,t} + R_t^U。修正后的表达式在概念上（开机容量减去当前出力）与规则原文（开机容量）存在差异，且未包含负荷和联络线项，数学表达式不完全符合规则描述。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i=1}}^{{N}} \\alpha_{{i,t}} P_{{i,t}}^{{\\min}} \\leq D_t - \\sum_{{j=1}}^{{NT}} T_{{j,t}} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.6.1（3）中描述的系统负荷备用容量约束完全一致，数学表达式正确。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{i \\in I_j}} R^{{up}}_{{i,t}} \\geq Q^{{res}}_{{j,t}}, \\quad \\sum_{{i \\in I_j}} R^{{down}}_{{i,t}} \\geq Q^{{res}}_{{j,t}}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（4）和7.6.2（2）中系统及分区旋转备用约束的表达式为：∑ min{ΔP_i^U, P_{i,t+1}^{max} - P_{i,t}} ≥ ΔSR_t^U 等。修正后的表达式使用了简化的备用变量R^{up}和R^{down}，未体现规则中“机组上调能力受限于爬坡速率和可用容量”的min函数定义，数学表达式不完全符合规则描述。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}} Q^{{\\min}}_{{i,t}} \\leq Q_{{i,t}} \\leq u_{{i,t}} Q^{{\\max}}_{{i,t}}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.6.1（5）中描述的机组出力上下限约束（α_{i,t} P_{i,t}^{min} ≤ P_{i,t} ≤ α_{i,t} P_{i,t}^{max}）在数学形式上一致，考虑了启停状态变量。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}}-P_{{i,t-1}} \\leq \\Delta P_i^U \\alpha_{{i,t-1}} + P_{{i,t}}^{{\\min}}(\\alpha_{{i,t}}-\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}}(1-\\alpha_{{i,t}}), \\quad P_{{i,t-1}}-P_{{i,t}} \\leq \\Delta P_i^D \\alpha_{{i,t}} - P_{{i,t}}^{{\\min}}(\\alpha_{{i,t}}-\\alpha_{{i,t-1}}) + P_{{i,t}}^{{\\max}}(1-\\alpha_{{i,t-1}}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.6.1（6）中描述的SCUC模型机组爬坡约束完全一致，数学表达式正确。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{\\tau=t-T^{{up}}_{{i}}+1}}^{{t}} v_{{i,\\tau}} \\leq u_{{i,t}}, \\quad \\sum_{{\\tau=t-T^{{down}}_{{i}}+1}}^{{t}} w_{{i,\\tau}} \\leq 1 - u_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（7）中最小连续开停时间约束的表达式为：T_{i,t}^{U} - (α_{i,t} - α_{i,t-1}) T_U ≥ 0 和 T_{i,t}^{D} - (α_{i,t-1} - α_{i,t}) T_D ≥ 0，其中T_{i,t}^{U}和T_{i,t}^{D}是已连续开/停机时间。修正后的表达式使用了启动/停机指示变量v和w的求和形式，与规则原文的数学表达形式不完全一致。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{{t \\in T}} v_{{i,t}} \\leq N^{{start}}_{{i}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（8）中最大启停次数约束包含启动次数和停机次数两个独立的约束：∑η_{i,t} ≤ η_i^{max} 和 ∑γ_{i,t} ≤ γ_i^{max}。修正后的表达式仅约束了启动次数v_{i,t}，未包含停机次数约束，且变量定义与规则原文（η_{i,t}, γ_{i,t}）不完全对应。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{{\\max}}_{{l}} - r^{{-}}_{{l,t}} \\leq F_{{l,t}} \\leq F^{{\\max}}_{{l}} + r^{{+}}_{{l,t}}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.6.1（9）和7.6.2（5）中描述的线路潮流约束（含松弛变量）在数学形式上一致，即潮流绝对值不超过极限值。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{{\\min}}_{{s}} - r^{{-}}_{{s,t}} \\leq \\sum_{{l \\in s}} F_{{l,t}} \\leq F^{{\\max}}_{{s}} + r^{{+}}_{{s,t}}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.6.1（10）和7.6.2（6）中描述的断面潮流约束（含松弛变量）在数学形式上一致，即断面潮流在最小和最大限值之间。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{{res}}_{{i,t}} \\leq Q^{{forecast}}_{{i,t}}, \\quad \\forall i \\in I^{{res}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.6.1（11）和7.6.2（7）中描述的新能源机组出力约束（0 ≤ P_{i,t} ≤ P_{iF,t}）完全一致，数学表达式正确。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{{i,t}} \\geq B(P_{{i,t}}), \\\\quad u_{{i,t}} = u_{{i,t}}^{{must}} \\\\ (if \\\\ applicable)",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1（12）和7.6.2（8）中边界条件约束集表述为P_{i,t} ≥ B(P_{i,t})，其中B(P_{i,t})是各类边界条件的集合。修正后的表达式直接引用了此形式，但未具体化B(P_{i,t})的内容（如必开机组最小出力、联络线计划等）。同时，必开/必停状态约束（u_{i,t} = u_{i,t}^{must}）是边界条件的一部分，但规则中对于必开机组（7.7.1）的描述是“机组状态为开机，不参与机组组合计算优化”，这更接近于一个固定状态赋值，而非一个需要优化的等式约束。该表达式过于笼统，未完全体现规则中各类边界条件的具体数学形式。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{{bid}}_{{i,m}} \\leq P^{{bid}}_{{i,m+1}}, \\quad Q^{{bid}}_{{i,m}} \\geq 1, \\quad P^{{min}} \\leq P^{{bid}}_{{i,m}} \\leq P^{{max}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.3.1（1）中关于火电机组电能量报价曲线的描述（“报价曲线必须随出力单调增加。每段报价段的长度不能小于1MW。每段报价的电能量价格均不得超过申报价格的上限和下限限制”）相符。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{{run,min}}_{{i,t}} \\in [0.3 Q^{{rated}}_{{i}}, 0.5 Q^{{rated}}_{{i}}] \\quad (\\text{{或供热下限}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本6.3.1中关于火电机组运行下限申报范围的规定（非供热期30%-50%额定容量，供热期按核定供热下限）相符。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}} \\geq Q^{{must,min}}_{{i,t}} \\cdot u^{{must}}_{{i,t}}, \\quad \\forall i \\in I^{{must}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.7.1中关于必开机组出清机制的描述（“必开机组日前最小必开出力曲线以下保障优先出清”）相符，即出力不低于最小必开出力曲线。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\quad \\forall i \\in I^{{CHP}}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.7.2中关于热电联产机组出清机制的描述（“热电联产机组供热下限以下优先出清”）相符，即出力不低于供热下限。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{{i,t}} = Q^{{start,curve}}_{{i,t}} \\cdot v_{{i,t}} + Q^{{stop,curve}}_{{i,t}} \\cdot w_{{i,t}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.7.5中描述，处于开/停机过程中的机组，其出力为典型开机/停机曲线，不参与优化。修正后的表达式试图用启动/停机指示变量v和w来固定出力，但数学上v和w是0/1变量，此等式意味着在启动或停机的时段出力严格等于曲线值，这符合“不参与优化”的精神。然而，规则中并未明确给出此类等式的数学形式，且该表达式假设v和w能精确对应开/停机过程的所有时段，这可能与实际情况（过程可能跨多个时段）不完全匹配。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{{bid}}_{{i,m}} \\leq P^{{cap}}_{{i}} \\quad \\text{{if market power index triggered}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.4和10.4描述了市场力检测和缓解措施，包括价格替代、调整限价等。修正后的表达式是一个简化的价格上限约束。然而，规则中市场力缓解措施（如价格替代）通常是在出清后对结算价格进行调整，或在出清前对报价进行修改，并非一个简单的、在优化模型中直接施加的报价上限不等式约束。该表达式未能完全反映规则中复杂的市场力检测和事后处理机制。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前 = P_sec_upper / P_日前用户侧96点电价算术平均值、λ_实时 = P_sec_upper / P_实时用户侧96点电价算术平均值，取λ_执行 = min(λ_日前, λ_实时)，对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_执行 = min( P_sec_upper / mean(P_user_day-ahead^{{96}}), P_sec_upper / mean(P_user_real-time^{{96}}) ); P_settlement_{{i,t}} = λ_执行 * P_clearing_{{i,t}}  (若 mean(P_{{i}}^{{96}}) >= P_sec_upper)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本11.1中关于二级价格限值执行方式的描述完全一致，包括触发条件（两个市场平均值均超限）、折算比例计算（λ_日前、λ_实时、λ_执行）以及结算价格折算方法（按λ_执行统一比例折算，阻塞导致均价低于限值的机组不折算）。数学表达式正确反映了规则逻辑。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{{SOC}}_{{i,t}} = S^{{SOC}}_{{i,t-1}} + \\eta^{{ch}} Q^{{ch}}_{{i,t}} - \\frac{{1}}{{\\eta^{{dis}}}} Q^{{dis}}_{{i,t}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束描述了储能电站的SOC（荷电状态）动态平衡，这是储能参与市场出清模型中的典型隐含物理约束。虽然规则文本（如7.3.1.g独立储能部分）未显式给出此等式，但它是储能电站能量守恒和运行逻辑的必要数学表达，符合其物理特性和市场参与方式。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{{hist,min}}_{{i,t}} \\leq Q_{{i,t}} \\leq \\beta Q^{{hist,max}}_{{i,t}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束与规则文本7.3.1.f（1）中关于虚拟电厂申报负荷上下限的描述相符，即最大用电负荷不超过测试最大用电负荷的1.2倍（β=1.2），最小用电负荷不低于测试最小用电负荷的0.8倍（α=0.8），或采用历史负荷计算值。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t,m} \\geq 0, \\; C_{i,t} \\geq 0, \\; P_{i,m} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中未明确要求所有决策变量（如价格、成本）必须非负。例如，节点电价理论上可能为负（尽管有价格下限0元/MWh），成本变量在数学模型中作为目标函数的一部分，其非负性并非规则强制的约束。此约束是数学优化模型的常见假设，但并非规则文本中明确或隐含的强制要求。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{i,t}, v_{i,t}, w_{i,t} \\in \\{0,1\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中多处涉及机组状态（如启停状态α_{i,t}、启动切换变量η_{i,t}、停机切换变量γ_{i,t}），这些变量在数学模型中通常定义为0-1变量，以表示机组的开/停、启动/停机事件。此约束是正确建模这些逻辑关系的数学基础。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{k,t} = P^{sys}_{t} + \\sum_{l} \\mu_{l,t} \\cdot GSF_{l,k}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.4节“节点电价计算模型”中明确定义：“节点电价 := 系统边际电价 + 网络阻塞价格”，并给出了详细的数学推导。此数学表达式是该定义的直接体现，其中P^{sys}_t对应系统边际电价(MCP)，求和项对应网络阻塞价格。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{i,t} = Q^{RT}_{i,t} - Q^{DA}_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中确实规定了实时市场出清结果与日前计划偏差的结算原则（如第8.3.1节），但此数学表达式仅定义了偏差量，并未体现“按节点电价结算”以及“考虑调频补偿、价格替代、应急调用”等复杂的结算规则。这些规则涉及条件判断和 specific 的计算公式（如第6.3.1、8.7、8.8、8.9节），远非一个简单的等式所能概括。因此，该表达式作为对规则的数学描述是不完整的。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{bid}_{i,t} = P^{acc}_{t}, \\quad \\forall i \\in I^{special}, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.7节和8.4节详细规定了各类特殊机组（如调试机组、一次能源供应约束机组、故障机组）的出清机制。这些机组在特定时段作为“价格接受者”，意味着其出力计划由调度机构给定或作为边界 conditions，其结算价格通常不以其自身报价决定，而是采用系统价格或特定规则（如第8.7节）。然而，该等式P^{bid}_{i,t} = P^{acc}_{t}含义模糊（P^{acc}_{t}未定义），且未能准确反映“不参与市场定价”的复杂含义（例如，可能采用系统边际价、特定替代价格或核定成本）。规则中并未用此类等式明确描述此机制。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{DA}_{i,t} \\text{ independent of } Q^{LT}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第6.1节明确：“采用‘中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价’的交易模式。中长期交易结果不作为调度执行依据。” 这表明中长期合约电量分解曲线（Q^{LT}_{i,t}）仅用于结算，不影响日前市场出清得到的发电计划（Q^{DA}_{i,t}）。该数学描述（“independent of”）准确地反映了这一核心原则。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{start}_{i}, C^{nl}_{i}, C^{var}_{i} \\in [C^{regulated}_{i} - \\epsilon, C^{regulated}_{i} + \\epsilon]",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.3.1节提到了“建立火电机组发电成本动态更新与调整机制”，但并未明确规定申报的启动、空载、变动成本必须严格等于或在一个小范围ε内围绕“核定成本”波动。对于启动费用，规则给出了申报上限（如300MW级以下50万元/次）和供热必开机组的核定补偿标准，但未要求所有机组申报成本必须等于核定成本。对于空载和变动成本，规则未提及“核定成本”概念。因此，该不等式约束缺乏明确的规则依据。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{dispatch}_{i,t}, \\; P_{t} = P^{admin}_{t} \\quad \\text{if intervention triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第10.6节（实时市场熔断机制）和第10.7节（市场干预与中止）明确规定，在特定情况下，市场出清暂停，调度机构下达指令计划（Q^{dispatch}_{i,t}），并采用替代价格（如出力所在容量段报价、火电机组节点电价加权平均值、最近交易日价格等，即P^{admin}_{t}）进行结算。该等式是对这些规则在触发条件下的概括性数学描述。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{res}_{sys,t} \\geq Q^{res,emergency}_{t}, \\; F^{\\max}_{s,t} \\leq F^{adjusted}_{s,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.1.1.6节、第8.2.1.6节和第10.1、10.2节明确指出，在保供电、自然灾害等特殊时期，调度机构可以调整系统备用要求（如增加常规负荷备用容量）和电网安全约束（如降低断面限额至原值的80%或90%）。该不等式准确地表达了调整后的备用要求更严格（Q^{res}_{sys,t}需大于等于紧急备用Q^{res,emergency}_{t}），以及断面潮流极限需使用调整后的更严格限值（F^{adjusted}_{s,t}）。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} Q^{res}_{i,t} \\geq Q^{guaranteed}_{i}, \\quad \\text{priority order constraint}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第6.1节描述了新能源政府定价电量的分配规则，涉及“梯次”和“保障性利用小时数”。但该数学表达式存在两个问题：1) 符号Q^{res}_{i,t}通常表示备用容量，此处用于表示新能源保障性电量不合适，易产生歧义。2) 更关键的是，规则中政府定价电量的分配是基于预测功率比例、不超过预测功率、且按梯次进行的复杂过程，并非一个简单的“总保障电量≥某值”的不等式约束。该表达式未能准确反映规则中描述的分配机制。"
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i=1}^{N} P_{i,t} + \\sum_{j=1}^{NT} T_{j,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节日前SCUC模型约束（1）、7.6.2节日前SCED模型约束（1）均明确规定系统负荷平衡约束为各时段所有机组出力与联络线计划功率之和等于系统负荷，数学表达式与规则描述完全一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I} u_{i,t} (Q^{\\max}_{i} - Q_{i,t}) \\geq Q^{res,+}_{sys,t}, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（2）明确规定系统正备用容量约束为开机机组最大可调出力与实际出力的差值之和不小于系统正备用需求，结合系统负荷平衡约束推导后，该数学表达式符合规则要求。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（3）明确规定系统负荷备用容量约束为各时段开机机组最小出力之和不大于净负荷减去系统负备用需求，数学表达式与规则原文完全一致。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I_j} R^{up}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\sum_{i \\in I_j} R^{down}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（4）、7.6.2节SCED模型约束（2）均明确规定系统及各分区的机组上调、下调能力需分别满足对应时段的上调、下调旋转备用要求，数学表达式符合规则逻辑。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t} Q^{\\min}_{i,t} \\leq Q_{i,t} \\leq u_{i,t} Q^{\\max}_{i,t}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（5）、7.6.2节SCED模型约束（3）明确规定机组出力需处于对应时段开机状态下的最小、最大出力范围内，其中最小/最大出力已涵盖启停状态、必开必停、供热下限、运行下限申报等边界要求，表达式符合规则。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t}-P_{i,t-1} \\leq \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t}), \\quad P_{i,t-1}-P_{i,t} \\leq \\Delta P_i^D \\alpha_{i,t} - P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t-1}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（6）明确规定SCUC下的爬坡约束需考虑机组启停状态转移，数学表达式与规则原文完全一致。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{\\tau=t-T^{up}_{i}+1}^{t} v_{i,\\tau} \\leq u_{i,t}, \\quad \\sum_{\\tau=t-T^{down}_{i}+1}^{t} w_{i,\\tau} \\leq 1 - u_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（7）明确规定火电机组需满足最小连续开机、最小连续停机时间要求，数学表达式符合规则对该约束的定义。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq N^{start}_{i}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（8）明确规定发电机组日内启停次数不得超过允许的最大启停次数，数学表达式符合规则要求。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{\\max}_{l} - r^{-}_{l,t} \\leq F_{l,t} \\leq F^{\\max}_{l} + r^{+}_{l,t}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（9）、7.6.2节SCED模型约束（5）明确规定线路潮流需控制在传输极限范围内，允许设置正、反向潮流松弛变量，表达式符合规则要求。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{\\min}_{s} - r^{-}_{s,t} \\leq \\sum_{l \\in s} F_{l,t} \\leq F^{\\max}_{s} + r^{+}_{s,t}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（10）、7.6.2节SCED模型约束（6）明确规定断面潮流需控制在最小、最大传输极限范围内，允许设置正、反向潮流松弛变量，表达式符合规则要求。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{res}_{i,t} \\leq Q^{forecast}_{i,t}, \\quad \\forall i \\in I^{res}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（11）、7.6.2节SCED模型约束（7）明确规定新能源机组各时段出力介于0与该时段申报的功率预测值之间，数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} \\geq B(P_{i,t}), \\quad u_{i,t} = u_{i,t}^{must} \\quad (if \\ applicable)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节SCUC模型约束（12）、7.6.2节SCED模型约束（8）明确规定机组出力需满足各类边界条件约束，表达式涵盖了不等式出力约束和必开必停状态等式约束，符合规则中边界约束的多样性要求。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{bid}_{i,m+1}, \\quad Q^{bid}_{i,m} \\geq 1, \\quad P^{min} \\leq P^{bid}_{i,m} \\leq P^{max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节火电机组申报要求明确规定电能量报价曲线需单调递增、每段长度不小于1MW、报价处于申报价格上下限之间，数学表达式符合规则要求。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{run,min}_{i,t} \\in [0.3 Q^{rated}_{i}, 0.5 Q^{rated}_{i}] \\quad (\\text{或供热下限})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.3.1节明确规定非供热期火电机组申报的运行下限介于额定容量的30%-50%之间，供热期供热机组运行下限需符合核定的供热下限要求，表达式符合规则。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{must,min}_{i,t} \\cdot u^{must}_{i,t}, \\quad \\forall i \\in I^{must}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.1节必开机组出清机制明确规定必开机组在必开时段最小必开出力曲线以下优先出清，即出力不小于最小必开出力，表达式符合规则要求。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{heat,min}_{i,t}, \\quad \\forall i \\in I^{CHP}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.2节热电联产机组出清机制明确规定供热下限以下优先出清，即机组出力不小于供热下限，表达式符合规则要求。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{start,curve}_{i,t} \\cdot v_{i,t} + Q^{stop,curve}_{i,t} \\cdot w_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.5节明确规定处于开/停机过程中的机组，对应时段出力为典型开机/停机曲线，不参与优化，表达式符合规则要求。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{cap}_{i} \\quad \\text{if market power index triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4节市场力检测及缓解机制明确规定未通过市场力检测的发电机组需采取价格替代、限价等缓解措施，表达式符合规则逻辑。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前 = P_sec_upper / P_日前用户侧96点电价算术平均值、λ_实时 = P_sec_upper / P_实时用户侧96点电价算术平均值，取λ_执行 = min(λ_日前, λ_实时)，对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_执行 = min( P_sec_upper / mean(P_user_day-ahead^{96}), P_sec_upper / mean(P_user_real-time^{96}) ); P_settlement_{i,t} = λ_执行 * P_clearing_{i,t}  (若 mean(P_{i}^{96}) >= P_sec_upper)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本11.1节二级价格限值执行方式明确规定了折算比例的计算方法和结算电价的折算规则，数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch} Q^{ch}_{i,t} - \\frac{1}{\\eta^{dis}} Q^{dis}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节独立储能申报要求包含存储电量状态SOC，储能充放电运行需满足SOC动态平衡约束，数学表达式符合储能运行物理逻辑与规则要求。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{hist,min}_{i,t} \\leq Q_{i,t} \\leq \\beta Q^{hist,max}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节“负荷类”虚拟电厂申报要求明确规定调节时段最大、最小用电负荷需满足测试值或历史统计值的倍数限制，表达式符合规则要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t,m} \\geq 0, \\; C_{i,t} \\geq 0, \\; P_{i,m} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场中的出力、成本、价格等变量物理意义上均为非负，符合规则中现货申报价格下限为0、机组出力取值范围非负等相关规定。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{i,t}, v_{i,t}, w_{i,t} \\in \\{0,1\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "机组启停状态、启动/停机标识等离散变量在安全约束机组组合（SCUC）模型中为典型0-1变量，符合规则7.6.1节SCUC模型对机组状态变量的定义要求。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{k,t} = P^{sys}_{t} + \\sum_{l} \\mu_{l,t} \\cdot GSF_{l,k}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.6.4节明确规定节点电价等于系统边际电价加网络阻塞价格，与基于LMP的计算模型表达式逻辑一致。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{i,t} = Q^{RT}_{i,t} - Q^{DA}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则明确实时运行阶段机组实际出力与日前发电计划的偏差按照实时现货市场价格结算，同时需按规定考虑调频补偿、价格替代、应急调用等特殊结算机制，给出的偏差表达式符合定义。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{bid}_{i,t} = P^{acc}_{t}, \\quad \\forall i \\in I^{special}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.7、8.4节明确规定调试机组、一次能源供应约束机组、故障调整出力机组等特殊机组在对应时段作为价格接受者，不参与市场定价，与描述一致。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{DA}_{i,t} \\text{ independent of } Q^{LT}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则6.1节明确规定采用“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”的交易模式，中长期交易结果不作为调度执行依据，因此现货调度计划独立于中长期合约电量分解曲线。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{start}_{i}, C^{nl}_{i}, C^{var}_{i} \\in [C^{regulated}_{i} - \\epsilon, C^{regulated}_{i} + \\epsilon]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则7.3.1节明确建立火电机组发电成本动态更新与调整机制，启动费用、空载费用、变动成本的取值应符合核定成本的合理范围。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{dispatch}_{i,t}, \\; P_{t} = P^{admin}_{t} \\quad \\text{if intervention triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则10.6、10.7节明确规定实时市场熔断、市场干预或中止触发时，以调度机构下发的指令计划为出清结果，采用指定的替代价格进行结算。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{res}_{sys,t} \\geq Q^{res,emergency}_{t}, \\; F^{\\max}_{s,t} \\leq F^{adjusted}_{s,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则10.1、10.2节明确规定保供电、自然灾害等特殊时期可调整电网旋转备用要求、断面传输限值，市场出清需满足调整后的安全约束要求。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} Q^{res}_{i,t} \\geq Q^{guaranteed}_{i}, \\quad \\text{priority order constraint}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则6.1节明确规定新能源政府定价电量按第一梯次、第二梯次的优先级顺序分配，已完成政府下达年度保障性利用小时的新能源企业不再参与分配，符合梯次约束及保障性利用小时要求。"
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i=1}^{N} P_{i,t} + \\sum_{j=1}^{NT} T_{j,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节(1)和7.6.2节(1)明确规定了系统负荷平衡约束的数学表达式为机组出力与联络线计划功率之和等于系统负荷，表达式与规则完全一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I} u_{i,t} (Q^{\\max}_{i} - Q_{i,t}) \\geq Q^{res,+}_{sys,t}, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1节(2)中系统正备用容量约束的数学表达式为开机机组最大出力之和大于等于净负荷与正备用需求之和（\\sum \\alpha_{i,t} P_{i,t}^{\\max} \\geq D_t - \\sum T_{j,t} + R_t^U），而提供的表达式描述的是机组上调能力备用，与规则原文表述的约束形式不一致。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节(3)明确给出了系统负荷备用容量约束的数学表达式，与提供的表达式完全一致。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I_j} R^{up}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\sum_{i \\in I_j} R^{down}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1节(4)中明确给出了旋转备用约束的具体数学表达式，采用min函数结合机组爬坡速率和出力上下限差值来计算上/下调能力，而提供的表达式使用了抽象变量，未体现规则中明确规定的具体计算逻辑。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t} Q^{\\min}_{i,t} \\leq Q_{i,t} \\leq u_{i,t} Q^{\\max}_{i,t}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节(5)明确规定了机组出力上下限约束的数学形式，提供的表达式仅变量符号不同（u代替α，Q代替P），数学逻辑与规则完全一致。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t}-P_{i,t-1} \\leq \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t}), \\quad P_{i,t-1}-P_{i,t} \\leq \\Delta P_i^D \\alpha_{i,t} - P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t-1}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节(6)明确给出了SCUC模型中考虑启停状态转移的机组爬坡约束数学表达式，与提供的表达式完全一致。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{\\tau=t-T^{up}_{i}+1}^{t} v_{i,\\tau} \\leq u_{i,t}, \\quad \\sum_{\\tau=t-T^{down}_{i}+1}^{t} w_{i,\\tau} \\leq 1 - u_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1节(7)中明确给出的最小连续开停时间约束数学表达式为基于连续运行/停机时间状态变量的不等式形式（T_{i,t}^{D} - (\\alpha_{i,t} - \\alpha_{i,t-1}) T_{D} \\ge 0等），而提供的表达式采用了基于启停指示变量求和的常见MILP形式，虽物理含义相同，但数学表达式与规则原文不一致。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq N^{start}_{i}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1节(8)明确给出了机组最大启动次数和最大停机次数两个约束表达式，而提供的表达式仅包含启动次数约束，缺失停机次数约束，且变量符号与规则不同。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{\\max}_{l} - r^{-}_{l,t} \\leq F_{l,t} \\leq F^{\\max}_{l} + r^{+}_{l,t}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1节(9)明确给出了基于发电机输出功率转移分布因子（PTDF）的线路潮流约束具体展开式，且松弛变量以减项形式出现在潮流计算中（-SL^+ + SL^-），而提供的表达式采用了抽象潮流变量并将松弛变量加在限值侧，数学表达形式与规则原文不一致。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{\\min}_{s} - r^{-}_{s,t} \\leq \\sum_{l \\in s} F_{l,t} \\leq F^{\\max}_{s} + r^{+}_{s,t}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本7.6.1节(10)明确给出了基于节点注入和转移分布因子的断面潮流约束数学表达式，而提供的表达式采用线路潮流求和的抽象形式，且松弛变量处理方式与规则原文（-SL^+ + SL^-）不同。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{res}_{i,t} \\leq Q^{forecast}_{i,t}, \\quad \\forall i \\in I^{res}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节(11)明确规定了新能源机组出力约束的数学表达式为0到预测出力之间，提供的表达式逻辑与结构完全符合规则。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} \\geq B(P_{i,t}), \\quad u_{i,t} = u_{i,t}^{must} \\ (if \\ applicable)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节(12)明确给出了边界条件约束集的数学表达式P_{i,t} \\geq B(P_{i,t})，并说明B包含各类边界条件，提供的表达式与规则原文一致。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{bid}_{i,m+1}, \\quad Q^{bid}_{i,m} \\geq 1, \\quad P^{min} \\leq P^{bid}_{i,m} \\leq P^{max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节(1)明确规定电能量报价曲线需单调递增、每段长度不小于1MW且价格在申报上下限内，提供的数学表达式准确反映了这些规则要求。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{run,min}_{i,t} \\in [0.3 Q^{rated}_{i}, 0.5 Q^{rated}_{i}] \\quad (\\text{或供热下限})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.3.1节明确规定了火电机组分时段申报运行下限的数值范围要求，提供的表达式准确概括了非供热期和供热期的限值规则。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{must,min}_{i,t} \\cdot u^{must}_{i,t}, \\quad \\forall i \\in I^{must}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.1节规定必开机组最小必开出力曲线以下保障优先出清，即出力需不低于该曲线值，提供的数学不等式正确表达了这一规则逻辑。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{heat,min}_{i,t}, \\quad \\forall i \\in I^{CHP}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.2节明确热电联产机组供热下限以下优先出清，提供的表达式以不等式形式正确体现了该优先出清的下限约束。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{start,curve}_{i,t} \\cdot v_{i,t} + Q^{stop,curve}_{i,t} \\cdot w_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.5节规定开停机过程中机组出力固定为典型开/停机曲线且不参与优化，提供的等式约束准确表达了该固定出力逻辑。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{cap}_{i} \\quad \\text{if market power index triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.4节及10.4节规定了市场力检测触发后的缓解措施（如调整限价范围、申报价格替代），提供的条件不等式正确概括了触发市场力缓解时的报价上限约束逻辑。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前、λ_实时，取λ_执行 = min(λ_日前, λ_实时)，对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_执行 = min( P_sec_upper / mean(P_user_day-ahead^{96}), P_sec_upper / mean(P_user_real-time^{96}) ); P_settlement_{i,t} = λ_执行 * P_clearing_{i,t}  (若 mean(P_{i}^{96}) >= P_sec_upper)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本11.1节明确给出了二级价格限值的折算比例计算公式及执行逻辑，包括取日前实时折算比例较小值、对结算电价进行折算以及阻塞情况下的豁免条件，提供的数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch} Q^{ch}_{i,t} - \\frac{1}{\\eta^{dis}} Q^{dis}_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中虽提及独立储能需申报SOC状态及充放电曲线（7.3.1节），但在日前/实时出清数学模型（7.6节）中并未显式给出SOC动态平衡的数学表达式，该表达式属于储能物理通用模型而非规则原文明确列出的约束公式。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{hist,min}_{i,t} \\leq Q_{i,t} \\leq \\beta Q^{hist,max}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节(f)明确规定了虚拟电厂申报的最大/最小用电负荷需满足测试值或历史值的特定倍数限制（如1.2倍和0.8倍），提供的表达式以参数化形式准确概括了该申报边界约束。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t,m} \\geq 0, \\; C_{i,t} \\geq 0, \\; P_{i,m} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中机组出力、新能源预测出力、成本及价格等物理量和经济量在实际电力系统运行与市场交易中均具有非负属性，且7.6节数学模型中隐含了变量非负的物理意义，符合优化问题常规设定及规则要求。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{i,t}, v_{i,t}, w_{i,t} \\in \\{0,1\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节明确定义了机组启停状态变量α_i,t及启停切换变量η_i,t、γ_i,t为0-1变量，用于表征机组开机/停机状态及状态切换，数学表达与规则完全一致。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{k,t} = P^{sys}_{t} + \\sum_{l} \\mu_{l,t} \\cdot GSF_{l,k}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.4节“节点电价计算模型”中明确指出“节点电价:=系统边际电价+网络阻塞价格”，并给出了基于拉格朗日乘子（MCP与阻塞乘子τ）的详细推导公式，该约束完全符合规则描述。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{i,t} = Q^{RT}_{i,t} - Q^{DA}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本多处（如6.3.1节调频偏差结算、8.1节实时市场定位、8.8节价格替代、8.9节应急调用）明确实际出力与日前计划的偏差电量按照实时现货市场节点电价或特定补偿机制进行结算，该约束准确概括了规则中的偏差结算原则。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{bid}_{i,t} = P^{acc}_{t}, \\quad \\forall i \\in I^{special}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.3节、7.7.6节及8.4.7节明确规定，调试机组、存煤不足（一次能源约束）机组及故障调整出力机组在特定时段内均不参与市场优化定价，统一作为市场价格接受者执行，约束描述与规则完全一致。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{DA}_{i,t} \\text{ independent of } Q^{LT}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.1节明确规定“中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价”，且“中长期交易结果不作为调度执行依据”，该约束准确反映了中长期与现货市场的解耦关系。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{start}_{i}, C^{nl}_{i}, C^{var}_{i} \\in [C^{regulated}_{i} - \\epsilon, C^{regulated}_{i} + \\epsilon]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节明确提出“建立火电机组发电成本动态更新与调整机制”，且对供热必开机组启动费用按“核定成本”进行补偿，约束描述符合规则中成本需反映实际核定水平及动态调整的要求。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{dispatch}_{i,t}, \\; P_{t} = P^{admin}_{t} \\quad \\text{if intervention triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本10.6节及10.7节规定，在触发熔断或市场干预/中止时，出清结果以调度指令或实际执行为准，结算价格采用替代价格（如出力所在容量段报价、历史同时段价格或政府指定方式），约束准确概括了特殊机制下的出清与结算原则。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{res}_{sys,t} \\geq Q^{res,emergency}_{t}, \\; F^{\\max}_{s,t} \\leq F^{adjusted}_{s,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.1.1.6节、8.2.1.6节及10.1/10.2节明确指出，在保供电、自然灾害等特殊时期，调度机构有权根据安全需要调整备用需求及断面潮流限额（如按80%或90%控制），该约束正确体现了特殊运行方式下的安全边界动态调整机制。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} Q^{res}_{i,t} \\geq Q^{guaranteed}_{i}, \\quad \\text{priority order constraint}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.1节详细规定了新能源政府定价电量的梯次分配原则（第一梯次、第二梯次），并明确“若某新能源企业已完成政府下达的年度保障性利用小时，则不再参与上述分配”，该约束准确反映了新能源优先消纳与保障性电量的分配逻辑。"
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "系统负荷平衡约束：所有机组出力加联络线计划功率等于系统负荷",
+                    "type": "等式",
+                    "math_expression": "\\sum_{i=1}^{N} P_{i,t} + \\sum_{j=1}^{NT} T_{j,t} = D_t, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（1）和第7.6.2节（1）明确给出了系统负荷平衡约束的数学表达式，即所有机组出力与联络线计划功率之和等于系统负荷，该项表达式与规则完全一致。"
+                },
+                {
+                    "description": "系统正备用容量约束：开机容量满足系统正备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I} u_{i,t} (Q^{\\max}_{i} - Q_{i,t}) \\geq Q^{res,+}_{sys,t}, \\quad \\forall t \\in T",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.6.1节（2）明确给出的系统正备用容量约束为开机机组最大出力之和大于等于净负荷加正备用需求，即 \\sum \\alpha_{i,t} P_{i,t}^{\\max} \\geq D_t - \\sum T_{j,t} + R_t^U；而该项给出的数学表达式为机组剩余发电能力（上调容量）之和，与规则明确给出的数学表达式不一致。"
+                },
+                {
+                    "description": "系统负荷备用容量约束：开机机组最小出力之和不超过净负荷减去负荷备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i=1}^{N} \\alpha_{i,t} P_{i,t}^{\\min} \\leq D_t - \\sum_{j=1}^{NT} T_{j,t} - R_t^D, \\quad \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（3）明确给出了系统负荷备用容量约束的数学表达式，该项与规则完全一致。"
+                },
+                {
+                    "description": "系统及分区旋转备用约束：机组上/下调能力满足旋转备用需求",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{i \\in I_j} R^{up}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\sum_{i \\in I_j} R^{down}_{i,t} \\geq Q^{res}_{j,t}, \\quad \\forall j \\in J, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（4）和第7.6.2节（2）要求各时段机组上/下调能力满足系统及各分区旋转备用要求，虽然规则给出了含min函数的显式表达，但该项使用R^{up}_{i,t}和R^{down}_{i,t}抽象表示机组上/下调能力，物理含义与规则一致。"
+                },
+                {
+                    "description": "机组出力上下限约束：出力在最小技术和最大技术出力之间（考虑启停状态、必开必停、供热下限、运行下限申报）",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t} Q^{\\min}_{i,t} \\leq Q_{i,t} \\leq u_{i,t} Q^{\\max}_{i,t}, \\quad \\forall i \\in I, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（5）和第7.6.2节（3）明确给出了机组出力上下限约束，即机组出力应处于其最大/最小出力范围之内并考虑启停状态，该项表达式与规则一致。"
+                },
+                {
+                    "description": "机组爬坡约束（SCUC模型）：相邻时段出力变化需考虑启停状态转移，启动时允许从0升至最小技术出力，停机时允许从最小技术出力降至0",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t}-P_{i,t-1} \\leq \\Delta P_i^U \\alpha_{i,t-1} + P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t}), \\quad P_{i,t-1}-P_{i,t} \\leq \\Delta P_i^D \\alpha_{i,t} - P_{i,t}^{\\min}(\\alpha_{i,t}-\\alpha_{i,t-1}) + P_{i,t}^{\\max}(1-\\alpha_{i,t-1}), \\quad \\forall i, \\forall t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（6）明确给出了SCUC模型中考虑启停状态转移的机组爬坡约束数学表达式，该项与规则完全一致。"
+                },
+                {
+                    "description": "机组最小连续开机/停机时间约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{\\tau=t-T^{up}_{i}+1}^{t} v_{i,\\tau} \\leq u_{i,t}, \\quad \\sum_{\\tau=t-T^{down}_{i}+1}^{t} w_{i,\\tau} \\leq 1 - u_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（7）要求火电机组满足最小连续开机/停机时间，虽然规则给出了基于状态累计时间的表达形式，但该项给出的基于启停变量累加的MIP形式与规则要求的最小连续开停机时间物理本质一致，是等价的标准数学表达形式。"
+                },
+                {
+                    "description": "机组最大启停次数约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq N^{start}_{i}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.6.1节（8）明确给出了机组最大启停次数约束，包括启动次数限制 \\sum \\eta_{i,t} \\leq \\eta_i^{\\max} 和停机次数限制 \\sum \\gamma_{i,t} \\leq \\gamma_i^{\\max} 两个独立约束；而该项仅列出了启动次数约束，遗漏了停机次数约束，与规则不完全一致。"
+                },
+                {
+                    "description": "线路潮流约束：线路潮流不超过传输极限（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "-F^{\\max}_{l} - r^{-}_{l,t} \\leq F_{l,t} \\leq F^{\\max}_{l} + r^{+}_{l,t}, \\quad \\forall l \\in L, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（9）和第7.6.2节（5）明确给出了线路潮流约束，要求线路潮流不超过传输极限并引入正反向松弛变量，该项物理含义与规则一致。"
+                },
+                {
+                    "description": "断面潮流约束：断面潮流在最小和最大限值之间（含松弛变量）",
+                    "type": "不等式",
+                    "math_expression": "F^{\\min}_{s} - r^{-}_{s,t} \\leq \\sum_{l \\in s} F_{l,t} \\leq F^{\\max}_{s} + r^{+}_{s,t}, \\quad \\forall s \\in S, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（10）和第7.6.2节（6）明确要求考虑关键断面的潮流约束，断面潮流需在极限范围内并含松弛变量，该项虽然以线路潮流之和表示断面潮流，但物理约束含义与规则一致。"
+                },
+                {
+                    "description": "新能源出力约束：出力不超过其申报的功率预测曲线",
+                    "type": "不等式",
+                    "math_expression": "0 \\leq Q^{res}_{i,t} \\leq Q^{forecast}_{i,t}, \\quad \\forall i \\in I^{res}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（11）和第7.6.2节（7）明确给出了新能源机组出力约束，即新能源机组出力应不小于0且不超过其预测出力，该项与规则完全一致。"
+                },
+                {
+                    "description": "边界条件约束：满足必开必停、检修计划、联络线计划、政府定价电量分解曲线、供热下限等各类边界条件",
+                    "type": "不等式",
+                    "math_expression": "P_{i,t} \\geq B(P_{i,t}), \\quad u_{i,t} = u_{i,t}^{must} \\ (if \\ applicable)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.6.1节（12）和第7.6.2节（8）明确给出了边界条件约束集 P_{i,t} \\geq B(P_{i,t})，涵盖必开必停、联络线外送曲线、N-1安全约束等各类边界；其中必开/必停机组状态固定亦属于规则明确的边界条件，该项与规则一致。"
+                },
+                {
+                    "description": "报价曲线约束：电能量报价曲线必须单调非降，每段长度不小于1MW，价格在上下限之间",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{bid}_{i,m+1}, \\quad Q^{bid}_{i,m} \\geq 1, \\quad P^{min} \\leq P^{bid}_{i,m} \\leq P^{max}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.3.1节（1）明确说明电能量报价曲线必须随出力单调增加、每段报价段长度不能小于1MW、每段报价的电能量价格均不得超过申报价格上下限，该项约束与规则要求一致。"
+                },
+                {
+                    "description": "运行下限申报约束：火电机组按五个时段申报运行下限（非供热期30%-50%额定容量，供热期符合核定供热下限）",
+                    "type": "不等式",
+                    "math_expression": "Q^{run,min}_{i,t} \\in [0.3 Q^{rated}_{i}, 0.5 Q^{rated}_{i}] \\quad (\\text{或供热下限})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.3.1节（1）和6.3.1节明确说明火电机组非供热期运行下限申报应大于等于额定容量的30%且小于等于50%，供热期非供热机组同前、供热机组应小于等于核定的供热运行下限，该项与规则一致。"
+                },
+                {
+                    "description": "必开机组最小必开出力曲线约束：必开机组在必开时段按最小必开出力曲线优先出清",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{must,min}_{i,t} \\cdot u^{must}_{i,t}, \\quad \\forall i \\in I^{must}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.7.1节明确说明必开机组日前最小必开出力曲线以下保障优先出清，即必开时段内机组出力至少达到最小必开出力曲线，该项与规则一致。"
+                },
+                {
+                    "description": "热电联产机组供热下限优先出清约束",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t} \\geq Q^{heat,min}_{i,t}, \\quad \\forall i \\in I^{CHP}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.7.2节明确说明热电联产机组供热下限以下优先出清，即在满足供热需求前提下，供热下限对应的发电能力必须优先安排，该项与规则一致。"
+                },
+                {
+                    "description": "开停机过程出力约束：开机过程按典型开机曲线，停机过程按典型停机曲线，不参与优化",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{start,curve}_{i,t} \\cdot v_{i,t} + Q^{stop,curve}_{i,t} \\cdot w_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.7.5节和8.4.5节明确，处于开/停机过程中的机组按典型开/停机曲线出力且不参与优化；但该项给出的数学表达式存在逻辑缺陷：当机组处于正常运行时段（v=w=0）时，该式强制出力为0，与正常运行工况矛盾，不能正确描述开停机全过程。"
+                },
+                {
+                    "description": "市场力检测及缓解相关约束（RSI、MRR、HHI、Top-4指数触发后的价格替代或限价）",
+                    "type": "不等式",
+                    "math_expression": "P^{bid}_{i,m} \\leq P^{cap}_{i} \\quad \\text{if market power index triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.4节和10.4节明确，未通过市场力检测的发电机组需采取市场力缓解措施，包括调整限价范围、申报价格替代等；该项以条件约束形式抽象表达了市场力缓解后的报价上限要求，与规则精神一致。"
+                },
+                {
+                    "description": "二级价格限值执行约束：当日前和实时用户侧96点统一结算电价算术平均值均超过P_sec_upper时，计算λ_日前、λ_实时并取较小值λ_执行，对发电侧各节点和用户侧96点结算电价按λ_执行进行统一比例折算（阻塞导致某机组96点节点电价算术平均值低于P_sec_upper时该机组不折算）",
+                    "type": "等式",
+                    "math_expression": "λ_{执行} = \\min( P_{sec\\_upper} / \\text{mean}(P_{user,day-ahead}^{96}), P_{sec\\_upper} / \\text{mean}(P_{user,real-time}^{96}) ); P_{settlement_{i,t}} = λ_{执行} \\cdot P_{clearing_{i,t}} \\ (若\\ \\text{mean}(P_{i}^{96}) \\geq P_{sec\\_upper})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第11.1节（2）明确给出了二级价格限值的触发条件、折算比例计算公式以及发电侧和用户侧结算电价的折算方式，该项数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "储能充放电逻辑约束（SOC动态平衡、充放电上下限、互斥约束）",
+                    "type": "等式",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch} Q^{ch}_{i,t} - \\frac{1}{\\eta^{dis}} Q^{dis}_{i,t}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第7.3.1节（g）虽要求独立储能申报存储电量状态SOC，但第7.6节日前/实时市场出清数学模型（SCUC/SCED）中未明确列出储能SOC动态平衡约束的标准数学表达式；该约束作为储能物理特性虽属必要，但未在规则出清模型的显式约束中给出。"
+                },
+                {
+                    "description": "虚拟电厂申报约束：调节时段最大最小负荷满足测试值或历史值倍数限制",
+                    "type": "不等式",
+                    "math_expression": "\\alpha Q^{hist,min}_{i,t} \\leq Q_{i,t} \\leq \\beta Q^{hist,max}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第7.3.1节（f）（1）明确说明虚拟电厂申报时段内最大用电负荷不超过测试最大用电负荷的1.2倍、最小用电负荷不低于测试最小用电负荷的0.8倍，也可采用历史用电负荷按规则倍数计算，该项约束与规则一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "所有决策变量非负性约束（出力、价格、成本等变量大于等于0）",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t,m} \\geq 0, \\; C_{i,t} \\geq 0, \\; P_{i,m} \\geq 0, \\; \\forall i,t,m",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本中多处涉及机组出力、费用、价格等变量，如7.6.1节机组出力表达式、7.3.1节火电机组申报参数等，均隐含非负性要求，符合电力市场优化问题基本数学约束。"
+                },
+                {
+                    "description": "0-1变量取值约束（仅为0或1）",
+                    "type": "等式",
+                    "math_expression": "u_{i,t}, v_{i,t}, w_{i,t} \\in \\{0,1\\}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.1节明确定义了机组启停状态变量$\\alpha_{i,t}$（0表示停机，1表示开机），以及启动、停机切换变量$\\eta_{i,t}$、$\\gamma_{i,t}$为0-1变量，符合文本对机组组合状态的离散性描述。"
+                },
+                {
+                    "description": "节点电价由系统边际电价与阻塞价格构成（基于LMP计算模型）",
+                    "type": "等式",
+                    "math_expression": "P_{k,t} = P^{sys}_{t} + \\sum_{l} \\mu_{l,t} \\cdot GSF_{l,k}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.6.4节明确给出节点电价计算公式：节点电价=系统边际电价+网络阻塞价格，并给出详细数学推导$\\rho_{i} = MCP(1 - \\frac{\\partial\\sum_{k \\in L} L_{k}}{\\partial g_{i}}) - (\\sum_{k \\in L} \\tau_{k,\\max} \\cdot \\frac{\\partial z_{k}}{\\partial g_{i}} -\\sum_{k \\in L} \\tau_{k,\\min} \\cdot \\frac{\\partial z_{k}}{\\partial g_{i}})$，该表达式是其简化形式，符合LMP计算原理。"
+                },
+                {
+                    "description": "实际出力与计划出力偏差在实时市场按节点电价结算（考虑调频补偿、价格替代、应急调用）",
+                    "type": "等式",
+                    "math_expression": "\\Delta Q_{i,t} = Q^{RT}_{i,t} - Q^{DA}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本8.3.1节描述实时市场根据日前计划进行偏差调整，8.8节描述结算价格替代机制，8.9节描述应急调用结算，均涉及实时与日前出力的偏差计算，该表达式为偏差定义的基础数学表达。"
+                },
+                {
+                    "description": "特殊机组（调试、一次能源供应约束、故障机组）在对应时段作为价格接受者，不参与市场定价",
+                    "type": "等式",
+                    "math_expression": "P^{bid}_{i,t} = P^{acc}_{t}, \\quad \\forall i \\in I^{special}, \\forall t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.7.3节、7.7.6节、8.4.3节、8.4.6节、8.4.7节明确规定：调试（试验）机组、一次能源供应约束机组、故障处理时段内的机组均'不参与市场定价，作为市场价格接受者'，该约束准确反映了这一市场规则。"
+                },
+                {
+                    "description": "中长期合约电量分解曲线作为结算依据，不影响现货调度计划",
+                    "type": "等式",
+                    "math_expression": "Q^{DA}_{i,t} \\text{ independent of } Q^{LT}_{i,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.1节明确：'采用中长期合约仅作为结算依据管理市场风险、现货交易采用全电量集中竞价的交易模式。中长期交易结果不作为调度执行依据。'该约束准确描述了中长期与现货市场的解耦关系。"
+                },
+                {
+                    "description": "发电成本动态更新机制下，启动、空载、变动成本应反映实际核定成本",
+                    "type": "不等式",
+                    "math_expression": "C^{start}_{i}, C^{nl}_{i}, C^{var}_{i} \\in [C^{regulated}_{i} - \\epsilon, C^{regulated}_{i} + \\epsilon]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本7.3.1节提出'建立火电机组发电成本动态更新与调整机制'，并给出供热机组启动费用补偿标准参考成本测算报告，表明成本参数应基于核定成本并在合理范围内动态更新。"
+                },
+                {
+                    "description": "市场干预、中止、熔断机制触发时，采用指令计划和替代价格进行结算",
+                    "type": "等式",
+                    "math_expression": "Q_{i,t} = Q^{dispatch}_{i,t}, \\; P_{t} = P^{admin}_{t} \\quad \\text{if intervention triggered}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本10.6节（熔断机制）规定'以调度机构下发的指令为实时电能量市场出清结果'，10.7节（市场中止）规定采用调度计划并指定结算价格，该约束准确描述了干预状态下的结算规则。"
+                },
+                {
+                    "description": "保供电、自然灾害等特殊时期备用、断面限值调整后的安全约束",
+                    "type": "不等式",
+                    "math_expression": "Q^{res}_{sys,t} \\geq Q^{res,emergency}_{t}, \\; F^{\\max}_{s,t} \\leq F^{adjusted}_{s,t}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本10.1节（保供电）规定可'调整电网旋备、调整断面限额'，10.2节（自然灾害）规定可'调整断面限额，设置临时断面'，8.2.1.6节规定保电期间断面限额按80%-90%控制，该约束符合特殊时期的安全约束调整规则。"
+                },
+                {
+                    "description": "新能源保障性利用小时数和政府定价电量分配梯次约束",
+                    "type": "不等式",
+                    "math_expression": "\\sum_{t \\in T} Q^{res}_{i,t} \\geq Q^{guaranteed}_{i}, \\quad \\text{priority order constraint}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本6.1节详细规定了政府定价电量分配规则：'按照以用定发的匹配原则'、'第一梯次'、'第二梯次'分配，以及'若某新能源企业已完成政府下达的年度保障性利用小时，则不再参与上述分配'，该约束反映了保障性电量和梯次分配的规则。"
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,882 @@
+{
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}>0时申报价格不低于出清价格（p_{t,s} ≥ p_t^{clear}）。其中y_{t,s}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}≤1、y_{t,s}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束仅建模了买入方向的必要条件（申报价格≥出清价格时才可能成交），但未完整刻画买入方向的成交逻辑。根据规则'当用户申报买卖方向为买入时，若市场出清电价高于申报电价，则无法出清；若市场出清电价低于申报电价，则出清成功'，还需要额外约束确保：(1)当p_t^{clear} < p_{t,s}时，y_{t,s}=1；(2)当p_t^{clear} = p_{t,s}时，y_{t,s}=α_t；(3)当p_t^{clear} > p_{t,s}时，y_{t,s}=0。当前约束只能保证y_{t,s}>0时价格关系成立，但无法强制成交比例的具体取值，缺少充分性约束。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束与上一条约束实质相同，仅建模了买入方向的必要条件。根据规则，买入方向的完整成交逻辑需要：当出清价格低于申报价格时全额成交，等于时等比例成交，高于时不成交。当前约束只保证了当y_{t,s}>0时p_{t,s}≥p_t^{clear}，但未建立充分性约束来强制不同价格关系下y_{t,s}的具体取值，无法完整实现规则要求的成交机制。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} = u_{t,s} + α_t v_{t,s}; u_{t,s} + v_{t,s} ≤ 1; p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}); p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s}; p_t^{clear} - p_{t,s} ≤ ε + M(1 - v_{t,s}); p_{t,s} - p_t^{clear} ≤ ε + M(1 - v_{t,s}); u_{t,s}, v_{t,s} ∈ {0,1}; y_{t,s} ∈ [0,1]",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束尝试使用辅助二元变量u_{t,s}和v_{t,s}建模卖出方向成交逻辑，但存在问题：(1)约束'u_{t,s} + v_{t,s} ≤ 1'允许两者同时为0的情况，未处理p_t^{clear} < p_{t,s}时y_{t,s}=0的逻辑；(2)使用了ε作为判断相等的容差，但在优化模型中价格相等应通过严格等式或互补条件建模；(3)约束组合未能确保只在卖出方向(δ_t=0)时生效。虽然约束思路符合规则'当用户申报买卖方向为卖出时'的成交逻辑，但数学表达不完整且缺少买卖方向的区分机制。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{clear} ≤ p_{t,s} - ε + M * y_{t,s} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束尝试建模卖出方向的不成交条件，但数学表达存在问题：(1)当δ_t=1（买入方向）时，约束右侧的M*δ_t项使约束恒成立，未能实现仅在卖出方向生效的目的；(2)使用ε判断价格大小关系在优化模型中不够精确；(3)该约束只是必要条件（y_{t,s}>0时p_t^{clear}>p_{t,s}-ε），未建立充分条件确保当p_t^{clear}<p_{t,s}时强制y_{t,s}=0。根据规则'若市场出清电价低于申报电价，则无法出清'，需要更严格的逻辑约束来完整实现卖出方向的成交机制。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}低于申报价格p_{t,s}则全额成交(y_{t,s}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束符合规则要求。根据规则'售电公司量价曲线只能报两段且两段电量必须一样'，申报电量为q_t的两段，每段根据出清逻辑确定成交比例y_{t,1}和y_{t,2}（取值为0、α_t或1），实际成交电量为两段成交电量之和q_t*(y_{t,1}+y_{t,2})。数学表达式正确且逻辑完整，准确反映了旬度中长期市场的成交电量计算方式。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} ∈ {0, 1}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {0, 1}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{t,s} = 0，则Q_{d,t}^{lt,actual} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{net} = Q_{d,t}^{existing} + Q_{d,t}^{lt,actual}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{existing} - p_{d,t}^{spot}) > 0或(p_{d,t}^{spot} - p^{existing}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}>0时申报价格不低于出清价格（p_{t,s} ≥ p_t^{clear}）。其中y_{t,s}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}≤1、y_{t,s}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则文本明确规定买入方向的成交逻辑：市场出清电价低于申报电价则出清成功，等于时按比例成交，高于则无法出清。该约束通过大M法确保买入方向成交时申报价格不低于出清价格，符合规则中的成交逻辑，数学表达式建模合理。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则，买入方向当出清价格高于申报价格时不成交，该约束通过大M法实现了当申报价格低于出清价格时，成交比例y_{t,s}只能为0，符合买入方向不成交的必要条件，数学表达式正确。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} = u_{t,s} + α_t v_{t,s}; u_{t,s} + v_{t,s} ≤ 1; p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}); p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s}; p_t^{clear} - p_{t,s} ≤ ε + M(1 - v_{t,s}); p_{t,s} - p_t^{clear} ≤ ε + M(1 - v_{t,s}); u_{t,s}, v_{t,s} ∈ {0,1}; y_{t,s} ∈ [0,1]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则文本明确规定卖出方向的成交逻辑：市场出清电价高于申报电价则出清成功，等于时按比例成交，低于则无法出清。该约束通过引入0-1变量u_{t,s}和v_{t,s}分别刻画全额成交和等比例成交的场景，数学表达式完整覆盖了规则中的卖出成交逻辑，建模正确。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{{clear}} ≤ p_{{t,s}} - ε + M * y_{{t,s}} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则，卖出方向当出清价格低于申报价格时不成交，该约束通过大M法实现了当出清价格低于申报价格时，成交比例y_{t,s}只能为0，同时通过δ_t确保仅在卖出方向（δ_t=0）时该约束生效，符合卖出方向不成交的逻辑，数学表达式正确。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}低于申报价格p_{t,s}则全额成交(y_{t,s}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "电力市场规则文本规定售电公司量价曲线只能报两段且两段电量必须一样，实际成交电量为两段申报电量分别乘以对应成交比例的和，该数学表达式准确反映了这一计算逻辑，符合规则要求。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} ∈ {0, 1}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {0, 1}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{t,s} = 0，则Q_{d,t}^{lt,actual} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{net} = Q_{d,t}^{existing} + Q_{d,t}^{lt,actual}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{existing} - p_{d,t}^{spot}) > 0或(p_{d,t}^{spot} - p^{existing}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}>0时申报价格不低于出清价格（p_{t,s} ≥ p_t^{clear}）。其中y_{t,s}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}≤1、y_{t,s}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "根据规则文本，买入方向成交条件为：出清价低于申报价则成交，等于则按比例α_t成交，高于则不成交。但该数学表达式仅保证了当y_{t,s}>0且δ_t=1时p_{t,s} ≥ p_t^{clear}，这无法区分‘低于’和‘等于’的情形，也无法强制在p_{t,s} > p_t^{clear}时y_{t,s}=1。此外，未体现α_t的引入机制，仅靠此不等式不足以完整刻画成交逻辑，需配合其他约束。因此该约束单独看不完全符合规则中对成交逻辑的完整描述。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束与前一项重复，且同样无法准确建模‘申报价格低于出清价时成交比例为0’的逻辑。正确的建模应为：若p_{t,s} < p_t^{clear}，则y_{t,s}=0。但当前表达式在p_{t,s} < p_t^{clear}时仍可能通过增大M使不等式成立，无法强制y_{t,s}=0。因此该约束数学表达不正确，不能准确反映规则要求。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} = u_{t,s} + α_t v_{t,s}; u_{t,s} + v_{t,s} ≤ 1; p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}); p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s}; p_t^{clear} - p_{t,s} ≤ ε + M(1 - v_{t,s}); p_{t,s} - p_t^{clear} ≤ ε + M(1 - v_{t,s}); u_{t,s}, v_{t,s} ∈ {0,1}; y_{t,s} ∈ [0,1]",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束试图用混合整数建模卖出方向的三种情形，但存在逻辑冗余和潜在矛盾。例如，p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}) 与 p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s} 共同作用下，当u_{t,s}=1时要求|p_t^{clear} - p_{t,s}| ≤ ε，即近似相等，而非‘高于’。而规则要求‘高于’时成交比例为1，‘等于’时为α_t。此处将‘高于’误建模为‘近似相等’，与规则不符。此外，ε的引入可能导致边界判断错误。因此该数学表达不准确，不完全符合规则。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{clear} ≤ p_{t,s} - ε + M * y_{t,s} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束意图表达：若p_t^{clear} < p_{t,s}（即p_t^{clear} ≤ p_{t,s} - ε），则y_{t,s}=0。但表达式右侧含M * y_{t,s}，当y_{t,s}>0时可通过增大M使不等式恒成立，无法强制y_{t,s}=0。正确建模应为：p_t^{clear} ≥ p_{t,s} - M(1 - y_{t,s}) 或类似形式以确保当p_t^{clear} < p_{t,s}时y_{t,s}=0。当前形式逻辑错误，数学表达不正确，不符合规则要求。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}低于申报价格p_{t,s}则全额成交(y_{t,s}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该等式正确表达了实际成交电量为两段相同申报电量q_t分别乘以其成交比例y_{t,1}和y_{t,2}之和。规则明确要求‘两段电量必须一样’，且成交比例由价格比较和方向决定，该公式结构上符合规则对成交电量计算的描述，尽管y_{t,s}的具体取值依赖于前述成交逻辑约束，但本等式本身无误。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} ∈ {0, 1}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {0, 1}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{t,s} = 0，则Q_{d,t}^{lt,actual} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{net} = Q_{d,t}^{existing} + Q_{d,t}^{lt,actual}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{existing} - p_{d,t}^{spot}) > 0或(p_{d,t}^{spot} - p^{existing}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    },
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}}>0时申报价格不低于出清价格（p_{t,s}} ≥ p_t^{clear}}）。其中y_{t,s}}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}}≤1、y_{t,s}}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s}} ≥ p_t^{clear}} - M * (1 - y_{t,s}}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本，买入时若市场出清电价高于申报电价则无法出清，若低于则出清成功，相等时等比例成交。该约束使用大M法确保当y_{t,s}}>0时p_{t,s}} ≥ p_t^{clear}}，这符合成交条件（出清价 ≤ 申报价时可成交），数学表达式正确建模了该逻辑。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s}} ≥ p_t^{clear}} - M * (1 - y_{t,s}}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本，买入时若申报价格低于出清价格（即出清价高于申报价）则无法出清，即成交比例为零。该约束等价于当y_{t,s}}>0时强制p_{t,s}} ≥ p_t^{clear}}，这符合规则中无法出清的条件，数学表达式正确。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s}} = u_{t,s}} + α_t v_{t,s}}; u_{t,s}} + v_{t,s}} ≤ 1; p_t^{clear}} ≥ p_{t,s}} + ε - M(1 - u_{t,s}}); p_t^{clear}} ≤ p_{t,s}} + ε + M u_{t,s}}; p_t^{clear}} - p_{t,s}} ≤ ε + M(1 - v_{t,s}}); p_{t,s}} - p_t^{clear}} ≤ ε + M(1 - v_{t,s}}); u_{t,s}}, v_{t,s}} ∈ {0,1}; y_{t,s}} ∈ [0,1]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本，卖出时若出清价高于申报价则出清成功（比例1），低于则无法出清（比例0），相等时等比例α_t。该约束使用辅助变量u和v以及大M法正确建模了这些条件，包括严格不等和相等情况，数学表达式准确。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{clear}} ≤ p_{t,s}} - ε + M * y_{t,s}} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "根据规则文本，卖出时若出清价低于申报价则无法出清，即应强制y_{t,s}}=0。但该数学表达式p_t^{clear}} ≤ p_{t,s}} - ε + M y_{t,s}} + M δ_t在δ_t=0时无法有效强制y_{t,s}}=0当clear < p_{t,s}}，反而可能在某些情况下强制y_{t,s}}>0，数学表达式不正确建模该逻辑。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}}低于申报价格p_{t,s}}则全额成交(y_{t,s}}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "根据规则文本，售电公司申报两段相同电量，实际成交基于每段的成交比例y_{t,s}}计算，总成交电量为两段之和。该等式正确表示了这一计算，符合交易出清与结算描述。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} ∈ {0, 1}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {0, 1}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{t,s} = 0，则Q_{d,t}^{lt,actual} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{net} = Q_{d,t}^{existing} + Q_{d,t}^{lt,actual}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{existing} - p_{d,t}^{spot}) > 0或(p_{d,t}^{spot} - p^{existing}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}>0时申报价格不低于出清价格（p_{t,s} ≥ p_t^{clear}）。其中y_{t,s}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}≤1、y_{t,s}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本明确：买入方向若出清价高于申报价则不成交，低于则成交，等于则按等比例成交（交易出清与结算）。所给不等式用y_{t,s}作为连续变量配大M，不能保证“y_{t,s}>0 ⇒ p_{t,s} ≥ p_t^{clear}”，因为y_{t,s}∈(0,1)时约束被大M放松；且未刻画等价价位下的α_t成交或p_{t,s}<p_t^{clear}时y_{t,s}=0的必要条件，故与规则不完全一致且数学表达不严谨。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "与上一条约束形式相同，仍未能依据规则文本严格保证买入方向下“p_{t,s}<p_t^{clear} ⇒ y_{t,s}=0”及“p_{t,s}=p_t^{clear} ⇒ y_{t,s}=α_t”。且该约束与上一条表述重复，未补充缺失逻辑，故不完全符合。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} = u_{t,s} + α_t v_{t,s}; u_{t,s} + v_{t,s} ≤ 1; p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}); p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s}; p_t^{clear} - p_{t,s} ≤ ε + M(1 - v_{t,s}); p_{t,s} - p_t^{clear} ≤ ε + M(1 - v_{t,s}); u_{t,s}, v_{t,s} ∈ {0,1}; y_{t,s} ∈ [0,1]",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本：卖出方向出清价高于申报价则成交，低于不成交，相等按等比例成交。该组约束未使用δ_t开关区分买卖方向，可能误约束买入方向；且当p_t^{clear}≈p_{t,s}（相等情形）时未强制v_{t,s}=1，可能导致y_{t,s}≠α_t，不能严格实现规则规定的等比例成交，故不完全符合。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{clear} ≤ p_{t,s} - ε + M * y_{t,s} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本要求卖出方向当出清价低于申报价时不成交（y_{t,s}=0）。给定不等式在p_t^{clear}≤p_{t,s}-ε时对任意y_{t,s}均可满足（因大M放松），并未强制y_{t,s}=0，且未用δ_t将该逻辑限定于卖出方向，故不完全符合。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}低于申报价格p_{t,s}则全额成交(y_{t,s}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本规定两段量价曲线且两段电量必须相同，成交结果按等比例或全额/不成交形成。按段求和Q=∑_s q_t·y_{t,s}计算实际成交电量符合“集中竞价出清与结算”的定义，且与“只申报一次、结果适用于全旬各日”的设定一致。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{{t,s}} ∈ {{0, 1}}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {{0, 1}}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{{t,s}} = 0，则Q_{{d,t}}^{{lt,actual}} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{{d,t}}^{{net}} = Q_{{d,t}}^{{existing}} + Q_{{d,t}}^{{lt,actual}}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{{existing}} - p_{{d,t}}^{{spot}}) > 0或(p_{{d,t}}^{{spot}} - p^{{existing}}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}>0时申报价格不低于出清价格（p_{t,s} ≥ p_t^{clear}）。其中y_{t,s}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}≤1、y_{t,s}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该数学表达式仅在全额成交（y_{t,s}=1）时有效约束了价格条件（p_{t,s} ≥ p_t^{clear}）。当发生部分成交（y_{t,s}=α_t < 1）时，不等式右侧项 -M*(1-y_{t,s}) 会使右边变得极小（负无穷），导致约束失效，无法保证描述中声称的“当成交比例y_{t,s}>0时申报价格不低于出清价格”，也无法防止在出清价格高于申报价格时错误地发生部分成交。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "同上，该大M法约束在y_{t,s}取中间值（如等比例成交）时过于松弛，无法正确表达“若申报价格低于出清价格则成交比例必须为0”的逻辑逆否命题（即若成交比例大于0则申报价格必须高于出清价格），存在逻辑漏洞。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} = u_{t,s} + α_t v_{t,s}; u_{t,s} + v_{t,s} ≤ 1; p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}); p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s}; p_t^{clear} - p_{t,s} ≤ ε + M(1 - v_{t,s}); p_{t,s} - p_t^{clear} ≤ ε + M(1 - v_{t,s}); u_{t,s}, v_{t,s} ∈ {0,1}; y_{t,s} ∈ [0,1]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束通过引入二进制变量u和v，精确地对卖出方向的三种价格情况（高于、等于、低于）进行了建模，正确地将出清价格与申报价格的关系映射到了对应的成交比例（1, α_t, 0）上，符合电力市场规则文本中关于集中竞价交易出清的描述。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{clear} ≤ p_{t,s} - ε + M * y_{t,s} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束描述了卖出方向（δ_t=0）的逻辑：若未成交（y_{t,s}=0），则必然满足p_t^{clear} ≤ p_{t,s} - ε（即出清价低于申报价）。其逆否命题意味着若出清价格高于申报价格，则必须成交（y_{t,s}>0），这符合卖出方向“价格优先”的成交原则。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}低于申报价格p_{t,s}则全额成交(y_{t,s}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则指出“售电公司量价曲线只能报两段且两段电量必须一样”，该公式正确地计算了总成交电量为单段申报电量乘以两段的成交比例之和，符合规则描述。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} ∈ {0, 1}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {0, 1}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{t,s} = 0，则Q_{d,t}^{lt,actual} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{net} = Q_{d,t}^{existing} + Q_{d,t}^{lt,actual}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{existing} - p_{d,t}^{spot}) > 0或(p_{d,t}^{spot} - p^{existing}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}>0时申报价格不低于出清价格（p_{t,s} ≥ p_t^{clear}}）。其中y_{t,s}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}≤1、y_{t,s}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本规定买入方向时，若市场出清价格低于或等于申报价格则可能成交，该约束正确建模了成交的必要条件（申报价格不低于出清价格），且数学表达式使用大M法合理。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本指定买入方向时，若市场出清价格高于申报价格，则无法出清（成交比例为零），该约束正确建模了此条件，且数学表达式一致。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} = u_{t,s} + α_t v_{t,s}; u_{t,s} + v_{t,s} ≤ 1; p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}); p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s}; p_t^{clear} - p_{t,s} ≤ ε + M(1 - v_{t,s}); p_{t,s} - p_t^{clear} ≤ ε + M(1 - v_{t,s}); u_{t,s}, v_{t,s} ∈ {0,1}; y_{t,s} ∈ [0,1]",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本规定卖出方向时，若市场出清价格高于申报价格，则出清成功（成交比例1）；若等于，则按等比例成交；若低于，则无法出清（成交比例0），该约束使用二进制变量正确表示了这些条件，且数学表达式完整。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{clear} ≤ p_{t,s} - ε + M * y_{t,s} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则要求卖出方向时若市场出清价格低于申报价格则成交比例为零，但该数学表达式未能正确建模此条件，因为当出清价格低于申报价格时，该约束不直接强制成交比例为零。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}低于申报价格p_{t,s}则全额成交(y_{t,s}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本指定售电公司申报两段相同电量，成交电量为各段申报电量与成交比例乘积之和，该等式正确计算了实际成交电量。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{{t,s}} ∈ {{0, 1}}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {{0, 1}}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{{t,s}} = 0，则Q_{{d,t}}^{{lt,actual}} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{{d,t}}^{{net}} = Q_{{d,t}}^{{existing}} + Q_{{d,t}}^{{lt,actual}}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{{existing}} - p_{{d,t}}^{{spot}}) > 0或(p_{{d,t}}^{{spot}} - p^{{existing}}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格必须在市场发布的限价区间内，可以等于限价边界值",
+                    "type": "不等式",
+                    "math_expression": "p_t^{min} ≤ p_{t,s} ≤ p_t^{max}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "该项已存在标签，无需评估",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "申报电量不得超过市场发布的可买量或可卖量上限，根据买卖方向选择对应上限",
+                    "type": "不等式",
+                    "math_expression": "2 * q_t ≤ δ_t * Q_t^{buy,max} + (1 - δ_t) * Q_t^{sell,max}, ∀t ∈ T",
+                    "evaluation_label": "该项已存在标签，无需评估",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买入方向成交逻辑：当市场出清价格低于申报价格时全部成交（成交比例y_{t,s}=1）；当市场出清价格等于申报价格时按交易中心公布的等比例α_t成交（成交比例y_{t,s}=α_t）；当市场出清价格高于申报价格时不成交（成交比例y_{t,s}=0）。该约束使用大M法建模成交必要条件，确保当成交比例y_{t,s}>0时申报价格不低于出清价格（p_{t,s} ≥ p_t^{clear}）。其中y_{t,s}∈[0,1]为连续变量表示成交比例，α_t∈[0,1]为交易中心公布的等比例系数，δ_t为买卖方向指示变量（买入时δ_t=1）。该约束需配合y_{t,s}≤1、y_{t,s}≥0及其他逻辑约束共同构成完整成交机制。",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束仅建模了买入方向成交的必要条件（p_{t,s} ≥ p_t^{clear}），但未能准确区分规则要求的三种互斥情况：出清价低于申报价时全额成交、等于时等比例成交、高于时不成交。大M法建模方式无法确保成交比例y_{t,s}精确取值为{0, α_t, 1}，且缺少对严格不等式（低于/高于）和等式（等于）条件的明确区分，与规则文本中精细的成交逻辑不完全匹配。"
+                },
+                {
+                    "description": "买入方向成交必要条件：申报价格低于市场出清价格时成交比例为零（δ_t=1表示买入方向）",
+                    "type": "不等式",
+                    "math_expression": "p_{t,s} ≥ p_t^{clear} - M * (1 - y_{t,s}) - M * (1 - δ_t), ∀t ∈ T, s ∈ S，其中M为足够大的正数，δ_t∈{0,1}为买卖方向参数（买入时为1），y_{t,s}∈[0,1]表示该段申报成交比例",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束与第3项重复，且描述内容与数学表达式存在矛盾。描述中'申报价格低于市场出清价格时成交比例为零'与表达式p_{t,s} ≥ p_t^{clear}的逻辑相反。此外，该约束同样未能正确建模规则要求的三种成交状态（全额成交、等比例成交、不成交），无法准确反映山西电力市场规则中买入方向的成交逻辑。"
+                },
+                {
+                    "description": "卖出方向成交逻辑：当市场出清价格高于申报价格时，成交比例为1；当市场出清价格低于申报价格时，成交比例为0；当两者相等时，成交比例为α_t（等比例成交）",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} = u_{t,s} + α_t v_{t,s}; u_{t,s} + v_{t,s} ≤ 1; p_t^{clear} ≥ p_{t,s} + ε - M(1 - u_{t,s}); p_t^{clear} ≤ p_{t,s} + ε + M u_{t,s}; p_t^{clear} - p_{t,s} ≤ ε + M(1 - v_{t,s}); p_{t,s} - p_t^{clear} ≤ ε + M(1 - v_{t,s}); u_{t,s}, v_{t,s} ∈ {0,1}; y_{t,s} ∈ [0,1]",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束组试图用二进制变量u_{t,s}和v_{t,s}建模卖出方向三种互斥成交状态，但表达式结构存在逻辑缺陷。y_{t,s} = u_{t,s} + α_t v_{t,s}无法确保y_{t,s}精确取值为{0, α_t, 1}，且u_{t,s} + v_{t,s} ≤ 1限制了等比例和全额成交不能同时发生（虽然本意如此，但建模方式不严谨）。多个大M约束条件复杂且难以保证正确性，未能简洁准确地表达规则要求的'出清价高于申报价则全额成交、等于则等比例成交、低于则不成交'的核心逻辑。"
+                },
+                {
+                    "description": "卖出方向不成交逻辑：当市场出清价格低于申报价格时，成交标志为0",
+                    "type": "不等式",
+                    "math_expression": "p_t^{clear} ≤ p_{t,s} - ε + M * y_{t,s} + M * δ_t, ∀t ∈ T, s ∈ S，其中M为足够大的正数，ε为极小正数",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "该约束逻辑方向错误。规则要求'出清价低于申报价时不成交'（即y_{t,s}=0），但表达式在y_{t,s}=0时强制p_t^{clear} ≤ p_{t,s} - ε，这实际上是在出清价严格低于申报价时允许不成交，而非强制不成交。正确的建模应确保当p_t^{clear} < p_{t,s}时y_{t,s}=0，但当前约束无法保证这一点，且引入的ε和M参数使约束条件过于复杂且不准确。"
+                },
+                {
+                    "description": "旬度中长期市场实际成交电量计算。售电公司申报两段相同电量q_t，每段成交比例y_{t,s}∈{0, α_t, 1}由买卖方向δ_t和价格比较决定：买入时(δ_t=1)，若出清价格p_t^{clear}低于申报价格p_{t,s}则全额成交(y_{t,s}=1)，等于时按等比例系数α_t成交，高于时不成交(y_{t,s}=0)；卖出时(δ_t=0)，若出清价格高于申报价格则全额成交，等于时按等比例系数成交，低于时不成交。实际成交电量为两段申报电量与成交比例乘积之和。",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = q_t * (y_{t,1} + y_{t,2}), ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则明确要求'售电公司报量报价'、'两段电量必须一样'，且成交比例由价格比较决定。该等式正确表达了实际成交电量为两段相同申报电量q_t与各自成交比例y_{t,s}乘积之和的逻辑，准确反映了旬度中长期市场成交电量的计算方式，与规则文本描述完全一致。"
+                },
+                {
+                    "description": "旬度交易分时成交结果适用于7月21日-7月31日每天，只需申报一次，因此各天的实际成交电量由相同的申报决策决定",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{lt,actual} = Q_{d',t}^{lt,actual}, ∀d, d' ∈ D, t ∈ T",
+                    "evaluation_label": "该项已存在标签，无需评估",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报电量非负约束",
+                    "type": "不等式",
+                    "math_expression": "q_t ≥ 0, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "成交标志为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "y_{t,s} ∈ {0, 1}, ∀t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "买卖方向为二元变量约束",
+                    "type": "不等式",
+                    "math_expression": "δ_t ∈ {0, 1}, ∀t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，即申报电量为0且成交电量为0",
+                    "type": "不等式",
+                    "math_expression": "如果q_t = 0且p_{t,s} = 0，则Q_{d,t}^{lt,actual} = 0, ∀d ∈ D, t ∈ T, s ∈ S",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "中长期净合约电量计算，为系统设定60%合约电量与旬度申报成交电量之和",
+                    "type": "等式",
+                    "math_expression": "Q_{d,t}^{net} = Q_{d,t}^{existing} + Q_{d,t}^{lt,actual}, ∀d ∈ D, t ∈ T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                },
+                {
+                    "description": "差价为负时不回收的隐含条件，通过max函数实现",
+                    "type": "不等式",
+                    "math_expression": "考核成本项中仅当(p^{existing} - p_{d,t}^{spot}) > 0或(p_{d,t}^{spot} - p^{existing}) > 0时产生成本",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该项已存在标签，无需评估"
+                }
+            ]
+        }
+    }
+}

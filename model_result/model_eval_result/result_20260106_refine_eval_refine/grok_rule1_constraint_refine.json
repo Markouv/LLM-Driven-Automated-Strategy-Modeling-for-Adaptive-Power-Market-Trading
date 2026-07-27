@@ -1,0 +1,101 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "售电公司量价曲线只能报两段且两段电量必须一样",
+            "type": "等式",
+            "math_expression": "Q^{bid}_{d,t,1} = Q^{bid}_{d,t,2}, \\quad \\forall d \\in D, t \\in T",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "两段价格均需要在限价区间以内，价格可以等于限价边界值",
+            "type": "不等式",
+            "math_expression": "P^{\\min}_{d,t} \\leq P^{bid}_{d,t,n} \\leq P^{\\max}_{d,t}, \\quad \\forall d \\in D, t \\in T, n \\in N",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "各时点中长期申报电量之和不得低于该时点实际用电量的90%，否则触发缺额回收考核，本次竞赛中旬以上中长期交易电量为60%，因此旬度交易各时点申报电量不得低于该时点实际用电量的30%",
+            "type": "不等式",
+            "math_expression": "\\sum_{n \\in N} Q^{bid}_{d,t,n} + Q^{LT}_{d,t} \\geq 0.9 \\cdot Q^{user}_{d,t}, \\quad \\forall d \\in D, t \\in T; \\quad \\text{note: equivalent to } \\sum_{n \\in N} Q^{bid}_{d,t,n} \\geq 0.3 \\cdot Q^{user}_{d,t} \\text{ given } Q^{LT}_{d,t} = 0.6 \\cdot Q^{user}_{d,t}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "各时点中长期申报电量之和不得超过1.2*(1.5*该时间点实际用电量 – 旬度及旬度以上火电交易电量– 旬度及旬度以上新能源交易电量)，否则触发超额回收考核，本次竞赛中旬以上中长期交易电量为60%且全部为火电，因此旬度交易各时点申报电量不得超过当旬该时点实际用电量的108%",
+            "type": "不等式",
+            "math_expression": "\\sum_{n \\in N} Q^{bid}_{d,t,n} + Q^{LT}_{d,t} \\leq 1.2 \\cdot (1.5 \\cdot Q^{user}_{d,t} - Q^{LT}_{d,t}), \\quad \\forall d \\in D, t \\in T; \\quad \\text{note: equivalent to } \\sum_{n \\in N} Q^{bid}_{d,t,n} \\leq 1.08 \\cdot Q^{user}_{d,t} \\text{ given } Q^{LT}_{d,t} = 0.6 \\cdot Q^{user}_{d,t} \\text{ (thermal, no renewable LT)}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "每天各时点中长期净合约电量若小于实际用电量的80%，则按照1.1倍中长期与现货差价乘以缺额电量回收，差价为负时不回收",
+            "type": "条件",
+            "math_expression": "\\text{if } Q^{net}_{d,t} < 0.8 \\cdot Q^{user}_{d,t} \\text{ and } (P^{LT} - P^{spot}_{d,t}) > 0 \\text{ then } C^{recovery}_{d,t} = 1.1 \\cdot (P^{LT} - P^{spot}_{d,t}) \\cdot (0.8 \\cdot Q^{user}_{d,t} - Q^{net}_{d,t}), \\quad \\forall d \\in D, t \\in T"
+        },
+        {
+            "description": "每天各时点中长期净合约电量若大于实际用电量的115%，则触发考核，按照0.9倍现货与中长期差价回收（差价为负时不回收），这不是硬性约束而是用于计算回收成本的条件",
+            "type": "条件",
+            "math_expression": "if Q^{net}_{d,t} > 1.15 \\cdot Q^{user}_{d,t} and (P^{spot}_{d,t} - P^{LT}_{d,t}) > 0 then recovery = 0.9 \\cdot (P^{spot}_{d,t} - P^{LT}_{d,t}) \\cdot (Q^{net}_{d,t} - 1.15 \\cdot Q^{user}_{d,t}), \\quad \\forall d \\in D, t \\in T",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "申报电量需在每个时段的可买量上限和可卖量上限内，根据买卖方向",
+            "type": "不等式",
+            "math_expression": "0 \\leq Q^{bid}_{d,t,n} \\leq Q^{buy, \\max}_{d,t} \\cdot u^{buy}_{d,t} + Q^{sell, \\max}_{d,t} \\cdot u^{sell}_{d,t}, \\quad \\forall d \\in D, t \\in T, n \\in N",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "出清规则：当用户申报买卖方向为买入时，若市场出清电价高于申报电价，则无法出清；若市场出清电价低于申报电价，则出清成功；若市场出清电价等于申报电价，则按照山西省交易中心公布的买卖双方电量比例等比例成交。当用户申报买卖方向为卖出时，若市场出清电价低于申报电价，则无法出清；若市场出清电价高于申报电价，则出清成功；若市场出清电价等于申报电价，则按照山西省交易中心公布的买卖双方电量比例等比例成交",
+            "type": "等式",
+            "math_expression": "Q^{clear}_{d,t,n} = Q^{bid}_{d,t,n} \\cdot u^{buy}_{d,t} \\cdot \\left( [P^{sys}_{d,t} < P^{bid}_{d,t,n}] + \\rho_{d,t} \\cdot [P^{sys}_{d,t} = P^{bid}_{d,t,n}] \\right) + Q^{bid}_{d,t,n} \\cdot u^{sell}_{d,t} \\cdot \\left( [P^{sys}_{d,t} > P^{bid}_{d,t,n}] + \\rho_{d,t} \\cdot [P^{sys}_{d,t} = P^{bid}_{d,t,n}] \\right), \\quad \\forall d \\in D, t \\in T, n \\in N \\quad (\\text{[] denotes indicator}, \\rho_{d,t} \\text{ is the equal-price clearing ratio as per trading center})",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "旬交易分时成交结果适用于7月21日-7月31日每天，只需申报一次",
+            "type": "等式",
+            "math_expression": "Q^{clear}_{d,t,n} = Q^{clear}_{d',t,n}, \\quad \\forall d, d' \\in D, t \\in T, n \\in N",
+            "evaluation_label": "符合"
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "申报电量非负",
+            "type": "不等式",
+            "math_expression": "Q^{bid}_{d,t,n} \\geq 0, \\quad \\forall d \\in D, t \\in T, n \\in N",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "申报价格非负",
+            "type": "不等式",
+            "math_expression": "P^{bid}_{d,t,n} \\geq 0, \\quad \\forall d \\in D, t \\in T, n \\in N",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "买卖方向为互斥的0-1决策，只能选择买入或卖出之一",
+            "type": "等式",
+            "math_expression": "u^{buy}_{d,t} + u^{sell}_{d,t} = 1, \\quad \\forall d \\in D, t \\in T",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "缺额回收、超额回收和偏差回收仅在差价为正时触发，差价为负时不回收",
+            "type": "不等式",
+            "math_expression": "\\text{Recovery} = 0 \\quad \\text{if } (P^{LT}_{d,t} - P^{sys}_{d,t}) \\leq 0 \\text{ for shortfall/deviation or } (P^{sys}_{d,t} - P^{LT}_{d,t}) \\leq 0 \\text{ for excess}, \\quad \\forall d \\in D, t \\in T",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "若参赛队伍旬竞申报数据缺失，系统默认该队伍在中长期交易阶段不参与旬交易，对应申报电量为0",
+            "type": "等式",
+            "math_expression": "Q^{bid}_{d,t,n} = 0 \\quad \\text{if bid data missing}, \\quad \\forall d \\in D, t \\in T, n \\in N",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "结算价格为市场出清电价，出清比例基于真实市场出清结果",
+            "type": "等式",
+            "math_expression": "P^{settle}_{d,t} = P^{sys}_{d,t}, \\quad Q^{settle}_{d,t} = Q^{clear}_{d,t} \\cdot \\pi^{clear}_{d,t}, \\quad \\forall d \\in D, t \\in T",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "用户负荷曲线每日不变，适用于所有日期d",
+            "type": "等式",
+            "math_expression": "Q^{user}_{d,t} = Q^{user}_{d',t}, \\quad \\forall d, d' \\in D, t \\in T",
+            "evaluation_label": "符合"
+        }
+    ]
+}

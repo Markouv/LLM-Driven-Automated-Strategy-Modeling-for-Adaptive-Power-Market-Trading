@@ -1,0 +1,994 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.1.1-5.1.11及5.5.1-5.5.3完全一致，发电企业电能量电费按中长期合约价、节点电价（日前/实时偏差电量）、特殊机组（如燃气、储能、抽蓄、地调公用火电厂、未备案优先电量）处理方式均正确，数学表达式准确反映了合约电量与偏差电量的分段结算逻辑。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则11.1.1中新增正/负电力送出曲线时按省间合约分解电量比例返还发电企业的规定，计算方法和数学表达式均正确。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.1明确将应急送电损益电费返还纳入发电企业总电费，8.4.1提及按应急调度送电相关规则计算，描述一致。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则8.6及12.1中省间中长期购电损益电费按省间合约电量比例进行分摊或返还的规定，表达式正确。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "计算方法描述基本符合规则5.6及9.1-9.4中成本补偿类、市场平衡类、市场调节类、运行监测类费用的分摊/返还规则及涉网试验1.0/1.2倍系数、灵活性改造补偿的规定，但数学表达式过于简化且不准确，未正确体现各类费用的具体比例（如2:3:5、1:1）、新能源与火电分摊差异、灵活性改造上限36万元/兆瓦及24个月限制等，未能准确反映规则中复杂的加权和与条件判断。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则10.1完全一致，公式R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还及依据《两个细则》补充规定的描述均正确。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则11.1-11.2中省间交易责任偏差按影响电量或上网电量比例分摊或返还发电企业的规定，计算方法和表达式正确。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.6.3及9.2.1中新能源超额获利回收费用50%按月度上网电量（扣除省间现货电量）比例在新能源企业间返还的规定完全一致。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则5.6.5中50%部分用于灵活性改造机组新增调节容量补偿、补偿期不超过24个月、每兆瓦累计不超过36万元及按调节容量比例返还的规定，min函数正确体现了补偿上限。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.6.5中用户侧超额获利回收费用50%按灵活性改造新增调节容量比例返还给已验收机组的规定一致。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则5.6.3中新能源中长期超额回收费用按全月市场化中长期合约电量比例返还至煤电企业的规定。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.6.3中火电中长期缺额回收费用发电侧与用户侧平均分配（50%），按省内旬及以上中长期普通用户交易总净成交电量比例返还的规定完全一致。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则5.6.3中用户侧中长期缺额回收费用发电侧与用户侧平均分配（50%），按省内旬及以上中长期普通用户交易总净成交电量比例返还的规定。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与规则5.6.3及9.3.2中用户侧中长期曲线偏差回收费用发电侧与用户侧平均分配（50%），发电企业按月度上网电量（扣除省间现货电量）比例返还的规定一致。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则5.6.3及9.3.3中“负荷类”虚拟电厂计划电量偏差回收费用按月度上网电量（扣除省间现货电量）比例返还发电企业的规定。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.1.1至5.1.11，电能量电费的结算模式包括中长期合约分解电量按合约价格结算，现货市场按节点电价结算偏差电量，以及绿色电力、燃气机组、地调火电、独立储能、抽水蓄能等特殊机组的结算方式，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则11.1.1，购电方需求上升发起多送申请时，新增送出成分按调增/调减时段发电企业省间合约分解电量比例进行返还，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则12.1，发电企业月总电费计算中包含应急送电损益电费返还，描述与公式均符合规则文本。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则12.1，发电企业月总电费计算中包含省间中长期购电损益电费返还，描述与公式均符合规则文本。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6，市场运营费用包括成本补偿类、市场平衡类、市场调节类和运行监测类费用，且规则5.6.6明确新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍），描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则10.1，“两个细则”电费分为提供辅助服务所得费用、考核费用、分摊费用和返还费用四部分，公式完全一致，描述与公式均符合规则文本。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则11.2，售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还，描述与公式均符合规则文本。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3，新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例按月进行返还，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3和5.6.5，新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且已经验收的机组间按月返还，补偿期不超过24个结算月，每兆瓦补偿费用累计不超过36万元，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3，用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且已经验收的机组间按月返还，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3，新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3，火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3，用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3，用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还，描述与公式均完全符合规则文本。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.6.3，“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业，描述与公式均完全符合规则文本。"
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.1.1规定中长期合约按约定价格结算；5.1.2规定现货发电侧采用节点电价，日前偏差按日前节点电价结算，实时偏差按实时节点电价结算；5.1.4规定绿电合约作为中长期合约一部分按约定价格结算；5.1.8规定燃气机组非供热期按现货节点电价结算，供热下限以下按政府定价结算；5.1.9规定地调公用火电偏差按实时价格结算；5.1.10规定独立储能上网按日前节点电价、偏差按实时节点电价结算；5.1.11规定抽水蓄能按实时节点电价结算；5.1.7规定未备案优先电量暂按燃煤基准价结算。数学表达式覆盖了中长期合约、日前偏差、实时偏差三段结构，与规则一致，特殊情形通过补充项注明。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则11.1.1规定购电方需求变化时，按调增/调减时段发电企业省间合约分解电量等比例返还，公式 $R_{省间交易偏差电费返还,i} = R_{省间交易偏差电费} \\times Q_{省间合约,调增/调减时段,i} / \\sum Q_{省间合约,调增/调减时段,i}$ 与数学表达式结构一致。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则12.1将应急送电损益电费返还列为发电企业月总电费组成部分，并引用8.4.1应急调度送电损益电费计算公式，但规则正文中未在提供的文本内展开8.4.1的具体公式。数学表达式仅以抽象函数 $f^{emergency}$ 表示，未给出具体计算结构，无法验证其是否正确反映规则中的实际计算方法，存在不完整性。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则12.1将省间中长期购电损益电费列为发电企业月总电费组成部分，并引用8.6省间中长期购电损益电费结算规则，但该规则在提供的文本中未展开具体公式。数学表达式采用合约电量比例分摊的形式，与规则11（省间责任偏差）结构相似但依据来源不同（8.6），无法确认该表达式是否准确对应8.6的实际计算规则，存在不确定性。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.6.1-5.6.4详细规定了成本补偿、市场平衡、市场调节、运行监测四类费用的分摊方式，各类费用分摊比例和计算方式不同（如调频量价补偿按火电:新能源:用户=2:3:5比例分摊，市场结构平衡费用按1:1分摊等）。数学表达式将所有费用简化为统一的线性加权形式 $\\sum_{k} \\alpha_{i,k} \\cdot Cost^{total}_k$，无法反映各类费用差异化的分摊比例和规则；第二项 $\\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}$ 试图体现规则5.6.6中涉网试验未完成时上网电量按1.2倍计算的规定，但该倍数仅适用于特定费用（启动补偿、调频补偿、市场结构平衡、阻塞平衡）的分摊计算，而非对全部市场运营费用统一施加，表达式结构不准确。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第10节明确规定 $R_{两个细则} = R_{辅助费用} - R_{考核} - R_{分摊} + R_{返还}$，数学表达式与规则公式完全一致，四项组成部分（辅助服务所得、考核、分摊、返还）均与规则描述吻合。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则11.2.1规定售电方责任时，可明确责任主体的按影响电量比例分摊 $C_{省间交易偏差电费分摊,i} = C_{省间交易偏差电费} \\times Q_{影响,i} / \\sum Q_{影响,i}$，未明确责任主体的按上网电量比例分摊。数学表达式采用影响电量比例形式，与规则主要情形一致；calculation_method也补充说明了按上网电量比例分摊的情形，整体与规则描述相符。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确规定新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例按月进行返还，数学表达式准确反映了50%比例、新能源企业范围及扣除省间现货电量后的上网电量分配比例，与规则完全一致。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.6.3规定新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且已验收的机组间按月返还；5.6.5规定每兆瓦补偿累计不超过36万元，如有剩余纳入另外50%部分返还，补偿期不超过24个结算月。数学表达式用 $\\min$ 函数处理上限约束的逻辑有误：规则规定的是累计补偿总额上限（每兆瓦不超过36万元），而非单月返还额与上限取小，且返还分配依据应为已完成灵活改造的新增调节容量比例而非直接用 $Q^{flex,add}_i$ 加权分配，表达式未体现按机组新增调节容量比例分摊的机制。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.6.3规定用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且已验收的机组间按月返还；5.6.5规定同样设置每兆瓦累计不超过36万元的补偿上限，且补偿期不超过24个结算月。数学表达式未体现累计补偿上限（36万元/兆瓦）和补偿期（不超过24个结算月）的约束条件，与规则5.6.5要求不完全一致。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确规定新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业，数学表达式以煤电企业中长期合约电量占全部煤电中长期合约电量的比例进行分配，与规则描述完全一致。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3规定火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，发、用两侧分配的回收费用均按省内旬及以上中长期普通用户（不含低压用户、电网企业代理购电、榆林）交易总净成交电量比例返还。数学表达式体现了50%分配至发电侧、按净成交电量比例返还的核心逻辑，与规则一致。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3规定用户侧中长期缺额回收费用（普通）、用户侧中长期缺额回收费用（虚拟电厂）由发电企业和批发市场用户平均分配，发、用两侧均按省内旬及以上中长期普通用户（不含低压用户、代理购电、榆林）交易总净成交电量比例返还。数学表达式结构与规则一致。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3规定用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还，批发市场用户间按月度结算电量比例返还。数学表达式准确反映了50%分配至发电侧、按扣除省间现货电量后的月度上网电量比例返还的规则。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "\"负荷类\"虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3规定\"负荷类\"虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业，规则中公式 $R_{虚拟机运行核查返还（发电）,i} = C_{虚拟电厂考核} \\times Q_{发电i} / \\sum Q_{发电i}$ 与数学表达式结构完全一致。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本5.1.1、5.1.2、5.1.4、5.1.8、5.1.9、5.1.10、5.1.11、5.1.7确实规定了中长期、现货、绿电、燃气机组、地调公用火电、独立储能、抽水蓄能、未备案优先电量等结算原则，因此该项描述总体方向符合。 但数学表达式仅完整刻画了常规发电企业“中长期+日前偏差+实时偏差”的基本结构，未明确区分绿色电力、不参与现货新能源、燃气供热下限以下政府定价、独立储能上网/下网分别采用节点电价和统一结算点电价、抽水蓄能仅按实时结算、未备案优先电量月度追补等规则；同时规则中抽蓄按实时市场结算、地调公用火电不参与日前市场，式中未单独体现，故不能视为完全符合。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第12.1中确有“省间合约偏差损益电费返还”项目，但其具体计算应按8.3执行；而本规则文本已明确给出第11章“省间交易责任偏差费用”的返还/分摊公式，两者并非同一概念。该项calculation_method将“省间合约偏差损益电费返还”直接按“省间交易责任偏差规则”处理，概念混淆。数学表达式按时段电量比例返还虽形式上类似返还分配，但缺少与8.3对应的损益来源、适用场景和结算口径，因此不完全符合。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本12.1、12.5提到“应急送电损益电费返还”，并说明具体计算按8.4.1执行，因此设置该目标项有文本依据。 但给出的calculation_method过于笼统，数学表达式仅以抽象函数表示，未体现规则要求的具体结算依据、适用主体和价格口径，无法验证其计算方法和数学表达式是否正确，因此只能判定为不完全符合。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本12.1确有“省间中长期购电损益电费返还”项目，并说明按8.6执行，因此该项存在依据。 但当前文本未提供8.6具体公式，所给表达式直接按省间中长期合约电量占比分配返还，缺少规则中的损益定义、主体范围、返还或分摊的具体条件和口径，因此不能认定为完全符合。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本5.6.1至5.6.6明确规定了市场运营费用的类别、各项费用在发电侧/用电侧之间的分摊比例、返还方式、不同费用对应的分摊基数，以及新能源涉网试验1.0倍/1.2倍调整规则。该项calculation_method概括了主要内容，方向基本符合。 但数学表达式过于简化：一是未分别体现不同费用项目的固定比例关系，如启动补偿1:1、必开补偿1:1、调频量价补偿2:3:5、应急调用2:8等；二是未区分分摊项、返还项、回收项的正负方向；三是运行监测类费用在规则5.6.4中通过市场结构平衡费用列支，并非独立由发电企业直接分摊；四是涉网试验加权仅适用于部分费用项目，而非全部市场运营费用统一乘数。因此不完全符合。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本10.1明确给出“两个细则”电费公式：R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还。该项calculation_method与math_expression与规则文本一致，结构、符号方向和含义均正确，因此判定为符合。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本第11章明确区分了购电方责任和售电方责任两类情形：购电方责任返还按调增/调减时段省间合约分解电量比例返还；售电方责任则按影响电量或少送/多送时段上网电量比例分摊。该项calculation_method虽然提到“按影响电量或上网电量比例进行分摊或返还”，但math_expression仅写成按影响电量比例乘以一个返还金额，未覆盖购电方责任下按省间合约分解电量返还的情形，也未区分分摊与返还不同方向，因此不完全符合。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本5.6.3明确规定：新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例按月返还。该项描述、比例和数学表达式均与规则一致，因此判定为符合。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本5.6.3、5.6.5规定：新能源超额获利回收费用的50%返还给已完成灵活性改造且验收的省调电厂机组，并结合新增调节容量给予补偿，补偿期不超过24个结算月，累计每兆瓦不超过36万元，剩余部分纳入另外50%返还。该项calculation_method基本符合。 但math_expression存在问题：规则表述的是“新增调节容量每兆瓦补偿费用累计不超过36万元”，应基于新增调节容量（MW）和累计已补偿金额约束，而式中使用Q^{flex,add}，符号含义像电量而非容量，且未体现24个结算月累计约束和剩余资金再分配机制，因此不完全符合。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本5.6.3规定：用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且已经验收的机组间按月返还；5.6.5进一步规定该类返还用于新增调节容量补偿，并有补偿期不超过24个结算月、累计每兆瓦不超过36万元等约束。该项calculation_method只提到了50%返还给灵活改造机组，但未包含5.6.5中的累计补偿上限和补偿期限制；数学表达式也未体现这些约束，因此不完全符合。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本5.6.3明确规定：新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业。该项calculation_method和数学表达式均与规则一致，故判定为符合。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本5.6.3规定：火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，发、用两侧分配的回收费用均按“省内旬及以上中长期普通用户（不含低压用户、电网企业代理购电、榆林）交易总净成交电量比例”返还。该规则文字本身强调返还比例基于普通用户交易总净成交电量。当前数学表达式中的Q^{LT,net}_{i,m}未明确对应这一特定口径，且用于发电企业返还时缺少对“发电侧份额”与“适用主体集合”的清晰限定，表述不够严格，因此不完全符合。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本5.6.3规定：用户侧中长期缺额回收费用（普通、虚拟电厂）由发电企业和批发市场用户平均分配，发、用两侧均按省内旬及以上中长期普通用户（不含低压用户、代理购电、榆林）交易总净成交电量比例返还。该项方向基本符合，但数学表达式没有明确对应规则限定的“普通用户交易总净成交电量”口径，也未区分普通用户和虚拟电厂两类费用来源，因此不完全符合。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本5.6.3明确规定：用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还。该项calculation_method与数学表达式一致地体现了50%分配至发电侧并按净上网电量比例返还，因此符合。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本5.6.3明确规定：“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业。该项calculation_method和数学表达式均与规则一致，因此判定为符合。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配《电力市场电费结算实施细则》5.1结算模式章节中各类发电主体、各类交易品种的电能量电费结算规则，计算方法与数学表达式逻辑准确。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则11.1省间交易购电方责任偏差费用返还规则，调增/调减时段按对应省间合约分解电量比例计算返还的逻辑与规则一致。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则8.4.1应急调度送电损益电费结算规则，采用通用函数表示对应规则的计算逻辑合理。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则12.1发电企业月总电费包含省间中长期购电损益电费返还的相关规则，按省间中长期合约电量比例分摊/返还的计算逻辑正确。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则第9章市场运营费用、5.6节市场运营费用管理相关规则，涵盖了四类费用的分摊/返还逻辑、涉网试验对分摊基数的调整规则，数学表达式逻辑合理。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则10.1“两个细则”电费的计算公式与规则要求。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则11.2省间交易售电方责任偏差费用分摊/返还规则，按影响电量或上网电量比例计算的逻辑与规则一致。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则5.6.3新能源超额获利回收费用返还规则，50%在新能源企业间按月度扣除省间现货的上网电量比例返还。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合细则5.6.3、5.6.5新能源超额获利回收费用中50%用于灵活性改造机组返还，以及新增调节容量每兆瓦累计补偿不超过36万元的限制规则，表达式逻辑正确。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则5.6.3用户侧超额获利回收费用50%在已验收灵活性改造机组间返还的规则。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则5.6.3新能源中长期超额回收费用按全月市场化中长期合约电量比例返还煤电企业的规则。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则5.6.3火电中长期缺额回收费用50%分配至发电侧，按省内旬及以上中长期普通用户交易总净成交电量比例返还的规则。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则5.6.3用户侧中长期缺额回收费用50%分配至发电侧，按省内旬及以上中长期普通用户交易总净成交电量比例返还的规则。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则5.6.3用户侧中长期曲线偏差回收费用50%分配至发电侧，发电企业间按月度扣除省间现货的上网电量比例返还的规则。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全匹配细则5.6.3“负荷类”虚拟电厂计划电量偏差回收费用按月度扣除省间现货的发电企业上网电量比例返还的规则。"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（5.1.2, 5.1.4, 5.1.8, 5.1.9, 5.1.10, 5.1.11, 5.1.7）详细规定了不同市场主体的电能量电费结算方式。该描述基本涵盖了主要规则，但数学表达式过于笼统，仅用一个通用公式和‘特殊分段’注释，未能精确反映不同主体（如燃气、地调火电、独立储能、抽水蓄能、未备案机组）在特定条件下的分段结算逻辑和价格差异。例如，燃气机组供热期下限以下按政府定价，以上按现货价；独立储能上网/下网电价不同；抽水蓄能上网/下网电价不同。表达式未体现这些细节，计算方法描述正确但数学表达式不完整。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（11.1.1）明确规定了省间交易责任偏差费用中，购电方责任下新增正/负电力送出曲线时，若无对应发电企业，按调增/调减时段发电企业上网电量等比例返还。该描述和数学表达式（按省间合约分解电量比例返还）与规则精神一致，计算方法正确。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（8.4.1）提到了应急调度送电损益电费，但未在提供的规则章节中详细说明其具体计算方法和返还规则。该描述和数学表达式仅为一个占位符，未提供符合规则的具体计算方法或引用，无法判断其是否符合规则。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（8.6）提到了省间中长期购电损益电费，但未在提供的规则章节中详细说明其具体计算方法和分摊/返还规则。该描述和数学表达式仅为一个占位符，未提供符合规则的具体计算方法或引用，无法判断其是否符合规则。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（9.1, 9.2, 9.3, 9.4, 9.6.6）详细规定了各类市场运营费用的计算、分摊、返还规则及新能源涉网试验影响。该描述基本涵盖了费用类别和关键因素（如涉网试验倍数、灵活性改造补偿）。但数学表达式过于简化，用一个求和公式和涉网试验调整项概括，未能体现不同费用类别（如成本补偿、市场平衡、市场调节）各自独立且复杂的计算、分摊/返还比例（如1:1, 2:3:5, 2:8等）和基数（上网电量、结算电量）。表达式未正确反映规则中详细的分摊返还机制。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（10.1）明确定义了两个细则电费的计算公式为 R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，并指出具体规则见相关文件。该描述和数学表达式与规则完全一致，计算方法正确。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（11.1.1, 11.2.1, 11.2.2）详细规定了省间交易责任偏差费用在不同责任方和场景下的分摊或返还方式，包括按影响电量比例或上网电量比例。该描述和数学表达式（按影响电量比例）与规则中售电方责任且可明确责任主体时的计算方式（11.2.1(1)）一致，计算方法正确。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（9.3.3）明确规定新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例按月进行返还。该描述和数学表达式与规则完全一致，计算方法正确。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（9.3.3, 9.6.5）规定新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，并设置了每兆瓦累计不超过36万元的上限。该描述正确。但数学表达式存在错误：它试图将按比例分配的金额与上限进行比较取最小值，但上限是‘累计’不超过36万元/兆瓦，而非单次分配的上限。表达式未体现累计补偿的概念，且分配基数（Q_flex,add）与规则中‘按新增调节容量’补偿的描述不完全匹配（规则未明确是按容量比例还是其他方式在改造机组间分配）。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（9.3.3, 9.6.5）规定用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，并设置了每兆瓦累计不超过36万元的上限。该描述基本正确，但数学表达式与‘新能源超额获利回收返还（灵活改造）’存在相同问题：未体现累计上限，且分配基数（Q_flex,add）的表述不够精确（规则未明确是按容量比例分配）。此外，表达式未提及补偿期不超过24个月等限制条件。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（9.3.3）明确规定新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业。该描述和数学表达式（按煤电企业中长期合约电量比例）与规则完全一致，计算方法正确。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（9.3.3）规定火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，发、用两侧分配的回收费用均按省内旬及以上中长期普通用户（不含低压用户、电网企业代理购电、榆林）交易总净成交电量比例返还。该描述正确指出了返还基数为‘普通用户交易总净成交电量’。但数学表达式中的分母‘∑Q^{LT,net}_{i,m}’含义模糊，未明确是‘所有发电企业’的该电量还是‘所有市场主体’的该电量。根据规则，返还应在发电侧内部进行，应按发电企业在‘省内旬及以上中长期普通用户交易总净成交电量’中的份额（或相关比例）进行分配，表达式未清晰体现这一点。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本（9.3.3）规定用户侧中长期缺额回收费用（普通）由发电企业和批发市场用户平均分配，发、用两侧均按省内旬及以上中长期普通用户（不含低压用户、代理购电、榆林）交易总净成交电量比例进行返还。该描述正确。但数学表达式存在与‘火电中长期缺额返还（发电）’相同的问题：分母‘∑Q^{LT,net}_{i,m}’含义模糊，未明确是发电侧内部返还的基数。根据规则，发电侧返还部分应在发电企业间按‘省内旬及以上中长期普通用户交易总净成交电量比例’分配，但表达式未清晰定义这个比例如何映射到单个发电企业i。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（9.3.3）明确规定用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还。该描述和数学表达式与规则完全一致，计算方法正确。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本（9.3.3）明确规定‘负荷类’虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业。该描述和数学表达式与规则完全一致，计算方法正确。"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "依据规则5.1.2、5.1.4-5.1.11条，该项准确描述了中长期合约按约定价格结算、现货市场日前/实时偏差电量按相应节点电价结算的核心原则，并完整涵盖了绿电、燃气机组、地调火电、独立储能、抽水蓄能及未备案优先电量的特殊结算规定。数学表达式正确反映了“中长期合约+日前偏差+实时偏差”的结算架构。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则第11.1.1条关于购电方责任偏差费用返还的规定，数学表达式准确体现了按调增/调减时段发电企业省间合约分解电量等比例返还的计算逻辑。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第12.1条明确将应急送电损益电费返还列为发电企业月总电费组成部分，并指出具体计算公式按照8.4.1节执行。JSON描述与规则一致，数学表达式采用通用函数形式符合规则引用外部细则的建模惯例。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第12.1条明确列出该项费用，并指明按8.6节规则执行。JSON描述与规则目录结构一致，数学表达式符合省间中长期损益按合约电量比例分摊/返还的通用结算原则。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "描述全面涵盖了规则第5.6条及第9章规定的成本补偿类、市场平衡类、市场调节类及运行监测类费用，并准确体现了规则5.6.6条关于新能源涉网试验完成情况对分摊电量按1.0或1.2倍计算的规定。数学表达式为各项复杂分摊/返还机制的合理聚合抽象形式，符合优化建模规范与规则整体框架。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则第10.1条对“两个细则”电费的定义及计算公式，描述与数学表达式均与规则原文严格一致。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则第11.2条关于售电方责任偏差费用分摊的规定，数学表达式准确对应了规则11.2.1节中按责任发电企业影响电量比例分摊的计算公式。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则第5.6.3条规定，准确描述了新能源超额获利回收费用50%的返还对象及按月度上网电量（扣除省间现货电量）比例返还的计算方法，数学表达式正确。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则第5.6.3条及5.6.5条规定，准确体现了50%费用返还至灵活性改造机组、补偿期不超过24个月及每兆瓦累计不超过36万元的上限要求。数学表达式中的变量结合描述可知指代新增调节容量，整体逻辑与规则一致。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则第5.6.3条规定，准确描述了用户侧超额获利回收费用50%向已完成灵活性改造且验收机组返还的机制，数学表达式正确反映了按比例分配的原则。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则第5.6.3条规定，准确描述了新能源中长期超额回收费用按全月市场化中长期合约电量比例返还至煤电企业的计算方法，数学表达式正确。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则第5.6.3条规定，准确体现了火电中长期缺额回收费用在发用两侧平均分配（发电侧占50%），且发电侧内部按省内旬及以上中长期普通用户交易总净成交电量比例返还的计算逻辑。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费用由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则第5.6.3条关于用户侧中长期缺额回收费用分配的规定，准确描述了发用两侧平均分配及发电侧按中长期净成交电量比例返还的计算方法，表达式与规则一致。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则第5.6.3条及9.3.2节规定，准确描述了用户侧中长期曲线偏差回收费用在发用两侧平均分配，且发电企业间按月度上网电量（扣除省间现货电量）比例返还的计算逻辑。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则第5.6.3条及9.3.3节规定，准确描述了“负荷类”虚拟电厂计划电量偏差回收费用全额返还至发电企业，且按月度上网电量（扣除省间现货电量）比例分配的计算方法，数学表达式与规则公式严格对应。"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "电能量电费",
+                "type": "depends",
+                "calculation_method": "中长期市场根据中长期合约分解电量按照合约约定价格结算；现货市场中，发电企业采用机组所在节点电价，日前市场根据日前市场出清电量与中长期合约分解电量的偏差电量按照日前市场节点电价结算，实时市场根据实际上网电量与日前市场出清电量的偏差电量按照实时市场节点电价结算；绿色电力交易合约作为中长期合约的一部分按照合约约定价格结算；燃气机组非供热期全电量按日前、实时现货分时节点电价结算，冬季供热期供热下限以下按政府定价结算、以上按现货价格结算；地调公用火电厂偏差部分按实时现货市场价格结算；独立储能按日前出清节点电价/统一结算点电价结算，偏差按实时节点电价/统一结算点电价结算；抽水蓄能按实时现货市场节点电价（统一结算点电价）结算；未备案优先电量暂按燃煤基准价结算，月度按合约价格追补",
+                "math_expression": "R^{energy}_i = \\sum_{c \\in C} Q^{LT}_{i,c} \\cdot P^{LT}_{i,c} + \\sum_{t \\in T} \\left[ (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{i,t}^{DA} + (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{i,t}^{RT} \\right] + \\text{(燃气/储能/抽蓄/基准价特殊分段)}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "计算方法描述准确涵盖了规则5.1、5.5及8.1所述的中长期、现货、特殊机组等多类结算方式，但数学表达式中使用了中文文字“（燃气/储能/抽蓄/基准价特殊分段）”代替严格的数学公式，不符合数学表达式应完整、严谨的要求；且未完整表达燃气机组供热期分段、独立储能等全部情形的显式数学形式。"
+            },
+            {
+                "description": "省间合约偏差损益电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，按调增/调减时段发电企业省间合约分解电量比例进行返还",
+                "math_expression": "R^{inter-province-dev-return}_i = \\sum_{t \\in T} \\left( Q^{LT,inter}_{i,t} / \\sum_{i \\in I} Q^{LT,inter}_{i,t} \\right) \\cdot R^{inter-dev}_{t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则12.1中“省间合约偏差损益电费返还”与“省间责任偏差电费返还”为不同项目，但该项计算方法错误引用了第11章“省间交易责任偏差”规则（对应规则11.1，其返还基数应为调增/调减时段的省间合约分解电量），而非第8.3条“省间合约偏差损益电费”规则，项目名称与计算依据不匹配。"
+            },
+            {
+                "description": "应急送电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照应急调度送电相关规则计算的损益返还",
+                "math_expression": "R^{emergency-return}_i = f^{emergency}(Q^{emer}_{i,t}, P_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则8.4.1及12.1虽提及该项费用，但提供的规则文本未展开其具体计算公式；且数学表达式仅为抽象函数f^{emergency}(·)，未给出可计算的显式数学表达式，不满足数学表达式完整性与严谨性的要求。"
+            },
+            {
+                "description": "省间中长期购电损益电费返还",
+                "type": "depends",
+                "calculation_method": "按照省间中长期购电损益规则计算的分摊或返还",
+                "math_expression": "R^{inter-LT-purchase-return}_i = \\sum_{c \\in C} \\left( Q^{LT,inter}_{i,c} / \\sum_{i \\in I} Q^{LT,inter}_{i,c} \\right) \\cdot R^{inter-LT-dev}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.1明确将此项纳入发电企业月总电费，计算方法与数学表达式采用按省间中长期合约电量比例分配的形式，与规则8.6的结算逻辑一致，无矛盾之处。"
+            },
+            {
+                "description": "市场运营费用（发电）",
+                "type": "depends",
+                "calculation_method": "包括成本补偿类费用（机组启动补偿、必开机组补偿、调频量价补偿、独立储能应急调用补偿、新能源保底收益补偿等）的分摊，市场平衡类费用（市场结构平衡费用、阻塞平衡费用）的分摊或承担，市场调节类费用（新能源超额获利回收费用、新能源中长期超额回收费用、火电中长期缺额回收费用等）的回收或返还，运行监测类费用的分摊；新能源企业涉网试验完成情况影响分摊倍数（1.0倍或1.2倍）；灵活性改造机组获得超额获利回收费用返还补偿",
+                "math_expression": "R^{op-fee}_i = \\sum_{k \\in K} \\alpha_{i,k} \\cdot Cost^{total}_k + \\beta_i \\cdot (1 + 0.2 \\cdot (1 - flag^{test}_i)) \\cdot Q^{gen}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.6及第9章规定的市场运营费用包含多种类别，各类费用的分摊/返还比例、承担主体、计算基数均不相同（如机组启动补偿、必开机组补偿、调频量价补偿等分摊比例各异，阻塞平衡费用按正日前结算电量或上网电量比例承担），且涉网试验未完成企业的电量按1.2倍计算分摊权重而非直接乘以系数。该项使用单一聚合表达式\\sum \\alpha_{i,k} Cost^{total}_k和\\beta_i(1+0.2(1-flag^{test}_i))Q^{gen}_{i,m}无法准确反映上述复杂规则，数学表达式错误。"
+            },
+            {
+                "description": "两个细则电费",
+                "type": "depends",
+                "calculation_method": "R_两个细则 = R_辅助费用 - R_考核 - R_分摊 + R_返还，按照两个细则及其补充规定执行，包括提供辅助服务所得费用、考核费用、分摊费用和返还费用",
+                "math_expression": "R^{two-rules}_i = R^{aux}_i - R^{penalty}_i - R^{share}_i + R^{return}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则10.1明确给出R_{两个细则}=R_{辅助费用}-R_{考核}-R_{分摊}+R_{返还}，该项计算方法与数学表达式与此完全一致。"
+            },
+            {
+                "description": "省间责任偏差电费返还",
+                "type": "depends",
+                "calculation_method": "根据省间交易责任偏差规则，购电方或售电方责任下按发电企业影响电量或上网电量比例进行分摊或返还",
+                "math_expression": "R^{inter-responsibility-return}_i = (Q^{impact}_{i} / \\sum_{i \\in I} Q^{impact}_{i}) \\cdot R^{inter-dev-penalty}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则12.1中此项为发电企业收入（返还），对应规则11.1购电方责任下的返还，其返还基数应为调增/调减时段的省间合约分解电量；但该项计算方法混淆了购电方责任返还与售电方责任分摊，错误引入“影响电量”概念（规则11.2售电方责任分摊基数），且数学表达式未区分不同责任主体场景，表达式错误。"
+            },
+            {
+                "description": "新能源超额获利回收返还（新能源）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{RE-surplus-return}_i = 0.5 \\cdot R^{RE-surplus} \\cdot (Q^{RE,net}_{i,m} / \\sum_{i \\in I_{RE}} Q^{RE,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确“新能源超额获利回收费用的50%在新能源企业之间按月度上网电量（扣除省间现货电量）比例按月进行返还”，该项计算方法和数学表达式与此完全一致。"
+            },
+            {
+                "description": "新能源超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "新能源超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿，补偿期不超过24个结算月，每兆瓦累计不超过36万元",
+                "math_expression": "R^{RE-surplus-flex-return}_i = \\min\\left(0.5 \\cdot R^{RE-surplus} \\cdot \\frac{Q^{flex,add}_i}{\\sum Q^{flex,add}}, 36 \\times 10^4 \\cdot Q^{flex,add}_i \\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则5.6.5明确“新增调节容量每兆瓦补偿费用累计不超过36万元”，即36万元/兆瓦为24个结算月内的累计上限，而非月度上限；数学表达式将其作为月度返还额的硬上限\\min(·,36\\times10^4\\cdot Q^{flex,add}_i)，与规则的“累计不超过”要求不符，且未体现补偿期不超过24个月的约束。"
+            },
+            {
+                "description": "用户侧超额获利回收返还（灵活改造）",
+                "type": "depends",
+                "calculation_method": "用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且验收的机组间按月返还，用于新增调节容量补偿",
+                "math_expression": "R^{user-surplus-flex-return}_i = 0.5 \\cdot R^{user-surplus} \\cdot (Q^{flex,add}_i / \\sum Q^{flex,add})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确“用户侧超额获利回收费用的50%在省调电厂中已完成灵活性改造且已经验收的机组间按月返还”，该项按新增调节容量比例分配的计算方式与规则对灵活性改造机组的补偿逻辑一致。"
+            },
+            {
+                "description": "新能源中长期超额回收返还",
+                "type": "depends",
+                "calculation_method": "新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业",
+                "math_expression": "R^{RE-LT-surplus-return}_i = R^{RE-LT-surplus} \\cdot (Q^{LT,coal}_{i,m} / \\sum Q^{LT,coal}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确“新能源中长期超额回收费用按照全月市场化中长期合约电量比例返还至煤电企业”，数学表达式与此完全一致。"
+            },
+            {
+                "description": "火电中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{thermal-LT-shortfall-return}_i = 0.5 \\cdot R^{thermal-LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确“火电中长期缺额回收费用在发电侧和批发市场用户侧平均分配……按省内旬及以上中长期普通用户交易总净成交电量比例返还”，该项数学表达式准确体现了50%在发电侧按净成交电量比例返还的规则。"
+            },
+            {
+                "description": "中长期缺额返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期缺额回收费由发电企业和批发市场用户平均分配，按省内旬及以上中长期普通用户交易总净成交电量比例返还",
+                "math_expression": "R^{LT-shortfall-return}_i = 0.5 \\cdot R^{LT-shortfall} \\cdot (Q^{LT,net}_{i,m} / \\sum Q^{LT,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确“用户侧中长期缺额回收费用……由发电企业和批发市场用户平均分配……按省内旬及以上中长期普通用户交易总净成交电量比例……返还”，该项数学表达式准确体现了50%在发电侧按净成交电量比例返还的规则。"
+            },
+            {
+                "description": "中长期曲线偏差返还（发电）",
+                "type": "depends",
+                "calculation_method": "用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还",
+                "math_expression": "R^{LT-curve-dev-return}_i = 0.5 \\cdot R^{LT-curve-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确“用户侧中长期曲线偏差回收费用在发电企业和批发市场用户平均分配，发电企业间按照月度上网电量（扣除省间现货电量）比例返还”，该项数学表达式准确体现了50%在发电侧按月度上网电量（扣除省间现货电量）比例返还的规则。"
+            },
+            {
+                "description": "虚拟电厂考核返还（发电）",
+                "type": "depends",
+                "calculation_method": "“负荷类”虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业",
+                "math_expression": "R^{VPP-penalty-return}_i = R^{VPP-dev} \\cdot (Q^{gen,net}_{i,m} / \\sum Q^{gen,net}_{i,m})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.6.3明确“‘负荷类’虚拟电厂计划电量偏差回收费用按照月度上网电量（扣除省间现货电量）比例返还发电企业”，该项数学表达式与此完全一致。"
+            }
+        ]
+    }
+}

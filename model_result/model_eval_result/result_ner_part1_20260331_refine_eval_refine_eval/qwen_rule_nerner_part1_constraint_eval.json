@@ -1,0 +1,826 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\leq Q^{{\\max}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with clause 3.8.4(a) and 3.8.1(b)(1) which require that AEMO's central dispatch process respect the available capacity notified by Market Participants for each scheduled resource in each trading interval."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{{down}}_{{s}} \\leq Q^{{dispatch}}_{{s,t}} - Q^{{dispatch}}_{{s,t-1}} \\leq R^{{up}}_{{s}}, \\quad \\forall s \\in S, t \\in T \\setminus \\{{1\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with clause 3.8.3A and 3.8.1(b)(1) which require dispatch to respect the up and down ramp rates provided by Market Participants for each scheduled resource."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{{b \\in B}} Q^{{bid}}_{{s,t,b}} = Q^{{self}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T \\text{{ where }} Q^{{self}}_{{s,t}} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with clause 3.8.6(a)(3) which explicitly requires that where a self-dispatch level greater than zero is specified, the total MW quantity in price bands for off-loading must equal the self-dispatch level to enable possible off-loading to a zero dispatch level."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{For all scheduled resources }} s \\in S, \\text{{ trading intervals }} t \\in T, \\text{{ and price bands }} b \\in B:\\\\ P^{{\\text{{floor}}}} \\leq \\frac{{P^{{\\text{{bid}}}}_{{s,t,b}}}}{{LF_s}} \\leq P^{{\\text{{cap}}}}, \\\\ \\text{{where }} LF_s = \\begin{{cases}} LF^{{\\text{{intra}}}}_s & \\text{{if }} s \\text{{ is connected at a transmission network connection point}}, \\\\ LF^{{\\text{{dist}}}}_s \\cdot LF^{{\\text{{intra}}}}_s & \\text{{if }} s \\text{{ is connected at a distribution network connection point}}, \\\\ 1 & \\text{{if }} s \\text{{ is an aggregated wholesale demand response unit}}. \\end{{cases}} \\\\ \\text{{Additionally, for scheduled generating units:}} \\\\ \\text{{if band }} b \\text{{ is for loading, then }} P^{{\\text{{bid}}}}_{{s,t,b}} \\geq 0; \\\\ \\text{{if band }} b \\text{{ is for off-loading, then }} P^{{\\text{{bid}}}}_{{s,t,b}} < 0.",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with clauses 3.8.6(c), 3.8.6(e), 3.8.6(h)(3), 3.8.7(h), 3.8.7B(f) and the note to clause 3.8.6 which require bid prices referred to the RRN (after adjustment by the relevant loss factor(s)) to lie between the market floor price and market price cap, with specific non-negativity for loading prices and negativity for off-loading prices on scheduled generating units, and the special deemed loss factor of 1 for aggregated wholesale demand response units."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{s \\in S}} H_{{l,s}} \\cdot Q^{{dispatch}}_{{s,t}} \\leq F^{{\\max}}_{{l}}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with clauses 3.6.4(d), 3.8.1(b)(5), 3.8.10(b) and 3.8.10(d) which require that network constraints (both inter-regional and intra-regional) determined by AEMO be respected in the central dispatch process."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{{AS,\\min}}_{{a,s,t}} \\leq Q^{{AS}}_{{a,s,t}} \\leq Q^{{AS,\\max}}_{{a,s,t}}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with clause 3.8.7A(j), 3.8.7A(k) and 3.8.1(b)(9) which require that the quantity of each market ancillary service enabled must respect the technical parameters (response breakpoints, enablement limits and response capability) submitted with the ancillary service bid."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{For a scheduled resource }} s \\text{{ dispatched from 0 MW at time }} t_0\\text{{, the following must hold:}} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{{and dispatch levels }} p_{{s,t}} \\text{{ must satisfy time-coupled operational limits derived from }} T1_s, T2_s, T3_s, T4_s \\text{{ over subsequent intervals.}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with clauses 3.8.19 and 3.8.21(j) which require that when a dispatch inflexibility profile is declared, AEMO must use the profile (including the parameter bounds on T1+T2 and T1+T2+T3+T4 and the derived time-coupled limits) as a constraint on the dispatch of that scheduled resource."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\leq M \\cdot u_{{s,t}}, \\quad \\forall s \\in S_{{slow}}, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Partially inconsistent with clause 3.8.17(b) and (c) which require that slow start generating units must self-commit to be eligible for dispatch; the provided math expression uses a generic big-M formulation that does not accurately reflect the self-commitment requirement or the explicit notification obligations in clause 3.8.17(e)-(h)."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in clauses 3.8.1, 3.8.6, 3.8.7, 3.8.7B and 3.8.19 requires non-negative dispatch levels, available capacity, incremental MW amounts in bids, and dispatched quantities for scheduled resources, semi-scheduled units, loads, and wholesale demand response units."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{{bid}}_{{s,t,b}} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.6, 3.8.6A, 3.8.7, 3.8.7A and 3.8.7B explicitly require that incremental MW amounts or power delivery ranges specified in each price band of dispatch bids and market ancillary service bids must be non-negative quantities."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{b \\in B}} Q^{{bid}}_{{s,t,b}} \\leq Q^{{\\max}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.4, 3.8.6, 3.8.7, 3.8.7B and 3.8.19 require that the sum of dispatched quantities cannot exceed the notified available capacity or maximum responsive component, and clause 3.8.7(l) explicitly states the sum of MW quantities in price bands must not exceed the maximum capacity of the scheduled load."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{{intra}}_{{s}} > 0, \\quad LF^{{dist}}_{{s}} > 0, \\quad LF^{{inter}}_{{i}} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.6.1, 3.6.2, 3.6.2B and 3.6.3 describe loss factors (inter-regional, intra-regional, boundary point and distribution) as positive marginal or average loss multipliers used to adjust prices and quantities; they are strictly positive and can exceed 1 depending on direction and topology, consistent with their use in price and dispatch calculations in 3.8.6(h), 3.8.7(f) and 3.8.7B(e)."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P^{{ref}}_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.6(c), 3.8.6(e), 3.8.6(h)(3), 3.8.6A(i), 3.8.7(h) and 3.8.7B(f) explicitly require that prices referred to the regional reference node (and therefore regional reference prices) must lie between the market floor price and the market price cap."
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4 requires Market Participants to notify AEMO of the available capacity of each scheduled resource for each trading interval, and the dispatch process must respect these capacity limits."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{down}_{s} \\leq Q^{dispatch}_{s,t} - Q^{dispatch}_{s,t-1} \\leq R^{up}_{s}, \\quad \\forall s \\in S, t \\in T \\setminus \\{1\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.3A and 3.8.4 require the submission of up and down ramp rates, which constrain the change in dispatch levels between trading intervals."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} = Q^{self}_{s,t}, \\quad \\forall s \\in S, t \\in T \\text{ where } Q^{self}_{s,t} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(a)(3) explicitly states that where the dispatch bid specifies a self-dispatch level of more than zero, the total MW quantity in price bands specified for off-loading must equal the MW quantity of the self-dispatch level."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For all scheduled resources } s \\in S, \\text{ trading intervals } t \\in T, \\text{ and price bands } b \\in B:\\\\ P^{\\text{floor}} \\leq \\frac{P^{\\text{bid}}_{s,t,b}}{LF_s} \\leq P^{\\text{cap}}, \\\\ \\text{where } LF_s = \\begin{cases} LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a transmission network connection point}, \\\\ LF^{\\text{dist}}_s \\cdot LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a distribution network connection point}, \\\\ 1 & \\text{if } s \\text{ is an aggregated wholesale demand response unit}. \\end{cases} \\\\ \\text{Additionally, for scheduled generating units:} \\\\ \\text{if band } b \\text{ is for loading, then } P^{\\text{bid}}_{s,t,b} \\geq 0; \\\\ \\text{if band } b \\text{ is for off-loading, then } P^{\\text{bid}}_{s,t,b} < 0.",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.6(c), 3.8.6(e), 3.8.6(h)(3), and 3.8.7B(e)-(f) specify these exact pricing limits and loss factor applications for different types of connection points and resources."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{s \\in S} H_{l,s} \\cdot Q^{dispatch}_{s,t} \\leq F^{\\max}_{l}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.1(b)(5) and 3.8.10 require network constraints to be taken into account in the central dispatch process."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{AS,\\min}_{a,s,t} \\leq Q^{AS}_{a,s,t} \\leq Q^{AS,\\max}_{a,s,t}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include response breakpoints, upper and lower enablement limits, and response capability, which constrain the enablement of these services."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For a scheduled resource } s \\text{ dispatched from 0 MW at time } t_0\\text{, the following must hold:} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{and dispatch levels } p_{s,t} \\text{ must satisfy time-coupled operational limits derived from } T1_s, T2_s, T3_s, T4_s \\text{ over subsequent intervals.}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.19(e) explicitly defines the parameters T1, T2, T3, and T4 and their constraints (T1+T2 <= 30, T1+T2+T3+T4 < 60), and clause 3.8.21(j) requires AEMO to use this profile as a constraint when dispatched from 0 MW."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq M \\cdot u_{s,t}, \\quad \\forall s \\in S_{slow}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.17(b) explicitly states that slow start generating units must self-commit to be eligible for dispatch."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text implies that dispatched energy volumes are non-negative quantities, representing physical generation or load."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{bid}_{s,t,b} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text specifies that dispatch bids contain incremental MW amounts for each price band, which represent non-negative physical quantities."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text states that the sum of MW quantities specified in each price band must not exceed the maximum capacity of the scheduled load or resource."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{intra}_{s} > 0, \\quad LF^{dist}_{s} > 0, \\quad LF^{inter}_{i} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Loss factors are used as multipliers for prices and quantities, and by definition in the rules, they are positive values."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P^{ref}_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text explicitly states that prices specified in dispatch bids when referred to the regional reference node must not be greater than the market price cap or less than the market floor price."
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text requires Market Participants to notify AEMO of the available capacity of each scheduled resource for each trading interval (clauses 3.8.4(a), (c), (d), (e), (f)), and central dispatch is subject to constraints due to availability and commitment (clause 3.8.1(b)(2)). Therefore dispatch cannot exceed submitted available capacity. The simplified upper-bound form is consistent with this requirement, though lower-bound details depend on resource type."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{down}_{s} \\leq Q^{dispatch}_{s,t} - Q^{dispatch}_{s,t-1} \\leq R^{up}_{s}, \\quad \\forall s \\in S, t \\in T \\setminus \\{1\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text repeatedly requires submission of up and down ramp rates for scheduled generating units, bidirectional units, scheduled loads, scheduled network services and wholesale demand response units (clauses 3.8.4(c)-(f), 3.8.6, 3.8.6A, 3.8.7, 3.8.7B), and central dispatch is subject to these constraints through availability and current dispatch levels under clause 3.8.1(b). The inequality correctly captures the intended ramp-rate restriction in simplified form."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} = Q^{self}_{s,t}, \\quad \\forall s \\in S, t \\in T \\text{ where } Q^{self}_{s,t} > 0",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Clause 3.8.6(a)(3) states that where a scheduled generating unit has a self-dispatch level above zero, at least one off-loading price band must be specified and the total MW quantity in price bands specified for off-loading must equal the self-dispatch level. The provided expression sums over all price bands rather than only off-loading price bands, so the mathematical expression is broader than the rule text and is therefore not fully correct."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For all scheduled resources } s \\in S, \\text{ trading intervals } t \\in T, \\text{ and price bands } b \\in B:\\\\ P^{\\text{floor}} \\leq \\frac{P^{\\text{bid}}_{s,t,b}}{LF_s} \\leq P^{\\text{cap}}, \\\\ \\text{where } LF_s = \\begin{cases} LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a transmission network connection point}, \\\\ LF^{\\text{dist}}_s \\cdot LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a distribution network connection point}, \\\\ 1 & \\text{if } s \\text{ is an aggregated wholesale demand response unit}. \\end{cases} \\\\ \\text{Additionally, for scheduled generating units:} \\\\ \\text{if band } b \\text{ is for loading, then } P^{\\text{bid}}_{s,t,b} \\geq 0; \\\\ \\text{if band } b \\text{ is for off-loading, then } P^{\\text{bid}}_{s,t,b} < 0.",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text supports the price-reference relationship RP = DOP/LF for generating units, bidirectional units, scheduled loads and wholesale demand response units (clauses 3.8.6(h)(3), 3.8.7(f), 3.8.7B(e)), with LF definitions matching transmission, distribution, and aggregated WDR cases. It also supports loading prices being non-negative and off-loading prices being negative for scheduled generating units (clauses 3.8.6(c), (e)). However, the generic bound P_floor <= P_bid/LF <= P_cap does not fully match all resource-specific wording: scheduled loads require strict inequalities relative to floor/cap times intra-regional LF (clause 3.8.7(h)), scheduled network services use direct bid price bounds without the same RP=DOP/LF expression (clause 3.8.6A(i)), and generating unit loading/off-loading limits are defined separately on DOP via floor/cap times relevant LF. Therefore the statement is directionally aligned but not fully accurate across all resource classes."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{s \\in S} H_{l,s} \\cdot Q^{dispatch}_{s,t} \\leq F^{\\max}_{l}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text requires that constraints within or between regions be taken into account in dispatch (clause 3.6.4(d)), and that AEMO determine and represent network constraints in dispatch using fully co-optimised network constraint formulations, or approved alternatives where applicable (clause 3.8.10(b), (e)). The linear inequality is a standard mathematical representation consistent with the requirement that dispatch respect network constraints."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{AS,\\min}_{a,s,t} \\leq Q^{AS}_{a,s,t} \\leq Q^{AS,\\max}_{a,s,t}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include response breakpoint, upper and lower enablement limits, and response capability, and clauses 3.8.1(e1)-(e2) and 3.8.11(a1) require AEMO to determine enabled quantities subject to ancillary service constraints. The expression is a simplified but correct representation that enabled ancillary service quantities must remain within technical enablement bounds."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For a scheduled resource } s \\text{ dispatched from 0 MW at time } t_0\\text{, the following must hold:} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{and dispatch levels } p_{s,t} \\text{ must satisfy time-coupled operational limits derived from } T1_s, T2_s, T3_s, T4_s \\text{ over subsequent intervals.}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Clauses 3.8.19(d)-(g) and 3.8.21(j) support that dispatch inflexibility profiles, when notified, are to constrain dispatch, especially when a scheduled resource is dispatched from 0 MW. However, the profile parameters T1-T4 and the explicit bounds T1+T2<=30 and T1+T2+T3+T4<60 apply specifically to a dispatch inflexibility profile for a generating unit under clause 3.8.19(e), not generically to every scheduled resource. Scheduled loads and wholesale demand response units may also have dispatch inflexibility profiles, but the rule text does not define the same T1-T4 structure for them. Hence the statement overgeneralises beyond the rule."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq M \\cdot u_{s,t}, \\quad \\forall s \\in S_{slow}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.17(b) explicitly states that slow start generating units must self-commit to be eligible for dispatch. The binary-style eligibility constraint using commitment variable u is a standard correct mathematical expression of that requirement, even though the type is effectively an inequality rather than an equality."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text does not impose a universal non-negativity requirement on all dispatched quantities across all scheduled resources. Scheduled loads, scheduled network services, bidirectional units, and interconnector-related quantities can involve direction-specific formulations, and some resources are modeled with separate increase/decrease or generation/consumption quantities rather than a single non-negative dispatched energy variable. The proposed expression may be acceptable for some resource-specific formulations, but it is broader than what is stated in the rules."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{bid}_{s,t,b} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text repeatedly describes price bands as specifying an incremental MW amount or incremental power delivery range for each band (clauses 3.8.6(a)(2), 3.8.6(g), 3.8.6(g1), 3.8.6A(b), 3.8.7(c), 3.8.7A(b), and 3.8.7B(b)). This is consistent with modeling band quantities as non-negative increments."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text supports capacity limits for scheduled resources through available capacity notifications and bid quantities (for example clauses 3.8.4 and 3.8.7(l)), but the expression is not universally correct for all resource types. For scheduled generating units, bids may be defined relative to a self-dispatch level and may include both loading and off-loading bands, so summing all band quantities is not generally the dispatched output. For scheduled network services, bid quantities are direction-specific. Thus the mathematical form is only partially aligned with the rules."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{intra}_{s} > 0, \\quad LF^{dist}_{s} > 0, \\quad LF^{inter}_{i} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text defines these loss factors as multiplicative factors used to relate prices and quantities across locations and losses (for example clauses 3.6.1, 3.6.2, 3.6.3, 3.8.6(h), 3.8.6A(h), 3.8.7(f), and 3.8.7B(e)). These formulas require positive loss factors. The text does not require them to be less than or equal to 1, and the description that they may exceed 1 is consistent with their use in price adjustment formulas."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P^{ref}_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text states that prices referred to the regional reference node must not be greater than the market price cap or less than the market floor price (clauses 3.8.6(h)(3), 3.8.6A(i), and related bidding provisions). This is consistent with representing regional reference prices as bounded by the market price floor and cap."
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4(a) requires Market Participants to notify AEMO of the available capacity of each scheduled resource for each trading interval, and clause 3.8.1(b)(1) states that dispatch is subject to dispatch bids and availability constraints. The dispatched quantity must not exceed the available capacity profile submitted."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{down}_{s} \\leq Q^{dispatch}_{s,t} - Q^{dispatch}_{s,t-1} \\leq R^{up}_{s}, \\quad \\forall s \\in S, t \\in T \\setminus \\{1\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.4(c)(4), 3.8.4(d)(3), 3.8.4(e)(2), and 3.8.6(a)(2)(iii) require Market Participants to submit up and down ramp rates for scheduled resources. Clause 3.8.3A(b) specifies that ramp rates must be at least the minimum ramp rate and at most the maximum ramp rate. The dispatch process under clause 3.8.1(b)(7) includes constraints consistent with dispatch bid data, which includes ramp rates."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} = Q^{self}_{s,t}, \\quad \\forall s \\in S, t \\in T \\text{ where } Q^{self}_{s,t} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(a)(3) explicitly states that where the dispatch bid specifies a self-dispatch level of more than zero, the total MW quantity in price bands specified for off-loading in each trading interval must equal the MW quantity of the self-dispatch level for that trading interval to enable possible off-loading to a zero dispatch level."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For all scheduled resources } s \\in S, \\text{ trading intervals } t \\in T, \\text{ and price bands } b \\in B:\\\\ P^{\\text{floor}} \\leq \\frac{P^{\\text{bid}}_{s,t,b}}{LF_s} \\leq P^{\\text{cap}}, \\\\ \\text{where } LF_s = \\begin{cases} LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a transmission network connection point}, \\\\ LF^{\\text{dist}}_s \\cdot LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a distribution network connection point}, \\\\ 1 & \\text{if } s \\text{ is an aggregated wholesale demand response unit}. \\end{cases} \\\\ \\text{Additionally, for scheduled generating units:} \\\\ \\text{if band } b \\text{ is for loading, then } P^{\\text{bid}}_{s,t,b} \\geq 0; \\\\ \\text{if band } b \\text{ is for off-loading, then } P^{\\text{bid}}_{s,t,b} < 0.",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(h)(3) specifies the RP = DOP ÷ LF formula with LF depending on connection point type (intra-regional for transmission, product of distribution and intra-regional for distribution), and RP must not exceed market price cap or be less than market floor price. Clause 3.8.6(c) requires loading prices ≥ $0/MWh and clause 3.8.6(e) requires off-loading prices < $0/MWh. Clause 3.8.7B(e)(2) specifies a deemed loss factor of 1 for aggregated wholesale demand response units."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{s \\in S} H_{l,s} \\cdot Q^{dispatch}_{s,t} \\leq F^{\\max}_{l}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.6.4(d) states that any constraints which occur within a region or between regions must be taken into account in the dispatch process under clause 3.8.10. Clause 3.8.1(b)(5) lists network constraints as a subject of the central dispatch process. Clause 3.8.10(b) requires AEMO to determine and represent network constraints in dispatch using a fully co-optimised network constraint formulation."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{AS,\\min}_{a,s,t} \\leq Q^{AS}_{a,s,t} \\leq Q^{AS,\\max}_{a,s,t}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include response breakpoints, upper and lower enablement limits, and response capability. Clause 3.8.11(a1) requires AEMO to impose constraints upon the dispatch algorithm to determine the quantity of each global and local market ancillary service requirement. These values define the feasible range for ancillary service enablement."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For a scheduled resource } s \\text{ dispatched from 0 MW at time } t_0\\text{, the following must hold:} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{and dispatch levels } p_{s,t} \\text{ must satisfy time-coupled operational limits derived from } T1_s, T2_s, T3_s, T4_s \\text{ over subsequent intervals.}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.19(e) specifies the parameters T1, T2, T3, T4 and their constraints: T1+T2 ≤ 30 minutes, T1+T2+T3+T4 < 60 minutes, and all parameters ≥ 0. Clause 3.8.21(j) requires that when a scheduled resource is dispatched from 0 MW, the dispatch inflexibility profile must be used as a constraint on dispatch for subsequent trading intervals."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq M \\cdot u_{s,t}, \\quad \\forall s \\in S_{slow}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.17(a) defines slow start generating units as those unable to synchronise and increase generation within 30 minutes of receiving an instruction from AEMO. Clause 3.8.17(b) explicitly states that slow start generating units must self-commit to be eligible for dispatch. The mathematical expression correctly captures this by requiring dispatch to be zero unless the unit is self-committed (u_{s,t} = 1)."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The central dispatch process under clause 3.8.1 dispatches scheduled resources to balance supply and demand. Dispatch quantities are physical MW quantities which must be non-negative, consistent with the dispatch bid structure in clauses 3.8.6 and 3.8.7 where MW quantities are specified as non-negative incremental amounts."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{bid}_{s,t,b} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.6, 3.8.6A, 3.8.7, 3.8.7A, and 3.8.7B all require dispatch bids to specify incremental MW amounts for each price band. These are physical MW quantities representing capacity increments, which are inherently non-negative. Clause 3.8.7(k) also requires MW capacity quantities to be specified in whole MW, implying non-negative values."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4 requires Market Participants to notify AEMO of the available capacity of each scheduled resource for each trading interval. Clause 3.8.7(l) explicitly states that the sum of MW quantities specified in each price band in any trading interval must not exceed the maximum capacity of the scheduled load. Similar principles apply to generating units under clause 3.8.6, where dispatch is constrained by available capacity."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{intra}_{s} > 0, \\quad LF^{dist}_{s} > 0, \\quad LF^{inter}_{i} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.6.1, 3.6.2, and 3.6.3 describe inter-regional, intra-regional, and distribution loss factors respectively. These loss factors are used as price multipliers and notional adjustments in the dispatch and settlement processes. The rule text does not explicitly bound them above by 1, and intra-regional loss factors under clause 3.6.2(c) are used as price multipliers applied to the regional reference price, implying they are positive values that may be greater or less than 1 depending on network topology."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P^{ref}_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(h) states that the price RP referred to the regional reference node must not be greater than the market price cap or less than the market floor price. Clause 3.8.6A(i) similarly states prices must not exceed the market price cap or be less than the market floor price. The dispatch bid pricing rules in clauses 3.8.6, 3.8.7, and 3.8.7B all reference the market price cap and market floor price as bounds, which are reflected in the regional reference prices set through the central dispatch process under clause 3.8.21(c)."
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{\\text{dispatch}}_{s,t} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Rule 3.8.4 requires Market Participants to notify AEMO of the available capacity of each scheduled resource for each trading interval, and the central dispatch process must respect these capacity limits as per clause 3.8.1(b)."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{\\text{down}}_{s} \\leq Q^{\\text{dispatch}}_{s,t} - Q^{\\text{dispatch}}_{s,t-1} \\leq R^{\\text{up}}_{s}, \\quad \\forall s \\in S, t \\in T \\setminus \\{1\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.3A mandates that Market Participants provide up and down ramp rates, and clause 3.8.1(b)(2) explicitly lists ramp rate constraints as part of the central dispatch process."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{b \\in B} Q^{\\text{bid}}_{s,t,b} = Q^{\\text{self}}_{s,t}, \\quad \\forall s \\in S, t \\in T \\text{ where } Q^{\\text{self}}_{s,t} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(a)(3) explicitly states that if a scheduled generating unit specifies a self-dispatch level greater than zero, it must specify at least one off-loading price band, and the total MW quantity in off-loading bands must equal the self-dispatch level to enable reduction to zero."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For all scheduled resources } s \\in S, \\text{ trading intervals } t \\in T, \\text{ and price bands } b \\in B:\\\\ P^{\\text{floor}} \\leq \\frac{P^{\\text{bid}}_{s,t,b}}{LF_s} \\leq P^{\\text{cap}}, \\\\ \\text{where } LF_s = \\begin{cases} LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a transmission network connection point}, \\\\ LF^{\\text{dist}}_s \\cdot LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a distribution network connection point}, \\\\ 1 & \\text{if } s \\text{ is an aggregated wholesale demand response unit}. \\end{cases} \\\\ \\text{Additionally, for scheduled generating units:} \\\\ \\text{if band } b \\text{ is for loading, then } P^{\\text{bid}}_{s,t,b} \\geq 0; \\\\ \\text{if band } b \\text{ is for off-loading, then } P^{\\text{bid}}_{s,t,b} < 0.",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This constraint accurately reflects multiple rule provisions: (1) Clause 3.8.6(c) and (e) specify that loading prices ≥ $0/MWh and off-loading prices < $0/MWh; (2) Clause 3.8.6(h)(3) defines the price referral formula RP = DOP / LF with LF depending on connection point type; (3) Clause 3.8.7B(e)(2) explicitly sets LF = 1 for aggregated wholesale demand response units; (4) Clauses 3.8.6(c), (e), 3.8.7(h), and 3.8.7B(f) all require referred prices to be within [market floor, market cap]."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{s \\in S} H_{l,s} \\cdot Q^{\\text{dispatch}}_{s,t} \\leq F^{\\max}_{l}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.10(b) requires AEMO to determine and represent network constraints resulting from intra-regional or inter-regional power flow limitations using a fully co-optimised formulation, and clause 3.8.1(b)(5) explicitly lists 'network constraints' as a key input to the central dispatch process."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{\\text{AS},\\min}_{a,s,t} \\leq Q^{\\text{AS}}_{a,s,t} \\leq Q^{\\text{AS},\\max}_{a,s,t}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include response breakpoints, upper/lower enablement limits, and response capability, and clause 3.8.11(a1) mandates that AEMO impose constraints based on these parameters in the dispatch algorithm."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For a scheduled resource } s \\text{ dispatched from 0 MW at time } t_0\\text{, the following must hold:} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{and dispatch levels } p_{s,t} \\text{ must satisfy time-coupled operational limits derived from } T1_s, T2_s, T3_s, T4_s \\text{ over subsequent intervals.}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.19(e) defines the T1–T4 parameters and their bounds (T1+T2 ≤ 30 min, total cycle < 60 min), and clause 3.8.21(j) explicitly requires AEMO to use the declared dispatch inflexibility profile as a constraint when the resource is dispatched from 0 MW."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{\\text{dispatch}}_{s,t} \\leq M \\cdot u_{s,t}, \\quad \\forall s \\in S_{\\text{slow}}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.17(b) explicitly states that slow-start generating units must self-commit to be eligible for dispatch, and clause 3.8.17(e)–(f) require notification of self-commitment via amended available capacity profiles, which implies that dispatch is conditional on commitment status."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text implies that dispatched quantities (e.g., generation, load reduction, network service flows) are physical energy amounts expressed in MW or MWh, which cannot be negative. This is consistent with standard dispatch modeling and the requirement that MW quantities be specified in whole MW (e.g., clauses 3.8.6(h)(4), 3.8.7(k)), supporting non-negativity."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{bid}_{s,t,b} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Rule clauses 3.8.6(a)(2)(ii), 3.8.7(c)(1), and similar provisions require incremental MW amounts in price bands to be specified as positive quantities (e.g., 'incremental MW amount', 'specified in whole MW'). Negative increments would contradict the bid structure, which defines upward or downward adjustments from a base level using non-negative MW steps."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4 requires Market Participants to notify AEMO of the available capacity of each scheduled resource for each trading interval. Clause 3.8.7(l) explicitly states that 'the sum of the MW quantities specified in each price band in any trading interval must not exceed the maximum capacity of the scheduled load.' Similar logic applies to generating units and other resources, ensuring dispatched quantity does not exceed notified available capacity."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{intra}_{s} > 0, \\quad LF^{dist}_{s} > 0, \\quad LF^{inter}_{i} > 0",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While the rule text describes loss factors as 'notional' multipliers representing marginal or average losses (e.g., clauses 3.6.1(b), 3.6.2(b), 3.6.3(b)), it consistently treats them as positive values used to adjust prices or energy quantities. However, the mathematical expression omits time and direction dependence: inter-regional loss factors are directional and time-varying (clause 3.6.1(b)(1): 'marginal electrical energy losses... for each trading interval'), and intra-regional loss factors may be two-valued per connection point (clause 3.6.2(b)(2)). The expression also fails to reflect that loss factors are typically less than or greater than 1 depending on whether they represent losses (LF < 1) or gains (LF > 1) in price adjustment contexts, but the core assumption of strict positivity is supported. The inconsistency lies in oversimplification of the mathematical representation, not the positivity itself."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P^{ref}_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Although the exact terms 'market price cap' and 'floor' are not defined in the provided excerpt, multiple clauses reference these bounds. For example, clause 3.8.6(c) states that loading prices 'may not exceed the product of the market price cap and the relevant intra-regional loss factor,' and clause 3.8.6(e) references the 'market floor price.' Clause 3.8.6A(i) explicitly requires that 'prices specified in the dispatch bid must not exceed the market price cap or be less than the market floor price.' Since spot prices at regional reference nodes are derived from accepted bids within these bounds (clause 3.9, referenced in 3.8.21(c)), the resulting regional reference prices must also respect these limits."
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4 requires Market Participants to notify AEMO of the available capacity of each scheduled resource for each trading interval, and central dispatch must not exceed this submitted available capacity, which aligns with the constraint."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{down}_{s} \\leq Q^{dispatch}_{s,t} - Q^{dispatch}_{s,t-1} \\leq R^{up}_{s}, \\quad \\forall s \\in S, t \\in T \\setminus \\{1\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.3A, 3.8.6, 3.8.7 and related provisions require Market Participants to submit up and down ramp rates for scheduled resources, and central dispatch must ensure the change in dispatched output between adjacent trading intervals does not exceed these ramp rate limits, consistent with the constraint."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} = Q^{self}_{s,t}, \\quad \\forall s \\in S, t \\in T \\text{ where } Q^{self}_{s,t} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(a)(3) explicitly requires that for scheduled generating units with a positive self-dispatch level, the total MW quantity in off-loading price bands for each trading interval equals the self-dispatch level to enable possible off-loading to zero dispatch, which directly matches the constraint."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For all scheduled resources } s \\in S, \\text{ trading intervals } t \\in T, \\text{ and price bands } b \\in B:\\\\ P^{\\text{floor}} \\leq \\frac{P^{\\text{bid}}_{s,t,b}}{LF_s} \\leq P^{\\text{cap}}, \\\\ \\text{where } LF_s = \\begin{cases} LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a transmission network connection point}, \\\\ LF^{\\text{dist}}_s \\cdot LF^{\\text{intra}}_s & \\text{if } s \\text{ is connected at a distribution network connection point}, \\\\ 1 & \\text{if } s \\text{ is an aggregated wholesale demand response unit}. \\end{cases} \\\\ \\text{Additionally, for scheduled generating units:} \\\\ \\text{if band } b \\text{ is for loading, then } P^{\\text{bid}}_{s,t,b} \\geq 0; \\\\ \\text{if band } b \\text{ is for off-loading, then } P^{\\text{bid}}_{s,t,b} < 0.",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.6(h)(3), 3.8.7(f), 3.8.7B(e) specify the formula for converting submitted bid prices to regional reference node equivalent prices, along with the applicable loss factor rules for different connection point types and aggregated wholesale demand response units, and require these adjusted prices to be within the market floor and cap. Clauses 3.8.6(c) and 3.8.6(e) also explicitly require scheduled generating unit loading prices to be non-negative and off-loading prices to be negative, consistent with the constraint."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{s \\in S} H_{l,s} \\cdot Q^{dispatch}_{s,t} \\leq F^{\\max}_{l}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.1(b)(5) and 3.8.10 require that inter-regional and intra-regional network constraints are taken into account in the central dispatch process, which is reflected in the constraint limiting power flows on network elements to their maximum allowed capacity."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{AS,\\min}_{a,s,t} \\leq Q^{AS}_{a,s,t} \\leq Q^{AS,\\max}_{a,s,t}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include response breakpoints, upper and lower enablement limits, and response capability, and central dispatch must ensure enabled ancillary service quantities are within these technical limits, aligning with the constraint."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{For a scheduled resource } s \\text{ dispatched from 0 MW at time } t_0\\text{, the following must hold:} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{and dispatch levels } p_{s,t} \\text{ must satisfy time-coupled operational limits derived from } T1_s, T2_s, T3_s, T4_s \\text{ over subsequent intervals.}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.19(e) specifies the required limits for dispatch inflexibility profile parameters (T1, T2, T3, T4 ≥ 0, T1+T2 ≤ 30 minutes, T1+T2+T3+T4 < 60 minutes), and clause 3.8.21(j) requires these parameters to be used as constraints on dispatch when the resource is dispatched from 0 MW, consistent with the constraint."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\leq M \\cdot u_{s,t}, \\quad \\forall s \\in S_{slow}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.17(b) explicitly states that slow start generating units must be self-committed to be eligible for dispatch, which is reflected in the constraint that dispatched quantity can only be non-zero if the unit is self-committed (u_{s,t}=1)."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "All dispatch bid MW quantities specified in clauses 3.8.6, 3.8.7, 3.8.7A, 3.8.7B are required to be non-negative whole MW values, and dispatch instructions correspond to positive energy volumes, so dispatched energy volume for any scheduled resource s in trading interval t must be non-negative."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{bid}_{s,t,b} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rules explicitly require in clauses 3.8.6(a)(2)(ii), 3.8.6(g)(1)(i), 3.8.7(c)(1), 3.8.7A(b), 3.8.7B(b)(1) that the incremental MW amount specified for each price band in all types of dispatch bids are non-negative whole MW quantities."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} \\leq Q^{\\max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4 specifies each scheduled resource has a notified maximum available capacity profile for each trading interval, and clauses such as 3.8.7(l) explicitly state the sum of MW quantities in price bands for a scheduled resource cannot exceed its maximum capacity, so total dispatched quantity for the resource cannot exceed this limit."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{intra}_{s} > 0, \\quad LF^{dist}_{s} > 0, \\quad LF^{inter}_{i} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Loss factors specified in clauses 3.6.1, 3.6.2, 3.6.3 represent adjustments for electrical energy losses in network transfers, are strictly positive values, and there is no rule provision that bounds them above by 1, as their magnitude depends on network topology and power flow direction."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P^{ref}_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.6(h)(3), 3.8.7(f), 3.8.7B(e) explicitly require that dispatch bid prices when referred to the regional reference node must not exceed the market price cap or be less than the market floor price, so the regional reference spot price derived from these bids is accordingly bounded by the market price cap and floor."
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\leq Q^{{\\max}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.1(b)(8) requires dispatch to respect current levels of dispatched generation and constraints imposed by dispatch bid data. The available capacity profile is submitted under clauses 3.8.4 and 3.8.6, and dispatch must not exceed it. The inequality correctly captures this limit."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{{down}}_{{s}} \\leq Q^{{dispatch}}_{{s,t}} - Q^{{dispatch}}_{{s,t-1}} \\leq R^{{up}}_{{s}}, \\quad \\forall s \\in S, t \\in T \\setminus \\{{1\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.3A and 3.8.4 require Market Participants to provide ramp rates. The dispatch process must respect these operational limits to ensure physical feasibility. The inequality correctly constrains the change in dispatch between intervals to be within the up and down ramp rates."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{{b \\in B}} Q^{{bid}}_{{s,t,b}} = Q^{{self}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T \\text{{ where }} Q^{{self}}_{{s,t}} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(a)(3) states that for scheduled generating units with a self-dispatch level greater than zero, the total MW quantity in price bands specified for off-loading in each trading interval must equal the self-dispatch level to enable possible off-loading to a zero dispatch level. The equality correctly enforces this requirement."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{For all scheduled resources }} s \\in S, \\text{{ trading intervals }} t \\in T, \\text{{ and price bands }} b \\in B:\\\\ P^{{\\text{{floor}}}} \\leq \\frac{{P^{{\\text{{bid}}}}_{{s,t,b}}}}{{LF_s}} \\leq P^{{\\text{{cap}}}}, \\\\ \\text{{where }} LF_s = \\begin{{cases}} LF^{{\\text{{intra}}}}_s & \\text{{if }} s \\text{{ is connected at a transmission network connection point}}, \\\\ LF^{{\\text{{dist}}}}_s \\cdot LF^{{\\text{{intra}}}}_s & \\text{{if }} s \\text{{ is connected at a distribution network connection point}}, \\\\ 1 & \\text{{if }} s \\text{{ is an aggregated wholesale demand response unit}}. \\end{{cases}} \\\\ \\text{{Additionally, for scheduled generating units:}} \\\\ \\text{{if band }} b \\text{{ is for loading, then }} P^{{\\text{{bid}}}}_{{s,t,b}} \\geq 0; \\\\ \\text{{if band }} b \\text{{ is for off-loading, then }} P^{{\\text{{bid}}}}_{{s,t,b}} < 0.",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.8.6(c)-(e) specify that loading prices for scheduled generating units must be ≥ $0/MWh and off-loading prices must be < $0/MWh. Clauses 3.8.6(h)(3), 3.8.7(f), 3.8.7B(e) define the relationship between dispatch bid price at the connection point (DOP) and the price at the regional reference node (RP) as RP = DOP ÷ LF, where LF depends on the connection point type and aggregation status. Price bounds at the regional reference node are given by market floor price and market price cap (e.g., clauses 3.8.6(c), 3.8.6(e), 3.8.7B(f)). The mathematical expression correctly captures these relationships and bounds."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{s \\in S}} H_{{l,s}} \\cdot Q^{{dispatch}}_{{s,t}} \\leq F^{{\\max}}_{{l}}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.1(b)(5) requires dispatch to respect network constraints. Clause 3.6.4(d) states constraints must be taken into account in the dispatch process. Clause 3.8.10 requires AEMO to determine and represent network constraints in dispatch. The inequality is a standard representation of linear network constraints where H coefficients capture the impact of each scheduled resource on constraint l, and F_max is the limit."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{{AS,\\min}}_{{a,s,t}} \\leq Q^{{AS}}_{{a,s,t}} \\leq Q^{{AS,\\max}}_{{a,s,t}}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include response breakpoint, upper and lower enablement limits, and response capability. Clause 3.8.7A(k) requires the ancillary service unit to be capable of responding as contemplated by the market ancillary service specification. The inequality ensures the enabled quantity Q^{AS} respects the technical limits (min/max) for each ancillary service type a, scheduled resource s, and trading interval t."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{For a scheduled resource }} s \\text{{ dispatched from 0 MW at time }} t_0\\text{{, the following must hold:}} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{{and dispatch levels }} p_{{s,t}} \\text{{ must satisfy time-coupled operational limits derived from }} T1_s, T2_s, T3_s, T4_s \\text{{ over subsequent intervals.}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.19(e) specifies the parameters T1, T2, T3, T4 for a dispatch inflexibility profile for generating units, with conditions T1+T2 ≤ 30 minutes and T1+T2+T3+T4 < 60 minutes, and all ≥ 0. Clause 3.8.21(j) requires AEMO to use the dispatch inflexibility profile as a constraint on dispatch when the resource is dispatched from 0 MW. The mathematical expression correctly states the parameter bounds and indicates that dispatch levels must respect time-coupled limits derived from these parameters."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\leq M \\cdot u_{{s,t}}, \\quad \\forall s \\in S_{{slow}}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.17(b) states that slow start generating units (defined in 3.8.17(a) as units unable to synchronize and increase generation within 30 minutes) must self-commit to be eligible for dispatch. The inequality uses a binary variable u_s,t to indicate commitment status (1 if committed, 0 otherwise) and a big-M constant to enforce that dispatch can only be positive if the unit is committed. This is a standard representation of commitment logic."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text implicitly requires dispatched energy (generation, load response) to be non-negative. For example, clause 3.8.6 for scheduled generating units specifies dispatch bids with MW quantities and self-dispatch levels, and clause 3.8.7 for scheduled loads specifies MW quantities for load reduction/increase. Negative dispatched energy is not defined or permitted in the central dispatch process."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{{bid}}_{{s,t,b}} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text requires that MW quantities in dispatch bids are specified as positive amounts. For example, clause 3.8.6(a)(1) specifies 'incremental MW amount for each price band', and clause 3.8.6(h)(4) states 'MW quantity specified in each price band...must be specified in whole MW'. Negative increments are not mentioned or allowed in bid structures."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{b \\in B}} Q^{{bid}}_{{s,t,b}} \\leq Q^{{\\max}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text explicitly limits the sum of MW quantities in dispatch bids to the maximum capacity of the scheduled resource. For example, clause 3.8.7(1) for scheduled loads states 'the sum of the MW quantities specified in each price band in any trading interval must not exceed the maximum capacity of the scheduled load'. Similar capacity constraints are implied for other scheduled resources through available capacity notifications under clause 3.8.4."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{{intra}}_{{s}} > 0, \\quad LF^{{dist}}_{{s}} > 0, \\quad LF^{{inter}}_{{i}} > 0",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text describes loss factors as describing marginal or average electrical energy losses, and they are used as price multipliers or adjustments. While they are typically positive, the text does not explicitly state they must be strictly positive. More importantly, the mathematical expression omits that loss factors can be less than or greater than 1, and does not reflect that two intra-regional loss factors may apply to a single connection point under clause 3.6.2(b)(2). The expression also lacks the relationship between loss factors and regional reference prices as specified in clauses 3.6.2(c) and 3.6.3(b)(3)."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P^{{ref}}_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text explicitly bounds prices at the regional reference node by the market price cap and market floor price. For example, clause 3.8.6(h)(3) states that the price referred to the regional reference node 'must not be greater than the market price cap or less than the market floor price'. Similar constraints appear in clauses 3.8.6A(i) for scheduled network services and 3.8.7(h) for scheduled loads."
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Dispatched energy must respect the available capacity profile submitted for each scheduled resource in each trading interval",
+                    "type": "inequality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\leq Q^{{\\max}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4 requires Market Participants to notify AEMO of the available capacity of scheduled resources for each trading interval, and clause 3.8.1(b)(2) specifies that constraints due to availability must be respected in the central dispatch process."
+                },
+                {
+                    "description": "Changes in dispatched output between adjacent trading intervals must not exceed the up and down ramp rates provided for the scheduled resource",
+                    "type": "inequality",
+                    "math_expression": "-R^{{down}}_{{s}} \\leq Q^{{dispatch}}_{{s,t}} - Q^{{dispatch}}_{{s,t-1}} \\leq R^{{up}}_{{s}}, \\quad \\forall s \\in S, t \\in T \\setminus \\{{1\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.3A requires Market Participants to provide up and down ramp rates for scheduled resources, and clause 3.8.6(a)(2) requires dispatch bids to specify ramp rates for each trading interval, which constrain dispatch changes between intervals."
+                },
+                {
+                    "description": "For scheduled generating units with self-dispatch level > 0, total off-loading MW quantities across price bands must equal the self-dispatch level to allow reduction to zero",
+                    "type": "equality",
+                    "math_expression": "\\sum_{{b \\in B}} Q^{{bid}}_{{s,t,b}} = Q^{{self}}_{{s,t}}, \\quad \\forall s \\in S, t \\in T \\text{{ where }} Q^{{self}}_{{s,t}} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(a)(3) explicitly requires that where the dispatch bid specifies a self-dispatch level of more than zero, the total MW quantity in price bands specified for off-loading in each trading interval must equal the MW quantity of the self-dispatch level for that trading interval to enable possible off-loading to a zero dispatch level."
+                },
+                {
+                    "description": "Bid prices referred to the regional reference node must lie within [market floor price, market price cap], where the loss factor used depends on the connection point type: for transmission network connection points, only the intra-regional loss factor applies; for distribution network connection points, the product of the distribution and intra-regional loss factors applies; and for aggregated wholesale demand response units, a deemed loss factor of 1 applies. Additionally, scheduled generating unit off-loading prices must be negative and loading prices non-negative.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{For all scheduled resources }} s \\in S, \\text{{ trading intervals }} t \\in T, \\text{{ and price bands }} b \\in B:\\\\ P^{{\\text{{floor}}}} \\leq \\frac{{P^{{\\text{{bid}}}}_{{s,t,b}}}}{{LF_s}} \\leq P^{{\\text{{cap}}}}, \\\\ \\text{{where }} LF_s = \\begin{{cases}} LF^{{\\text{{intra}}}}_s & \\text{{if }} s \\text{{ is connected at a transmission network connection point}}, \\\\ LF^{{\\text{{dist}}}}_s \\cdot LF^{{\\text{{intra}}}}_s & \\text{{if }} s \\text{{ is connected at a distribution network connection point}}, \\\\ 1 & \\text{{if }} s \\text{{ is an aggregated wholesale demand response unit}}. \\end{{cases}} \\\\ \\text{{Additionally, for scheduled generating units:}} \\\\ \\text{{if band }} b \\text{{ is for loading, then }} P^{{\\text{{bid}}}}_{{s,t,b}} \\geq 0; \\\\ \\text{{if band }} b \\text{{ is for off-loading, then }} P^{{\\text{{bid}}}}_{{s,t,b}} < 0.",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6(c) and (e) specify that loading prices must be non-negative and off-loading prices negative for scheduled generating units, bounded by market price cap and floor adjusted by intra-regional loss factors. Clause 3.8.6(h)(3) defines the loss factor adjustment for transmission and distribution connection points. Clause 3.8.7B(e) specifies that for aggregated wholesale demand response units, a deemed loss factor of 1 applies."
+                },
+                {
+                    "description": "Network constraints (inter-regional and intra-regional) must be respected in the dispatch process as determined by AEMO",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{s \\in S}} H_{{l,s}} \\cdot Q^{{dispatch}}_{{s,t}} \\leq F^{{\\max}}_{{l}}, \\quad \\forall l \\in L, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.10(b) requires AEMO to determine and represent network constraints in dispatch using a fully co-optimised network constraint formulation, and clause 3.8.1(b)(5) requires the central dispatch process to account for network constraints."
+                },
+                {
+                    "description": "Ancillary service enablement must respect response breakpoints, upper/lower enablement limits, and response capability",
+                    "type": "inequality",
+                    "math_expression": "Q^{{AS,\\min}}_{{a,s,t}} \\leq Q^{{AS}}_{{a,s,t}} \\leq Q^{{AS,\\max}}_{{a,s,t}}, \\quad \\forall a \\in A, s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.7A(j) requires market ancillary service bids to include the response breakpoint, upper and lower enablement limits, and response capability. Clause 3.8.11(a1) requires AEMO to impose constraints upon the dispatch algorithm to determine the quantity of market ancillary services respecting these requirements."
+                },
+                {
+                    "description": "When a Market Participant declares a dispatch inflexibility profile for a scheduled resource under clause 3.8.19, AEMO must use the profile—defined by parameters T1 (start-up delay), T2 (time to reach minimum load), T3 (minimum run time), and T4 (ramp-down time)—as a constraint in the central dispatch process, particularly when the resource is dispatched from 0 MW, as required by clause 3.8.21(j). The constraint ensures that the dispatch schedule respects the physical and operational limitations of the resource during start-up, operation, and shut-down.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{For a scheduled resource }} s \\text{{ dispatched from 0 MW at time }} t_0\\text{{, the following must hold:}} \\\\ T1_s + T2_s \\leq 30, \\quad T1_s + T2_s + T3_s + T4_s < 60, \\quad T1_s, T2_s, T3_s, T4_s \\geq 0; \\\\ \\text{{and dispatch levels }} p_{{s,t}} \\text{{ must satisfy time-coupled operational limits derived from }} T1_s, T2_s, T3_s, T4_s \\text{{ over subsequent intervals.}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.19(e) specifies the parameters (T1, T2, T3, T4) and their constraints (all non-negative, T1+T2 ≤ 30 minutes, T1+T2+T3+T4 < 60 minutes). Clause 3.8.21(j) requires that when a scheduled resource is dispatched from 0 MW, the specified dispatch inflexibility profile must be used by AEMO as a constraint on the dispatch of that resource for subsequent trading intervals."
+                },
+                {
+                    "description": "Slow-start generating units must be self-committed to be eligible for dispatch",
+                    "type": "equality",
+                    "math_expression": "Q^{{dispatch}}_{{s,t}} \\leq M \\cdot u_{{s,t}}, \\quad \\forall s \\in S_{{slow}}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.17(b) states that slow start generating units must self-commit to be eligible for dispatch. This constraint ensures that dispatch is zero unless the unit is committed (binary variable u_{s,t} = 1), reflecting the self-commitment requirement."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Dispatched energy volume must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{dispatch}_{s,t} \\geq 0, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text specifies that dispatch bids must define MW capacities and incremental MW amounts (clause 3.8.6), which represent physical generation or load quantities. The central dispatch process (clause 3.8.1) schedules these resources at specific loading levels, which must be non-negative as they represent physical energy flows."
+                },
+                {
+                    "description": "Incremental MW amounts in price bands must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q^{bid}_{s,t,b} \\geq 0, \\quad \\forall s \\in S, t \\in T, b \\in B",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6 requires dispatch bids to specify incremental MW amounts for each price band (e.g., clauses 3.8.6(a)(2), 3.8.6(g)(1)). These amounts represent discrete blocks of capacity offered into the market, which by definition must be non-negative quantities."
+                },
+                {
+                    "description": "Total dispatched energy across all price bands for a scheduled resource in a trading interval cannot exceed its maximum available capacity",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{b \\in B} Q^{bid}_{s,t,b} \\leq Q^{max}_{s,t}, \\quad \\forall s \\in S, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.4 requires Market Participants to notify AEMO of the available capacity of scheduled resources, and clause 3.8.6 requires dispatch bids to specify MW capacity profiles. The central dispatch process (clause 3.8.1) is constrained by availability and commitment (clause 3.8.1(b)(2)(i)), ensuring dispatch cannot exceed the maximum available capacity notified."
+                },
+                {
+                    "description": "Loss factors (intra-regional, inter-regional, distribution) are strictly positive, but not necessarily bounded above by 1, as they may exceed 1 depending on network topology and direction of power flow.",
+                    "type": "inequality",
+                    "math_expression": "LF^{intra}_{s} > 0, \\quad LF^{dist}_{s} > 0, \\quad LF^{inter}_{i} > 0",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.6.1, 3.6.2 and 3.6.3 define loss factors as describing marginal or average electrical energy losses and specify their use as price multipliers (e.g., clause 3.6.2(c)). As they represent loss adjustments and are used as divisors or multipliers in price calculations (e.g., clause 3.8.6(h)(3)), they must be strictly positive. The rules acknowledge that marginal loss factors can vary based on network conditions and may exceed 1."
+                },
+                {
+                    "description": "Regional reference prices are bounded by the market price cap and floor",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P^{ref}_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.8.6 specifies that loading prices must not exceed the market price cap and off-loading prices must not be less than the market floor price (clauses 3.8.6(c) and 3.8.6(e)). The regional reference price (spot price) is determined by the marginal dispatched bid in the central dispatch process (clause 3.8.21(c)) and is therefore bounded by these market price limits."
+                }
+            ]
+        }
+    }
+}

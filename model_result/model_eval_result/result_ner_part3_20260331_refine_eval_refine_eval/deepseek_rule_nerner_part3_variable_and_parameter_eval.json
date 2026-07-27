@@ -1,0 +1,1452 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched generation of unit g in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s) and (t) require AEMO to publish dispatched generation for scheduled resources in each trading interval; the variable directly represents this quantity."
+            },
+            {
+                "description": "Enabled ancillary service quantity from unit a for service type s in trading interval t (MW)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS}_{a,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s) and 3.13.4A require publication of enabled quantities and actual availabilities of market ancillary services; the variable matches this requirement."
+            },
+            {
+                "description": "Wholesale demand response settlement quantity from unit d in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{DR}_{d,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s) and (t) require publication of dispatched wholesale demand response quantities; the variable directly corresponds to this published value."
+            },
+            {
+                "description": "The electricity market rule text in clauses 3.13 and 3.14 does not define or require a binary variable for unit commitment/online status. These rules focus on information publication, administered pricing, market suspension, and compensation, not on defining optimization model variables. Therefore, no such variable is derived from the provided rule text.",
+                "type": "N/A",
+                "math_expression": "N/A",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13 and 3.14 address information provision, standing data, PASA, pre-dispatch, spot prices, administered pricing, market suspension, and compensation; they contain no requirement or definition for a unit commitment or online status binary variable."
+            },
+            {
+                "description": "Binary variable indicating whether a generating unit, bidirectional unit, scheduled load, or scheduled network service is specified as being inflexible in a trading interval (1 if inflexible, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "I_{r,t} ∈ {0, 1} for resource r in trading interval t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(6) explicitly requires publication of trading intervals for which plant was specified as being inflexible and the associated reasons; the binary variable directly represents this inflexibility status."
+            },
+            {
+                "description": "Administered price cap (APC) for each region in the spot market, applied during administered price periods when spot prices exceed the administered price cap, as per clause 3.14.1(a).",
+                "type": "parameter",
+                "math_expression": "$APC = 600$ $/MWh$",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) explicitly states that the administered price cap for each region is $600/MWh; the parameter and its value match the rule text exactly."
+            },
+            {
+                "description": "Spot price at regional reference node for region r in trading interval t ($/MWh) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(m), (o), (p), (s) and 3.14.2(d1) require AEMO to determine, publish and apply spot prices (including during administered price periods); the variable represents these prices."
+            },
+            {
+                "description": "Ancillary service price for service type s at regional reference node for region r in trading interval t ($/MW) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P^{AS}_{r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(m), (p), 3.13.4A and 3.14.2(d2) require publication and application of ancillary service prices (including during administered price periods); the variable matches this requirement."
+            },
+            {
+                "description": "Administered price cap value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "APC",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(a) defines the administered price cap as a fixed parameter of $600/MWh; it is not a variable to be optimized or determined within the model."
+            },
+            {
+                "description": "Administered floor price value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "AFP",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(b) defines the administered floor price as the negative of the administered price cap (a fixed parameter); it is not a variable."
+            },
+            {
+                "description": "Cumulative price threshold for current financial year ($)",
+                "type": "continuous variable",
+                "math_expression": "CPT",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(c)-(f) defines the cumulative price threshold as a fixed dollar amount calculated annually by the AEMC using a specific CPI-based formula; it is a parameter, not a variable."
+            },
+            {
+                "description": "Sum of spot prices over rolling 2,016 trading interval window ($)",
+                "type": "continuous variable",
+                "math_expression": "∑_{τ=t-2015}^{t} P_{r,τ}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c)(1) explicitly uses the sum of spot prices over the previous 2,016 trading intervals to determine whether an administered price period applies; the summation expression matches the rule."
+            },
+            {
+                "description": "Binary variable indicating administered price period is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ap}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c) defines the conditions under which a trading interval is an administered price period; the binary variable directly encodes this status for use in constraints."
+            },
+            {
+                "description": "Binary variable indicating market suspension is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ms}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.3 and 3.14.4 define when the spot market is suspended in a region and the associated pricing rules; the binary variable represents this suspension status."
+            },
+            {
+                "description": "Compensation amount receivable for price limit event in eligibility period p_ap ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{comp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6 defines eligibility for and calculation of compensation when a price limit event (administered price cap or floor) occurs; the variable represents the determined compensation amount."
+            },
+            {
+                "description": "Compensation amount receivable for market suspension period p_ms under clause 3.14.5A ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{ms}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A sets out the exact formula and objective for compensation payable to Market Suspension Compensation Claimants during market suspension pricing schedule periods; the variable matches this."
+            },
+            {
+                "description": "Additional compensation claim amount for market suspension period p_ms under clause 3.14.5B ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{add}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B explicitly allows Market Suspension Compensation Claimants to claim additional compensation for direct costs exceeding the clause 3.14.5A amount; the variable represents this claim."
+            },
+            {
+                "description": "Direct costs incurred during price limit event or market suspension period ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{dir}_{p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d)-(d1) and 3.14.6 define direct costs (fuel, incremental maintenance, manning, other reasonable direct costs) that form the basis of compensation claims for both market suspension and administered pricing events."
+            },
+            {
+                "description": "Opportunity costs incurred during price limit event ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{opp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b)-(d) and the compensation guidelines require that compensation for price limit events be based on both direct costs and opportunity costs; the variable represents the opportunity cost component."
+            },
+            {
+                "description": "Benchmark value for generation (BVG) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVG_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines the benchmark value for generation (BVG) using a capacity-weighted average of benchmark costs from the ISP database; the parameter/variable directly implements this."
+            },
+            {
+                "description": "Benchmark value for ancillary services (BVAS) for class c in region r ($/MW)",
+                "type": "continuous variable",
+                "math_expression": "BVAS_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(f) defines the benchmark value for market ancillary services (BVAS) as a function of the benchmark cost; the variable matches the rule text."
+            },
+            {
+                "description": "Benchmark value for wholesale demand response (BVDR) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVDR_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(f1) defines the benchmark value for wholesale demand response (BVDR) using the benchmark cost for an appropriate class; the variable implements this definition."
+            },
+            {
+                "description": "Fuel cost for unit g ($/GJ)",
+                "type": "continuous variable",
+                "math_expression": "C^{fuel}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) uses fuel cost (FC) from the ISP database as an input to the benchmark cost calculation for compensation; the variable represents this input."
+            },
+            {
+                "description": "Efficiency of unit g (GJ/MWh)",
+                "type": "continuous variable",
+                "math_expression": "η_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) uses efficiency (E) from the ISP database in the benchmark cost formula for generation compensation; the variable matches this."
+            },
+            {
+                "description": "Variable operating cost for unit g ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "C^{var}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) includes variable operating cost (VOC) from the ISP database in the benchmark cost calculation; the variable represents this component."
+            },
+            {
+                "description": "Inter-regional loss factor for interconnector i in direction from region r1 to r2 at time t",
+                "type": "continuous variable",
+                "math_expression": "LF_{i,r1→r2,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.2(e) and 3.14.5(f)-(i) require the use of average loss factors derived from inter-regional loss factor equations when adjusting prices during administered price periods or market suspension; the variable represents these factors."
+            },
+            {
+                "description": "Forecasted regional demand for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "D^{forecast}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f) requires publication of forecasts of most probable peak load and energy consumption for each region in the pre-dispatch schedule; the variable represents these forecasts."
+            },
+            {
+                "description": "Forecasted aggregate generating plant availability for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "G^{avail}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(4) requires publication of aggregate generating plant availability for each region in the pre-dispatch schedule; the variable matches this published information."
+            },
+            {
+                "description": "Forecasted interconnector transfer capability for interconnector i at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "F^{max}_{i,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(6) requires publication of forecast interconnector transfer capabilities and their impact; the variable represents this forecasted capability."
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched generation of unit g in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(t)(1) requires AEMO to publish details of dispatched generation for each scheduled resource in each trading interval, supporting the definition of this variable."
+            },
+            {
+                "description": "Enabled ancillary service quantity from unit a for service type s in trading interval t (MW)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS}_{a,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines MWE as the sum of the relevant market ancillary services (in MW) which the Market Suspension Compensation Claimant's ancillary service unit has been enabled to provide, consistent with this variable."
+            },
+            {
+                "description": "Wholesale demand response settlement quantity from unit d in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{DR}_{d,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines MWDR as the sum of the wholesale demand response settlement quantities (in MWh) during the market suspension pricing schedule period, consistent with this variable."
+            },
+            {
+                "description": "The electricity market rule text in clauses 3.13 and 3.14 does not define or require a binary variable for unit commitment/online status. These rules focus on information publication, administered pricing, market suspension, and compensation, not on defining optimization model variables. Therefore, no such variable is derived from the provided rule text.",
+                "type": "N/A",
+                "math_expression": "N/A",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "This item is a descriptive note rather than a valid mathematical variable or parameter definition."
+            },
+            {
+                "description": "Binary variable indicating whether a generating unit, bidirectional unit, scheduled load, or scheduled network service is specified as being inflexible in a trading interval (1 if inflexible, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "I_{r,t} ∈ {0, 1} for resource r in trading interval t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(6) requires the publication of identification of trading intervals for which the plant was specified as being inflexible, supporting the use of a binary indicator."
+            },
+            {
+                "description": "Administered price cap (APC) for each region in the spot market, applied during administered price periods when spot prices exceed the administered price cap, as per clause 3.14.1(a).",
+                "type": "parameter",
+                "math_expression": "$APC = 600$ $/MWh$",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) explicitly states that the administered price cap for each region is $600/MWh."
+            },
+            {
+                "description": "Spot price at regional reference node for region r in trading interval t ($/MWh) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) and 3.13.4(g) refer to the calculation and publication of spot prices and forecast spot prices at each regional reference node."
+            },
+            {
+                "description": "Ancillary service price for service type s at regional reference node for region r in trading interval t ($/MW) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P^{AS}_{r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) and 3.13.4(g) refer to the calculation and publication of ancillary service prices and forecast ancillary service prices."
+            },
+            {
+                "description": "Administered price cap value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "APC",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) defines the administered price cap."
+            },
+            {
+                "description": "Administered floor price value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "AFP",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(b) defines the administered floor price as the negative of the value of the administered price cap."
+            },
+            {
+                "description": "Cumulative price threshold for current financial year ($)",
+                "type": "continuous variable",
+                "math_expression": "CPT",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(c) and (e) define the cumulative price threshold and its calculation."
+            },
+            {
+                "description": "Sum of spot prices over rolling 2,016 trading interval window ($)",
+                "type": "continuous variable",
+                "math_expression": "∑_{τ=t-2015}^{t} P_{r,τ}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c)(1) defines an administered price period based on the sum of spot prices in the previous 2,016 trading intervals exceeding the cumulative price threshold."
+            },
+            {
+                "description": "Binary variable indicating administered price period is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ap}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2 defines the conditions and application of an administered price period, which can be modeled as a binary state."
+            },
+            {
+                "description": "Binary variable indicating market suspension is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ms}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.3 and 3.14.4 describe the declaration and conditions of market suspension, which can be modeled as a binary state."
+            },
+            {
+                "description": "Compensation amount receivable for price limit event in eligibility period p_ap ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{comp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6 details the compensation due to the application of an administered price cap or administered floor price."
+            },
+            {
+                "description": "Compensation amount receivable for market suspension period p_ms under clause 3.14.5A ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{ms}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A details the payment of compensation due to market suspension pricing schedule periods."
+            },
+            {
+                "description": "Additional compensation claim amount for market suspension period p_ms under clause 3.14.5B ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{add}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B details claims for additional compensation due to market suspension pricing schedule periods."
+            },
+            {
+                "description": "Direct costs incurred during price limit event or market suspension period ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{dir}_{p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(a) defines direct costs, and 3.14.5B(d) details direct costs for market suspension compensation."
+            },
+            {
+                "description": "Opportunity costs incurred during price limit event ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{opp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(a) defines opportunity costs in the context of compensation for price limit events."
+            },
+            {
+                "description": "Benchmark value for generation (BVG) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVG_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines the benchmark value for generation (BVG)."
+            },
+            {
+                "description": "Benchmark value for ancillary services (BVAS) for class c in region r ($/MW)",
+                "type": "continuous variable",
+                "math_expression": "BVAS_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(f) defines the benchmark value for market ancillary services (BVAS)."
+            },
+            {
+                "description": "Benchmark value for wholesale demand response (BVDR) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVDR_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(f1) defines the benchmark value for wholesale demand response (BVDR)."
+            },
+            {
+                "description": "Fuel cost for unit g ($/GJ)",
+                "type": "continuous variable",
+                "math_expression": "C^{fuel}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) includes fuel cost (FC) in the calculation of benchmark costs."
+            },
+            {
+                "description": "Efficiency of unit g (GJ/MWh)",
+                "type": "continuous variable",
+                "math_expression": "η_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) includes efficiency (E) in the calculation of benchmark costs."
+            },
+            {
+                "description": "Variable operating cost for unit g ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "C^{var}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) includes variable operating cost (VOC) in the calculation of benchmark costs."
+            },
+            {
+                "description": "Inter-regional loss factor for interconnector i in direction from region r1 to r2 at time t",
+                "type": "continuous variable",
+                "math_expression": "LF_{i,r1→r2,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(3) and 3.14.2(e)(5) refer to inter-regional loss factors."
+            },
+            {
+                "description": "Forecasted regional demand for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "D^{forecast}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(1) and (2) refer to forecasts of peak load and energy consumption for each region."
+            },
+            {
+                "description": "Forecasted aggregate generating plant availability for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "G^{avail}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(4) refers to aggregate generating plant availability for each region."
+            },
+            {
+                "description": "Forecasted interconnector transfer capability for interconnector i at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "F^{max}_{i,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(6)(ii) refers to forecast interconnector transfer capabilities."
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched generation of unit g in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(t)(1) refers to dispatched generation for each scheduled resource in each trading interval, and clause 3.14.5A(d) uses sent out generation in MWh for compensation. A continuous quantity variable for dispatched generation is consistent with the rule text."
+            },
+            {
+                "description": "Enabled ancillary service quantity from unit a for service type s in trading interval t (MW)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS}_{a,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines MWE as the sum of relevant market ancillary services in MW that an ancillary service unit has been enabled to provide during the market suspension pricing schedule period. This variable is consistent with that concept."
+            },
+            {
+                "description": "Wholesale demand response settlement quantity from unit d in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{DR}_{d,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines MWDR as the sum of wholesale demand response settlement quantities in MWh during the market suspension pricing schedule period. A continuous variable for this quantity is consistent with the rule text."
+            },
+            {
+                "description": "The electricity market rule text in clauses 3.13 and 3.14 does not define or require a binary variable for unit commitment/online status. These rules focus on information publication, administered pricing, market suspension, and compensation, not on defining optimization model variables. Therefore, no such variable is derived from the provided rule text.",
+                "type": "N/A",
+                "math_expression": "N/A",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The cited clauses concern information provision, publication, administered pricing, market suspension, and compensation formulas. They do not define a unit commitment or online-status variable. Stating that no such variable is derived from this rule text is consistent."
+            },
+            {
+                "description": "Binary variable indicating whether a generating unit, bidirectional unit, scheduled load, or scheduled network service is specified as being inflexible in a trading interval (1 if inflexible, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "I_{r,t} ∈ {0, 1} for resource r in trading interval t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(6) requires publication of identification of trading intervals for which plant was specified as being inflexible. Representing this status by a binary indicator is consistent with the rule text."
+            },
+            {
+                "description": "Administered price cap (APC) for each region in the spot market, applied during administered price periods when spot prices exceed the administered price cap, as per clause 3.14.1(a).",
+                "type": "parameter",
+                "math_expression": "$APC = 600$ $/MWh$",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) expressly states that the administered price cap for each region is $600/MWh. This parameter matches the rule text exactly."
+            },
+            {
+                "description": "Spot price at regional reference node for region r in trading interval t ($/MWh) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(g), 3.13.4(m), and 3.13.4(o) refer to forecast and published spot prices/regional reference prices by trading interval. A continuous spot price variable is consistent with the rule text."
+            },
+            {
+                "description": "Ancillary service price for service type s at regional reference node for region r in trading interval t ($/MW) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P^{AS}_{r,s,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rules refer to ancillary service prices for each market ancillary service at each regional reference node and apply the administered price cap to ancillary service prices under clauses 3.13.4(m) and 3.14.2(d2). However, prices are monetary values and clause 3.14.2(d2) uses the same administered price cap expressed in $/MWh, so the stated unit $/MW is not supported by the text. The variable concept is consistent, but the mathematical/unit expression is not fully correct."
+            },
+            {
+                "description": "Administered price cap value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "APC",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text defines the administered price cap as a fixed value in clause 3.14.1(a), so it is a parameter rather than a decision variable. The symbol APC is acceptable, but classifying it as a continuous variable is not fully consistent with the rule text."
+            },
+            {
+                "description": "Administered floor price value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "AFP",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(b) defines the administered floor price as the negative of the administered price cap, so it is a parameter, not a decision variable. The item omits the defining relation AFP = -APC and incorrectly classifies it as a continuous variable."
+            },
+            {
+                "description": "Cumulative price threshold for current financial year ($)",
+                "type": "continuous variable",
+                "math_expression": "CPT",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(c)-(f) defines the cumulative price threshold as a calculated yearly value determined by the AEMC using a specified formula, so it is a parameter rather than a decision variable. The item also omits the formula given in clause 3.14.1(e)."
+            },
+            {
+                "description": "Sum of spot prices over rolling 2,016 trading interval window ($)",
+                "type": "continuous variable",
+                "math_expression": "∑_{τ=t-2015}^{t} P_{r,τ}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c)(1) defines an administered price period by reference to the sum of spot prices in the previous 2,016 trading intervals. This rolling sum expression is consistent with the rule text."
+            },
+            {
+                "description": "Binary variable indicating administered price period is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ap}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c) defines whether a trading interval is an administered price period in a region. Representing that status by a binary indicator is consistent with the rule text."
+            },
+            {
+                "description": "Binary variable indicating market suspension is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ms}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.3 and 3.14.4 define when the spot market is suspended in a region and when suspension begins and ends. A binary status variable for suspension is consistent with the rule text."
+            },
+            {
+                "description": "Compensation amount receivable for price limit event in eligibility period p_ap ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{comp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6 provides for compensation payable in respect of a price limit event during the eligibility period. A continuous compensation amount variable is consistent with the rule text."
+            },
+            {
+                "description": "Compensation amount receivable for market suspension period p_ms under clause 3.14.5A ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{ms}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the compensation payable to each Market Suspension Compensation Claimant as C = CO - RD, floored at zero. A variable for that compensation amount is consistent with the rule text."
+            },
+            {
+                "description": "Additional compensation claim amount for market suspension period p_ms under clause 3.14.5B ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{add}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B allows Market Suspension Compensation Claimants to claim additional compensation above amounts under clause 3.14.5A. A continuous variable for that additional claim amount is consistent with the rule text."
+            },
+            {
+                "description": "Direct costs incurred during price limit event or market suspension period ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{dir}_{p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Direct costs are explicitly defined in clause 3.14.6(a) and described for market suspension claims in clauses 3.14.5B(d) and (d1). A continuous amount representing direct costs is consistent with the rule text."
+            },
+            {
+                "description": "Opportunity costs incurred during price limit event ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{opp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(a), (d), and (e) expressly refer to opportunity costs for compensation due to price limit events. A continuous variable for opportunity costs is consistent with the rule text."
+            },
+            {
+                "description": "Benchmark value for generation (BVG) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVG_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines BVG by formula as BVG = BC_(av) × 1.15, making it a calculated parameter rather than a decision variable. The concept and units are consistent, but the classification as a variable and omission of the defining formula make it only partially consistent."
+            },
+            {
+                "description": "Benchmark value for ancillary services (BVAS) for class c in region r ($/MW)",
+                "type": "continuous variable",
+                "math_expression": "BVAS_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(f) defines BVAS by formula as BC_(av) × (0.15/n), so it is a calculated parameter rather than a decision variable. Also, the rule text states BVAS is in $/MWh, not $/MW. Therefore the item is not fully consistent."
+            },
+            {
+                "description": "Benchmark value for wholesale demand response (BVDR) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVDR_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(f1) defines BVDR by formula as BCE_(av) × 1.15, so it is a calculated parameter rather than a decision variable. The concept and units are consistent, but the classification and omission of the defining formula make it only partially consistent."
+            },
+            {
+                "description": "Fuel cost for unit g ($/GJ)",
+                "type": "continuous variable",
+                "math_expression": "C^{fuel}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines FC as fuel cost in $/GJ used in the benchmark cost formula, so the concept and units are consistent. However, FC is an input drawn from equivalent inputs published in the ISP database, so it is a parameter rather than a decision variable."
+            },
+            {
+                "description": "Efficiency of unit g (GJ/MWh)",
+                "type": "continuous variable",
+                "math_expression": "η_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines E as efficiency in GJ/MWh used in the benchmark cost formula, so the concept and units are consistent. However, it is an input parameter from the ISP database, not a decision variable."
+            },
+            {
+                "description": "Variable operating cost for unit g ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "C^{var}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines VOC as variable operating cost in $/MWh used in the benchmark cost formula. This is consistent conceptually, but it is an input parameter, not a decision variable."
+            },
+            {
+                "description": "Inter-regional loss factor for interconnector i in direction from region r1 to r2 at time t",
+                "type": "continuous variable",
+                "math_expression": "LF_{i,r1→r2,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.14.2(e)(5) and 3.14.5(i) refer to average loss factors determined by AEMO by reference to inter-regional loss factor equations for the relevant trading interval. The concept is consistent, but the rule text refers specifically to average loss factors applicable for a direction and trading interval, not necessarily indexed by interconnector in this simplified form, and these are determined parameters rather than decision variables."
+            },
+            {
+                "description": "Forecasted regional demand for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "D^{forecast}_{r,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.4(f)(1)-(2) requires publication of forecasts of peak load and energy consumption, and clauses 3.13.4(x)(1)-(3) and (aa) refer to MW load used in dispatch and published demand values. A forecast demand quantity is supported, but it is more appropriately a parameter/input rather than an optimization decision variable, and the rule text distinguishes between peak load, energy consumption, and demand rather than defining a single generic variable."
+            },
+            {
+                "description": "Forecasted aggregate generating plant availability for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "G^{avail}_{r,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.4(f)(4) requires publication of aggregate generating plant and bidirectional unit availability for each region. The concept is consistent, but the rule text includes bidirectional unit availability as well, while this item mentions only generating plant. It is also a published/system parameter rather than a decision variable."
+            },
+            {
+                "description": "Forecasted interconnector transfer capability for interconnector i at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "F^{max}_{i,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.13.4(f)(6)(ii) and 3.13.3(p) refer to forecast interconnector transfer capabilities and publication of interconnector transfer capability. The concept is supported, but it is a parameter/forecast output rather than a decision variable."
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched generation of unit g in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(4) and 3.13.4(t)(1) reference quantities for each trading interval for scheduled resources, and clause 3.14.5A(d) uses 'sent out generation (in MWh) during the market suspension pricing schedule period', supporting a dispatched generation quantity variable per unit per trading interval."
+            },
+            {
+                "description": "Enabled ancillary service quantity from unit a for service type s in trading interval t (MW)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS}_{a,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines MWE as 'the sum of the relevant market ancillary services (in MW) which the Market Suspension Compensation Claimant's ancillary service unit has been enabled to provide during the market suspension pricing schedule period', supporting an enabled ancillary service quantity variable per unit, service type, and trading interval."
+            },
+            {
+                "description": "Wholesale demand response settlement quantity from unit d in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{DR}_{d,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines MWDR as 'the sum of the wholesale demand response settlement quantities of the Market Suspension Compensation Claimant (in MWh) during the market suspension pricing schedule period', supporting a wholesale demand response settlement quantity variable per unit per trading interval."
+            },
+            {
+                "description": "The electricity market rule text in clauses 3.13 and 3.14 does not define or require a binary variable for unit commitment/online status. These rules focus on information publication, administered pricing, market suspension, and compensation, not on defining optimization model variables. Therefore, no such variable is derived from the provided rule text.",
+                "type": "N/A",
+                "math_expression": "N/A",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in clauses 3.13 and 3.14 covers market information, administered pricing, market suspension, and compensation mechanisms. No binary unit commitment/online status variable is defined or required by these rules, making this N/A classification appropriate."
+            },
+            {
+                "description": "Binary variable indicating whether a generating unit, bidirectional unit, scheduled load, or scheduled network service is specified as being inflexible in a trading interval (1 if inflexible, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "I_{r,t} ∈ {0, 1} for resource r in trading interval t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(6) requires publication of 'identification of trading intervals for which the plant was specified as being inflexible in accordance with clause 3.8.19', supporting a binary variable indicating inflexibility status per resource per trading interval."
+            },
+            {
+                "description": "Administered price cap (APC) for each region in the spot market, applied during administered price periods when spot prices exceed the administered price cap, as per clause 3.14.1(a).",
+                "type": "parameter",
+                "math_expression": "$APC = 600$ $/MWh$",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) explicitly states 'The administered price cap for each region is $600/MWh', directly supporting this parameter with the value of $600/MWh."
+            },
+            {
+                "description": "Spot price at regional reference node for region r in trading interval t ($/MWh) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(g), 3.13.4(m), 3.13.4(o), and 3.14.2 extensively reference spot prices at regional reference nodes for each trading interval, supporting a spot price variable per region per trading interval."
+            },
+            {
+                "description": "Ancillary service price for service type s at regional reference node for region r in trading interval t ($/MW) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P^{AS}_{r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) requires publication of 'the ancillary service price for each market ancillary service for each regional reference node', and clause 3.14.2(c)(1A) references 'ancillary service prices for a market ancillary service in the previous 2,016 trading intervals', supporting an ancillary service price variable per service type, region, and trading interval."
+            },
+            {
+                "description": "Administered price cap value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "APC",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(a) defines the administered price cap as a fixed value of $600/MWh, making it a parameter rather than a continuous variable. Representing it as a continuous variable is inconsistent with the rule text."
+            },
+            {
+                "description": "Administered floor price value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "AFP",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(b) defines the administered floor price as 'the negative of the value of the administered price cap', making it a derived fixed parameter (i.e., -$600/MWh) rather than a continuous variable. Representing it as a continuous variable is inconsistent with the rule text."
+            },
+            {
+                "description": "Cumulative price threshold for current financial year ($)",
+                "type": "continuous variable",
+                "math_expression": "CPT",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(c)-(f) defines the cumulative price threshold as a calculated fixed dollar amount determined annually by the AEMC, making it a parameter for a given financial year rather than a continuous variable in an optimization model."
+            },
+            {
+                "description": "Sum of spot prices over rolling 2,016 trading interval window ($)",
+                "type": "continuous variable",
+                "math_expression": "∑_{τ=t-2015}^{t} P_{r,τ}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c)(1) specifies that an administered price period is triggered when 'the sum of the spot prices in the previous 2,016 trading intervals... exceeds the cumulative price threshold', directly supporting this rolling sum expression over 2,016 trading intervals."
+            },
+            {
+                "description": "Binary variable indicating administered price period is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ap}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c) defines conditions under which a trading interval is an administered price period, and clause 3.14.2(b) requires AEMO to notify Market Participants of the commencement and closing of administered price periods, supporting a binary variable indicating whether an administered price period is active per region per trading interval."
+            },
+            {
+                "description": "Binary variable indicating market suspension is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ms}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.3 and 3.14.4 define conditions for market suspension declaration and its duration, with the spot market deemed suspended at the start of the trading interval in which AEMO makes a declaration, supporting a binary variable indicating market suspension status per region per trading interval."
+            },
+            {
+                "description": "Compensation amount receivable for price limit event in eligibility period p_ap ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{comp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b)-(d) establishes eligibility for compensation during price limit events and specifies that compensation amounts are determined based on direct costs and opportunity costs during the eligibility period, supporting a compensation amount variable per administered price period."
+            },
+            {
+                "description": "Compensation amount receivable for market suspension period p_ms under clause 3.14.5A ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{ms}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the compensation formula C = CO - RD for Market Suspension Compensation Claimants during market suspension pricing schedule periods, supporting a compensation amount variable per market suspension period."
+            },
+            {
+                "description": "Additional compensation claim amount for market suspension period p_ms under clause 3.14.5B ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{add}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) allows Market Suspension Compensation Claimants to make written submissions claiming additional compensation equal to the amount by which direct costs exceed the sum of compensation already payable, supporting an additional compensation claim variable per market suspension period."
+            },
+            {
+                "description": "Direct costs incurred during price limit event or market suspension period ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{dir}_{p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(a) defines 'direct costs' as 'the costs directly incurred by the claimant due to a price limit event', and clause 3.14.5B(d) defines direct costs for market suspension periods, supporting a direct costs variable applicable to both price limit events and market suspension periods."
+            },
+            {
+                "description": "Opportunity costs incurred during price limit event ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{opp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(a) defines 'opportunity costs' as 'the value of opportunities foregone by the claimant due to the price limit event as defined in the compensation guidelines', and clause 3.14.6(d) states compensation must be based on direct costs and opportunity costs, supporting an opportunity costs variable per administered price period."
+            },
+            {
+                "description": "Benchmark value for generation (BVG) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVG_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines BVG as the benchmark value for generation calculated as BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost for all Scheduled Generators and Scheduled Integrated Resource Providers in the same class and region, supporting a BVG variable per class and region."
+            },
+            {
+                "description": "Benchmark value for ancillary services (BVAS) for class c in region r ($/MW)",
+                "type": "continuous variable",
+                "math_expression": "BVAS_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(f) defines BVAS = BC_(av) × (0.15/n) where n is the number of trading intervals within a one hour period, supporting a BVAS variable per class and region."
+            },
+            {
+                "description": "Benchmark value for wholesale demand response (BVDR) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVDR_{c,r}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(f1) defines BVDR = BCE_(av) × 1.15 where BCE_(av) is the BC_(av) for a selected class of Scheduled Generator or Scheduled Integrated Resource Provider in the same region, supporting a BVDR variable per class and region."
+            },
+            {
+                "description": "Fuel cost for unit g ($/GJ)",
+                "type": "continuous variable",
+                "math_expression": "C^{fuel}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines FC as 'the fuel cost (in $/GJ) for the relevant Scheduled Generator or Scheduled Integrated Resource Provider' used in the benchmark cost formula BC = (FC × E) + VOC, supporting a fuel cost parameter/variable per unit."
+            },
+            {
+                "description": "Efficiency of unit g (GJ/MWh)",
+                "type": "continuous variable",
+                "math_expression": "η_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines E as 'the efficiency (in GJ/MWh) for the relevant Scheduled Generator or Scheduled Integrated Resource Provider' used in the benchmark cost formula BC = (FC × E) + VOC, supporting an efficiency parameter/variable per unit."
+            },
+            {
+                "description": "Variable operating cost for unit g ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "C^{var}_{g}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines VOC as 'the variable operating cost (in $/MWh) for the relevant Scheduled Generator or Scheduled Integrated Resource Provider' used in the benchmark cost formula BC = (FC × E) + VOC, supporting a variable operating cost parameter/variable per unit."
+            },
+            {
+                "description": "Inter-regional loss factor for interconnector i in direction from region r1 to r2 at time t",
+                "type": "continuous variable",
+                "math_expression": "LF_{i,r1→r2,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.2(e)(2), 3.14.2(e)(4), 3.14.2(e)(5), and 3.14.5(f) reference average loss factors for energy flow in specific directions for specific trading intervals, determined by reference to inter-regional loss factor equations, supporting a directional inter-regional loss factor variable per interconnector and trading interval."
+            },
+            {
+                "description": "Forecasted regional demand for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "D^{forecast}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(1) requires publication of 'forecasts of the most probable peak load for the total power system' and clause 3.13.4(f)(2) requires 'forecasts of the most probable energy consumption for each region', supporting a forecasted regional demand variable per region per trading interval."
+            },
+            {
+                "description": "Forecasted aggregate generating plant availability for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "G^{avail}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(4) requires publication of 'aggregate generating plant and bidirectional unit availability for each region', supporting a forecasted aggregate generating plant availability variable per region per trading interval."
+            },
+            {
+                "description": "Forecasted interconnector transfer capability for interconnector i at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "F^{max}_{i,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(6)(ii) requires publication of 'forecast interconnector transfer capabilities', and clause 3.13.3(p) requires quarterly publication of 'interconnector transfer capability', supporting a forecasted interconnector transfer capability variable per interconnector per trading interval."
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched generation of unit g in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(t)(1) and (u)(1) require publication of dispatched generation for scheduled and semi-scheduled units, confirming that dispatched generation is a defined quantity in the market rules."
+            },
+            {
+                "description": "Enabled ancillary service quantity from unit a for service type s in trading interval t (MW)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS}_{a,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4A(a) and 3.13.4(s)(4) refer to quantities of market ancillary services provided or enabled, supporting this as a valid continuous variable."
+            },
+            {
+                "description": "Wholesale demand response settlement quantity from unit d in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{DR}_{d,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(t)(1) and 3.14.5A(d) explicitly reference wholesale demand response settlement quantities, confirming its use as a continuous variable."
+            },
+            {
+                "description": "The electricity market rule text in clauses 3.13 and 3.14 does not define or require a binary variable for unit commitment/online status. These rules focus on information publication, administered pricing, market suspension, and compensation, not on defining optimization model variables. Therefore, no such variable is derived from the provided rule text.",
+                "type": "N/A",
+                "math_expression": "N/A",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text provided does not mention unit commitment or online/offline status as a required variable; it focuses on reporting, pricing, and compensation mechanisms rather than internal dispatch modeling logic."
+            },
+            {
+                "description": "Binary variable indicating whether a generating unit, bidirectional unit, scheduled load, or scheduled network service is specified as being inflexible in a trading interval (1 if inflexible, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "I_{r,t} ∈ {0, 1} for resource r in trading interval t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(6) requires AEMO to publish identification of trading intervals where plant was specified as inflexible, implying a binary indicator is used in operations and reporting."
+            },
+            {
+                "description": "Administered price cap (APC) for each region in the spot market, applied during administered price periods when spot prices exceed the administered price cap, as per clause 3.14.1(a).",
+                "type": "parameter",
+                "math_expression": "$APC = 600$ $/MWh$",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) explicitly sets the administered price cap at $600/MWh, making this a fixed parameter consistent with the rule."
+            },
+            {
+                "description": "Spot price at regional reference node for region r in trading interval t ($/MWh) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Multiple clauses (e.g., 3.13.4(m), (o), (p)) require publication of spot prices at regional reference nodes, confirming P_{r,t} as a core continuous variable."
+            },
+            {
+                "description": "Ancillary service price for service type s at regional reference node for region r in trading interval t ($/MW) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P^{AS}_{r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) and 3.13.4A(a) require publication of ancillary service prices by region and service type, supporting this as a valid continuous variable."
+            },
+            {
+                "description": "Administered price cap value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "APC",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The administered price cap is a fixed parameter ($600/MWh per clause 3.14.1(a)), not a continuous variable subject to optimization. Defining it as a variable is inconsistent with its role as a constant regulatory limit."
+            },
+            {
+                "description": "Administered floor price value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "AFP",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.14.1(b), the administered floor price is the negative of the administered price cap (i.e., -$600/MWh), a fixed parameter, not a continuous variable. Representing it as a variable is inconsistent with the rule."
+            },
+            {
+                "description": "Cumulative price threshold for current financial year ($)",
+                "type": "continuous variable",
+                "math_expression": "CPT",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(c)-(f) defines CPT as a fixed annual value calculated by the AEMC using a specific formula and CPI data. It is a known parameter during a financial year, not a decision variable. Modeling it as a continuous variable is inconsistent."
+            },
+            {
+                "description": "Sum of spot prices over rolling 2,016 trading interval window ($)",
+                "type": "continuous variable",
+                "math_expression": "∑_{τ=t-2015}^{t} P_{r,τ}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c)(1) uses the sum of spot prices over the previous 2,016 trading intervals to trigger an administered price period, making this summation a necessary computed quantity consistent with the rule."
+            },
+            {
+                "description": "Binary variable indicating administered price period is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ap}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c) defines administered price periods based on price thresholds, and operational logic requires a binary indicator to activate price capping, consistent with market implementation."
+            },
+            {
+                "description": "Binary variable indicating market suspension is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ms}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.3–3.14.5 describe market suspension events with clear start/end times, necessitating a binary indicator for modeling purposes, consistent with rule structure."
+            },
+            {
+                "description": "Compensation amount receivable for price limit event in eligibility period p_ap ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{comp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6 outlines compensation claims for price limit events, with amounts determined by AEMC based on costs and revenues, justifying this as a continuous outcome variable."
+            },
+            {
+                "description": "Compensation amount receivable for market suspension period p_ms under clause 3.14.5A ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{ms}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) provides a formula for calculating compensation during market suspension pricing schedule periods, confirming this as a valid continuous variable."
+            },
+            {
+                "description": "Additional compensation claim amount for market suspension period p_ms under clause 3.14.5B ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{add}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B allows for additional compensation claims beyond base amounts, making this a legitimate continuous variable representing potential supplementary payments."
+            },
+            {
+                "description": "Direct costs incurred during price limit event or market suspension period ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{dir}_{p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d), (d1) and 3.14.6(a) define direct costs as fuel, maintenance, manning, and other reasonable costs, supporting this as a continuous cost component."
+            },
+            {
+                "description": "Opportunity costs incurred during price limit event ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{opp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(a) defines opportunity costs as foregone value due to price limits, and compensation may include them per 3.14.6(d), justifying this as a continuous variable."
+            },
+            {
+                "description": "Benchmark value for generation (BVG) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVG_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.14.5A(e) and (j), BVG is calculated from published ISP database inputs and updated monthly. It is a known parameter during a period, not a decision variable. Modeling it as a continuous variable implies it is optimized, which is inconsistent with its exogenous determination."
+            },
+            {
+                "description": "Benchmark value for ancillary services (BVAS) for class c in region r ($/MW)",
+                "type": "continuous variable",
+                "math_expression": "BVAS_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(f) and (j) state BVAS is derived from benchmark costs and published in a schedule. It is a predetermined parameter, not a variable to be optimized, making its classification as a continuous variable inconsistent."
+            },
+            {
+                "description": "Benchmark value for wholesale demand response (BVDR) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVDR_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.14.5A(f1) and (j), BVDR is based on selected generator class benchmarks and published values. It is an input parameter, not a decision variable, so modeling it as continuous is inconsistent."
+            },
+            {
+                "description": "Fuel cost for unit g ($/GJ)",
+                "type": "continuous variable",
+                "math_expression": "C^{fuel}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) states fuel cost inputs are taken from the ISP database and are fixed for compensation calculations. While fuel costs may vary in reality, within the context of the rule-based compensation model, they are exogenous parameters, not optimization variables."
+            },
+            {
+                "description": "Efficiency of unit g (GJ/MWh)",
+                "type": "continuous variable",
+                "math_expression": "η_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Per clause 3.14.5A(e), efficiency is an input from the ISP database used to compute benchmark costs. It is treated as a fixed technical parameter in the rule context, not a variable to be optimized."
+            },
+            {
+                "description": "Variable operating cost for unit g ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "C^{var}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) specifies that variable operating cost is sourced from the ISP database and used as a fixed input in benchmark calculations. It is not a decision variable in the rule framework."
+            },
+            {
+                "description": "Inter-regional loss factor for interconnector i in direction from region r1 to r2 at time t",
+                "type": "continuous variable",
+                "math_expression": "LF_{i,r1→r2,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(f)(3), 3.14.2(e)(5), and 3.14.5(i) reference inter-regional loss factors as time-varying quantities used in price adjustments and forecasts, supporting their representation as continuous variables."
+            },
+            {
+                "description": "Forecasted regional demand for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "D^{forecast}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(2) requires publication of forecast energy consumption (demand) by region, confirming this as a standard continuous forecast variable."
+            },
+            {
+                "description": "Forecasted aggregate generating plant availability for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "G^{avail}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(4) mandates publication of aggregate generating plant availability by region, validating this as a continuous forecast variable."
+            },
+            {
+                "description": "Forecasted interconnector transfer capability for interconnector i at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "F^{max}_{i,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(6)(ii) and 3.13.8(a)(4) require publication of interconnector transfer capabilities, supporting this as a continuous forecast variable."
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched generation of unit g in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (e.g., clause 3.13.4(s)) refers to dispatched generation and actual generation for scheduled generating units, bidirectional units, etc. The variable represents a dispatched quantity in MWh, which is consistent with the market operation described."
+            },
+            {
+                "description": "Enabled ancillary service quantity from unit a for service type s in trading interval t (MW)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS}_{a,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (e.g., clause 3.13.4A) discusses market ancillary service requirements, bids, and enabled quantities. The variable represents an enabled ancillary service quantity in MW, which aligns with the market ancillary service framework."
+            },
+            {
+                "description": "Wholesale demand response settlement quantity from unit d in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{DR}_{d,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (e.g., clauses 3.13.4(f)(1), 3.14.5A(d)) refers to wholesale demand response settlement quantities (MWDR in MWh). The variable represents such a quantity, consistent with the compensation and market operation descriptions."
+            },
+            {
+                "description": "The electricity market rule text in clauses 3.13 and 3.14 does not define or require a binary variable for unit commitment/online status. These rules focus on information publication, administered pricing, market suspension, and compensation, not on defining optimization model variables. Therefore, no such variable is derived from the provided rule text.",
+                "type": "N/A",
+                "math_expression": "N/A",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in sections 3.13 and 3.14 is about market information, administered price caps, market suspension, and compensation. It does not specify unit commitment variables for optimization models. The description correctly states that no such variable is derived from the provided rules."
+            },
+            {
+                "description": "Binary variable indicating whether a generating unit, bidirectional unit, scheduled load, or scheduled network service is specified as being inflexible in a trading interval (1 if inflexible, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "I_{r,t} ∈ {0, 1} for resource r in trading interval t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(6) requires AEMO to publish identification of trading intervals for which plant was specified as being inflexible. This binary variable captures that inflexibility status, consistent with the information publication requirement."
+            },
+            {
+                "description": "Administered price cap (APC) for each region in the spot market, applied during administered price periods when spot prices exceed the administered price cap, as per clause 3.14.1(a).",
+                "type": "parameter",
+                "math_expression": "$APC = 600$ $/MWh$",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) explicitly states: 'The administered price cap for each region is $600 / \\text{MWh}$.' The parameter is correctly defined with the exact value from the rule."
+            },
+            {
+                "description": "Spot price at regional reference node for region r in trading interval t ($/MWh) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text extensively references spot prices at regional reference nodes (e.g., clauses 3.13.4(m), 3.13.8(a)(1), 3.14.2). This variable represents such a price, consistent with the market pricing framework."
+            },
+            {
+                "description": "Ancillary service price for service type s at regional reference node for region r in trading interval t ($/MW) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P^{AS}_{r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text references ancillary service prices (e.g., clauses 3.13.4(m), 3.14.2). This variable represents such a price, consistent with the market for ancillary services."
+            },
+            {
+                "description": "Administered price cap value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "APC",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (clause 3.14.1(a)) defines the administered price cap as a fixed parameter ($600/MWh), not a variable that changes within the optimization. It should be a parameter, not a continuous variable."
+            },
+            {
+                "description": "Administered floor price value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "AFP",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (clause 3.14.1(b)) defines the administered floor price as the negative of the administered price cap, i.e., -$600/MWh. It is a fixed parameter derived from the APC, not a variable. Should be a parameter."
+            },
+            {
+                "description": "Cumulative price threshold for current financial year ($)",
+                "type": "continuous variable",
+                "math_expression": "CPT",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (clause 3.14.1(c)-(f)) defines the cumulative price threshold as a value calculated annually by the AEMC based on a formula and published. It is an exogenous parameter for a given financial year, not a variable within the optimization. Should be a parameter."
+            },
+            {
+                "description": "Sum of spot prices over rolling 2,016 trading interval window ($)",
+                "type": "continuous variable",
+                "math_expression": "∑_{τ=t-2015}^{t} P_{r,τ}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c)(1) defines an administered price period triggered when the sum of spot prices in the previous 2,016 trading intervals exceeds the cumulative price threshold. This variable represents that sum, consistent with the rule."
+            },
+            {
+                "description": "Binary variable indicating administered price period is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ap}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2 defines conditions for an administered price period. A binary variable to indicate whether such a period is active is a logical representation of that state, consistent with the rule's logic."
+            },
+            {
+                "description": "Binary variable indicating market suspension is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ms}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.3-3.14.4 describe conditions for market suspension. A binary variable to indicate suspension status is a logical representation, consistent with the rule's framework for pricing and compensation during suspension."
+            },
+            {
+                "description": "Compensation amount receivable for price limit event in eligibility period p_ap ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{comp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6 provides for compensation due to the application of an administered price cap or floor. This variable represents such a compensation amount, consistent with the compensation framework."
+            },
+            {
+                "description": "Compensation amount receivable for market suspension period p_ms under clause 3.14.5A ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{ms}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A provides for compensation to Market Suspension Compensation Claimants during market suspension pricing schedule periods. This variable represents that compensation, consistent with the rule."
+            },
+            {
+                "description": "Additional compensation claim amount for market suspension period p_ms under clause 3.14.5B ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{add}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B allows Market Suspension Compensation Claimants to claim additional compensation if direct costs exceed certain amounts. This variable represents such an additional claim, consistent with the rule."
+            },
+            {
+                "description": "Direct costs incurred during price limit event or market suspension period ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{dir}_{p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B and 3.14.6 refer to direct costs incurred during market suspension or price limit events. This variable represents those costs, consistent with the compensation calculations."
+            },
+            {
+                "description": "Opportunity costs incurred during price limit event ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{opp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6 defines opportunity costs as part of compensation for price limit events. This variable represents such opportunity costs, consistent with the compensation framework."
+            },
+            {
+                "description": "Benchmark value for generation (BVG) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVG_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines BVG as a calculated value based on benchmark costs, published by AEMO in a schedule of benchmark values. It is a parameter determined exogenously, not a variable within the optimization. Should be a parameter."
+            },
+            {
+                "description": "Benchmark value for ancillary services (BVAS) for class c in region r ($/MW)",
+                "type": "continuous variable",
+                "math_expression": "BVAS_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(f) defines BVAS as a calculated value based on BC_(av) and n. It is published by AEMO in a schedule of benchmark values, making it an exogenous parameter, not a variable. Should be a parameter."
+            },
+            {
+                "description": "Benchmark value for wholesale demand response (BVDR) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVDR_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(f1) defines BVDR as a calculated value based on BCE_(av). It is published by AEMO in a schedule of benchmark values, making it an exogenous parameter, not a variable. Should be a parameter."
+            },
+            {
+                "description": "Fuel cost for unit g ($/GJ)",
+                "type": "continuous variable",
+                "math_expression": "C^{fuel}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) refers to fuel cost (FC) as an input used to calculate benchmark costs. In the context of the rule, these are inputs published in the ISP database, typically treated as parameters, not variables optimized within the market dispatch. Should be a parameter."
+            },
+            {
+                "description": "Efficiency of unit g (GJ/MWh)",
+                "type": "continuous variable",
+                "math_expression": "η_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) refers to efficiency (E) as an input used to calculate benchmark costs. These are technical parameters from the ISP database, not variables optimized within the market dispatch. Should be a parameter."
+            },
+            {
+                "description": "Variable operating cost for unit g ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "C^{var}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) refers to variable operating cost (VOC) as an input used to calculate benchmark costs. These are parameters from the ISP database, not variables optimized within the market dispatch. Should be a parameter."
+            },
+            {
+                "description": "Inter-regional loss factor for interconnector i in direction from region r1 to r2 at time t",
+                "type": "continuous variable",
+                "math_expression": "LF_{i,r1→r2,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (e.g., clauses 3.13.4(f)(3), 3.14.2(e)) refers to inter-regional loss factors used in pricing and constraints. These can be forecasted or determined parameters, but they can also be variables in some optimization contexts (e.g., when loss factors are decision variables). The description is plausible."
+            },
+            {
+                "description": "Forecasted regional demand for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "D^{forecast}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(2) requires AEMO to publish forecasts of the most probable energy consumption for each region. This variable represents such a forecast, consistent with the pre-dispatch schedule information."
+            },
+            {
+                "description": "Forecasted aggregate generating plant availability for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "G^{avail}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(4) requires AEMO to publish aggregate generating plant and bidirectional unit availability for each region. This variable represents such a forecasted availability, consistent with the pre-dispatch schedule."
+            },
+            {
+                "description": "Forecasted interconnector transfer capability for interconnector i at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "F^{max}_{i,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(f)(6)(ii) requires AEMO to publish forecast interconnector transfer capabilities. This variable represents such a forecast, consistent with the market information publication."
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "Dispatched generation of unit g in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(t)(1) of the rule text specifies AEMO publishes dispatched generation for each scheduled resource per trading interval, so this variable is fully consistent with the rule requirements."
+            },
+            {
+                "description": "Enabled ancillary service quantity from unit a for service type s in trading interval t (MW)",
+                "type": "continuous variable",
+                "math_expression": "Q^{AS}_{a,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) explicitly references enabled market ancillary service quantities from ancillary service units per trading interval for compensation calculation, so this variable is consistent with the rule text."
+            },
+            {
+                "description": "Wholesale demand response settlement quantity from unit d in trading interval t (MWh)",
+                "type": "continuous variable",
+                "math_expression": "Q^{DR}_{d,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) references wholesale demand response settlement quantities per trading interval as an input for market suspension compensation calculation, so this variable is consistent with the rule text."
+            },
+            {
+                "description": "The electricity market rule text in clauses 3.13 and 3.14 does not define or require a binary variable for unit commitment/online status. These rules focus on information publication, administered pricing, market suspension, and compensation, not on defining optimization model variables. Therefore, no such variable is derived from the provided rule text.",
+                "type": "N/A",
+                "math_expression": "N/A",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The provided rule text for clauses 3.13 and 3.14 only covers market information disclosure, administered price mechanism, market suspension arrangements, and related compensation rules, and does not mention or define unit commitment/online status variables, so this statement is fully accurate."
+            },
+            {
+                "description": "Binary variable indicating whether a generating unit, bidirectional unit, scheduled load, or scheduled network service is specified as being inflexible in a trading interval (1 if inflexible, 0 otherwise)",
+                "type": "binary variable",
+                "math_expression": "I_{r,t} ∈ {0, 1} for resource r in trading interval t",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(s)(6) requires AEMO to publish identification of trading intervals where relevant resources are specified as inflexible, so this binary variable representing inflexibility status is consistent with the rule text."
+            },
+            {
+                "description": "Administered price cap (APC) for each region in the spot market, applied during administered price periods when spot prices exceed the administered price cap, as per clause 3.14.1(a).",
+                "type": "parameter",
+                "math_expression": "$APC = 600$ $/MWh$",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) explicitly stipulates that the administered price cap for each region is $600/MWh, so this parameter is fully consistent with the rule text."
+            },
+            {
+                "description": "Spot price at regional reference node for region r in trading interval t ($/MWh) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.4(g) (forecast spot prices) and 3.13.4(m) (realized spot prices) specify that spot prices are published per region per trading interval, so this variable is consistent with the rule text."
+            },
+            {
+                "description": "Ancillary service price for service type s at regional reference node for region r in trading interval t ($/MW) - forecast or realized",
+                "type": "continuous variable",
+                "math_expression": "P^{AS}_{r,s,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) specifies that ancillary service prices per service type per regional reference node per trading interval are published, so this variable is consistent with the rule text."
+            },
+            {
+                "description": "Administered price cap value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "APC",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(a) specifies the administered price cap is a fixed value of $600/MWh, so it is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Administered floor price value ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "AFP",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(b) specifies the administered floor price is a fixed value equal to the negative of the administered price cap, so it is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Cumulative price threshold for current financial year ($)",
+                "type": "continuous variable",
+                "math_expression": "CPT",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.1(d) specifies the cumulative price threshold is calculated annually by the AEMC and fixed for the applicable financial year, so it is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Sum of spot prices over rolling 2,016 trading interval window ($)",
+                "type": "continuous variable",
+                "math_expression": "∑_{τ=t-2015}^{t} P_{r,τ}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(c)(1) uses the sum of spot prices over the previous 2016 trading intervals to determine if an administered price period is triggered, so this variable is fully consistent with the rule text."
+            },
+            {
+                "description": "Binary variable indicating administered price period is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ap}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2 defines administered price periods per region per trading interval, so this binary indicator variable for active administered price periods is consistent with the rule text."
+            },
+            {
+                "description": "Binary variable indicating market suspension is active in region r at time t",
+                "type": "binary variable",
+                "math_expression": "y^{ms}_{r,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.3 defines spot market suspension periods per region, so this binary indicator variable for active market suspension periods is consistent with the rule text."
+            },
+            {
+                "description": "Compensation amount receivable for price limit event in eligibility period p_ap ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{comp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6 specifies compensation payable for price limit events, so this variable representing the receivable compensation amount is consistent with the rule text."
+            },
+            {
+                "description": "Compensation amount receivable for market suspension period p_ms under clause 3.14.5A ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{ms}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A defines compensation payable for market suspension pricing schedule periods, so this variable representing the receivable compensation amount is consistent with the rule text."
+            },
+            {
+                "description": "Additional compensation claim amount for market suspension period p_ms under clause 3.14.5B ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{add}_{p_ms}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B allows eligible parties to claim additional compensation for market suspension periods, so this variable representing the additional claim amount is consistent with the rule text."
+            },
+            {
+                "description": "Direct costs incurred during price limit event or market suspension period ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{dir}_{p}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d) (market suspension) and 3.14.6(a) (price limit events) explicitly reference direct costs incurred during relevant periods as a component of compensation claims, so this variable is consistent with the rule text."
+            },
+            {
+                "description": "Opportunity costs incurred during price limit event ($)",
+                "type": "continuous variable",
+                "math_expression": "C^{opp}_{p_ap}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(a) explicitly references opportunity costs as a component of total costs for price limit event compensation claims, so this variable is consistent with the rule text."
+            },
+            {
+                "description": "Benchmark value for generation (BVG) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVG_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(k) specifies AEMO publishes fixed benchmark values for generation (BVG) per class per region, updated periodically, so BVG is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Benchmark value for ancillary services (BVAS) for class c in region r ($/MW)",
+                "type": "continuous variable",
+                "math_expression": "BVAS_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.14.5A(f) and (k) specify AEMO publishes fixed benchmark values for ancillary services (BVAS) per class per region, updated periodically, so BVAS is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Benchmark value for wholesale demand response (BVDR) for class c in region r ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "BVDR_{c,r}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.14.5A(f1) and (k) specify AEMO publishes fixed benchmark values for wholesale demand response (BVDR) per class per region, updated periodically, so BVDR is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Fuel cost for unit g ($/GJ)",
+                "type": "continuous variable",
+                "math_expression": "C^{fuel}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) specifies fuel cost for each unit is a fixed input sourced from the ISP database, so it is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Efficiency of unit g (GJ/MWh)",
+                "type": "continuous variable",
+                "math_expression": "η_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) specifies unit efficiency is a fixed input sourced from the ISP database, so it is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Variable operating cost for unit g ($/MWh)",
+                "type": "continuous variable",
+                "math_expression": "C^{var}_{g}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5A(e) specifies variable operating cost for each unit is a fixed input sourced from the ISP database, so it is a parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Inter-regional loss factor for interconnector i in direction from region r1 to r2 at time t",
+                "type": "continuous variable",
+                "math_expression": "LF_{i,r1→r2,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.13.4(f)(3) (forecast) and 3.13.4(p) (actual) specify inter-regional loss factors are published by AEMO per trading interval, so they are fixed parameters for a given interval rather than continuous variables, making the type specification incorrect."
+            },
+            {
+                "description": "Forecasted regional demand for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "D^{forecast}_{r,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.4(f)(1) and (2) specify forecast regional demand is published by AEMO per trading interval, so it is a fixed input parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Forecasted aggregate generating plant availability for region r at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "G^{avail}_{r,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.4(f)(4) specifies forecast aggregate generating plant availability is published by AEMO per region per trading interval, so it is a fixed input parameter rather than a continuous variable, making the type specification incorrect."
+            },
+            {
+                "description": "Forecasted interconnector transfer capability for interconnector i at time t (MW)",
+                "type": "continuous variable",
+                "math_expression": "F^{max}_{i,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.4(f)(6)(ii) specifies forecast interconnector transfer capabilities are published by AEMO per trading interval, so they are fixed input parameters rather than continuous variables, making the type specification incorrect."
+            }
+        ]
+    },
+    "kimi": {"variables_and_parameters": []}
+}

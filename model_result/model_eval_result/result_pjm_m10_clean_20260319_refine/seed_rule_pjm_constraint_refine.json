@@ -1,0 +1,240 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "Peak period months (Jan, Feb, Jun, Jul, Aug): unit total time to start (submitted notification time + startup time) is limited to 6 days; units with greater than 6 days total time to start are in forced outage until they meet the 6-day limit",
+            "type": "inequality",
+            "math_expression": "I^{peak\\_month}_{t} \\cdot \\left( T^{notify}_{i} + T^{startup}_{i} \\right) \\leq 6 + M \\cdot x_{i,Forced,t}, \\forall i \\in I, t \\in T \\quad (M \\text{ is a large positive constant})",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Off-peak period months: if PJM calls a unit with extended notification times, the unit must respond to the call at the lesser of submitted notification time + startup time or 6 days",
+            "type": "inequality",
+            "math_expression": "I^{offpeak\\_month}_{t} \\cdot T^{respond}_{i,t} \\leq \\min\\left(T^{notify}_{i} + T^{startup}_{i}, 6\\right), \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        "{\n  \"explicit_and_implicit_constraints\": [\n    {\n      \"description\": \"Alerted units must be in a state of readiness (able to be online within 48 hours) by the deadline calculated as the lesser of (submitted notification time + startup time, 6 days) minus 48 hours. If an alerted unit fails to achieve readiness by this deadline, it is considered to be in a forced outage.\",\n      \"type\": \"inequality\",\n      \"math_expression\": \"t^{read}_{i} \\\\leq \\\\min\\\\left(T^{notify}_{i} + T^{startup}_{i}, 6\\\\right) - 2 \\\\\\\\ t^{read}_{i} > \\\\min\\\\left(T^{notify}_{i} + T^{startup}_{i}, 6\\\\right) - 2 \\\\implies x_{i,Forced,t^{read}_{i}} = 1, \\\\forall i \\\\in I\"\n    },\n    {\n      \"description\": \"After a unit has reached the state of readiness, if PJM calls the unit to come online at time $T^{call}_{i}$, the unit must be online within 48 hours (2 days) of the call. Failure to meet this requirement results in a forced outage.\",\n      \"type\": \"inequality\",\n      \"math_expression\": \"u^{read}_{i,T^{call}_{i}} = 1 \\\\implies u_{i,T^{call}_{i} + 2} = 1 \\\\\\\\ u^{read}_{i,T^{call}_{i}} = 1 \\\\land u_{i,T^{call}_{i} + 2} = 0 \\\\implies x_{i,Forced,T^{call}_{i} + 2} = 1, \\\\forall i \\\\in I\"\n    }\n  ]\n}\n\n### Nomenclature (for clarity):\n- $i$: Index for generation units, $I$: Set of all generation units\n- $T^{notify}_{i}$: Time (in days) when the unit $i$ receives the startup notification from PJM\n- $T^{startup}_{i}$: Total startup time (in days) of unit $i$ as submitted to PJM\n- $t^{read}_{i}$: Actual time (in days) when unit $i$ reaches the state of readiness\n- $u^{read}_{i,t}$: Binary indicator equal to 1 if unit $i$ is in the state of readiness at time $t$, 0 otherwise\n- $T^{call}_{i}$: Time (in days) when PJM calls unit $i$ to come online\n- $u_{i,t}$: Binary indicator equal to 1 if unit $i$ is online at time $t$, 0 otherwise\n- $x_{i,Forced,t}$: Binary indicator equal to 1 if unit $i$ is in a forced outage at time $t$, 0 otherwise\n- Time units: All time variables are in days, with 48 hours equivalent to 2 days.",
+        {
+            "description": "Units that fail to meet their scheduled online target are considered to be on a forced outage at that time",
+            "type": "inequality",
+            "math_expression": "u_{i,T^{scheduled\\_online}_{i}} = 0 \\implies x_{i,Forced,T^{scheduled\\_online}_{i}} = 1, \\forall i \\in I",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Planned Outages may not be scheduled during the PJM Peak Period Maintenance Season; Planned Outages cannot be revised to extend into the Peak Period Maintenance Season, any extension into the Peak Period is treated as a Forced Outage",
+            "type": "inequality",
+            "math_expression": "x_{i,Planned,t} \\cdot I^{peak\\_season}_{t} = 0 \\lor x_{i,Forced,t} = 1, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Planned Outage requests must be submitted to PJM through eDART no later than 30 days prior to the Operating Day the Planned Outage is to begin",
+            "type": "inequality",
+            "math_expression": "T^{submit}_{i,Planned} \\leq T^{start}_{i,Planned} - 30, \\forall i \\in I",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": [
+                {
+                    "description": "Planned Outage extension requests must be submitted via eDART at least 48 hours before the original end date of the outage; failure to provide 48 hours' notice may result in the extension being categorized as an Unplanned Outage",
+                    "type": "inequality",
+                    "math_expression": "T^{submit\\_extension}_{i,Planned} \\leq T^{original\\_end}_{i,Planned} - 48 \\\\ T^{submit\\_extension}_{i,Planned} > T^{original\\_end}_{i,Planned} - 48 \\implies x_{i,Unplanned,T} = 1, \\forall T \\in (T^{original\\_end}_{i,Planned}, T^{extended\\_end}_{i,Planned}], \\forall i \\in I"
+                },
+                {
+                    "description": "Planned Outage extensions cannot extend into the PJM Peak Period Maintenance Season; any extension of planned outage work that spans into the Peak Period shall be treated as a Forced Outage for the entire duration of the extension falling within the Peak Period",
+                    "type": "inequality",
+                    "math_expression": "I^{peak\\_season}_{T} = 1 \\cap T \\in (T^{original\\_end}_{i,Planned}, T^{extended\\_end}_{i,Planned}] \\implies x_{i,Forced,T} = 1, \\forall T, \\forall i \\in I"
+                }
+            ]
+        },
+        {
+            "description": "If a generation resource is in an Unplanned (Forced) Outage before a scheduled Planned Outage, the Forced Outage repair must be completed before the unit can be changed from an Unplanned Outage to a Planned Outage",
+            "type": "equality",
+            "math_expression": "x_{i,Forced,t} = 1 \\land t < T^{start}_{i,Planned} \\implies T^{end}_{i,Forced} \\leq T^{start}_{i,Planned}, \\forall i \\in I",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Maintenance Outage duration is limited to a maximum of 9 consecutive days during the PJM Peak Period Maintenance Season; sequential back-to-back Maintenance Outages for the same work are not permitted if cumulative duration exceeds 9 consecutive days during the Peak Period",
+            "type": "inequality",
+            "math_expression": "I^{peak\\_season}_{t} \\cdot \\left( T^{end}_{i,Maintenance} - T^{start}_{i,Maintenance} \\right) \\leq 9, \\forall i \\in I \\\\ \\sum_{t \\in [t_1, t_2]} x_{i,Maintenance,t} \\cdot I^{peak\\_season}_{t} \\leq 9, \\forall \\text{ consecutive periods } [t_1, t_2], i \\in I",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Maintenance Outages cannot be used to extend a Planned Outage beyond the approved end date",
+            "type": "inequality",
+            "math_expression": "x_{i,Maintenance,t} = 1 \\land t > T^{approved\\_end}_{i,Planned} \\implies x_{i,Forced,t} = 1, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Maintenance Outages should be submitted no later than three days prior to the operating day the Maintenance Outage is scheduled to begin; submissions with less than three days' notice are designated as Pending Evaluation and require manual review",
+            "type": "inequality",
+            "math_expression": "T^{submit}_{i,Maintenance} \\leq T^{start}_{i,Maintenance} - 3, \\forall i \\in I",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "If PJM rescinds approval of an ongoing Maintenance Outage, the Member shall make the resource available for normal operation within 72 hours of notice; failure to do so results in the remaining outage time being deemed a Forced Outage",
+            "type": "inequality",
+            "math_expression": "\\text{[Rescind notice at } t\\text{]} \\implies u_{i,t+3} = 1 \\lor x_{i,Forced,t+3} = 1, \\forall i \\in I",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Maintenance Outage extension requests must be submitted before the last approved end date/time; failure to provide advance notice results in the extension being categorized as an Unplanned Outage",
+            "type": "inequality",
+            "math_expression": "T^{submit\\_extension}_{i,Maintenance} \\leq T^{original\\_end}_{i,Maintenance}, \\forall i \\in I \\\\ t > T^{original\\_end}_{i,Maintenance} \\land x_{i,Maintenance,t} = 1 \\implies x_{i,Forced,t} = 1, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "If the Generator has advanced knowledge of an imminent Unplanned Outage, the Generator shall notify PJM with as much lead-time as practicable, but within one hour",
+            "type": "inequality",
+            "math_expression": "T^{notify\\_forced}_{i} \\leq T^{start}_{i,Forced} + 1/24, \\forall i \\in I",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "All generation outages (partial or full, i.e., any limitation preventing a resource from achieving its eDART Reportable MW) shall be reported via eDART, including during periods when the unit is not online or not scheduled economically. The only exception is for resources without a day-ahead must offer requirement that are marked as 'Unavailable' in Markets Gateway AND are able to generate the full eDART Reportable MW if called by PJM.",
+                "type": "inequality",
+                "math_expression": "\\text{Report}_{i,t} \\geq a_{i,t} - b_{i,t}, \\forall i \\in I, t \\in T \\\\ \\text{Where:} \\\\ \\text{Report}_{i,t} = 1 \\text{ if an eDART outage report is submitted for resource } i \\text{ at time } t, 0 \\text{ otherwise} \\\\ a_{i,t} = 1 \\text{ if resource } i \\text{ has a limitation preventing it from achieving its eDART Reportable MW at time } t, 0 \\text{ otherwise} \\\\ b_{i,t} = 1 \\text{ if resource } i \\text{ has no day-ahead must offer requirement, is marked as 'Unavailable' in Markets Gateway, and can generate full eDART Reportable MW if called at time } t, 0 \\text{ otherwise}"
+            }
+        },
+        {
+            "explicit_and_implicit_constraints": [
+                {
+                    "description": "For reductions in resource capability driven solely by ambient conditions, an Unplanned eDART 'Ambient Air' ticket (special Unplanned category not tracked as standard Forced Outage in GADS) must be submitted as soon as the reduction is recognized; when a resource is expected to exceed its eDART Reportable MW, a Maintenance 'Ambient Air' ticket with negative reduction amount must be submitted. A negative Ambient Air ticket cannot be active simultaneously with a positive (reduction) eDART ticket of any type.",
+                    "type": "inequality and logical implication",
+                    "math_expression": "\\text{Let } A_{i,t} = 1 \\text{ if capability change of resource } i \\text{ at time } t \\text{ is driven solely by ambient conditions, } 0 \\text{ otherwise.} \\\\ \\text{Let } x_{i,AmbientUnplanned,t} = 1 \\text{ if Unplanned Ambient Air ticket is active for } i \\text{ at } t, \\text{ } x_{i,AmbientMaintenance,t} = 1 \\text{ if Maintenance Ambient Air ticket is active for } i \\text{ at } t. \\\\ \\Delta Q^{outage}_{i,t} \\text{ is the MW reduction amount (positive = reduced capability, negative = capability exceeds reportable MW).} \\\\ (A_{i,t} = 1 \\land \\Delta Q^{outage}_{i,t} > 0) \\implies x_{i,AmbientUnplanned,t} = 1 \\land x_{i,AmbientMaintenance,t} = 0 \\\\ (A_{i,t} = 1 \\land \\Delta Q^{outage}_{i,t} < 0) \\implies x_{i,AmbientMaintenance,t} = 1 \\land x_{i,AmbientUnplanned,t} = 0 \\\\ x_{i,AmbientMaintenance,t} + x_{i,AnyPositiveReductionTicket,t} \\leq 1, \\forall i \\in I, t \\in T"
+                }
+            ]
+        },
+        {
+            "description": "Within one hour after the Estimated Start Date/Time of an outage, the Generation Owner shall Activate the eDART ticket by entering a Switch Start Date/Time into eDART",
+            "type": "inequality",
+            "math_expression": "T^{switch\\_start}_{i,o} \\leq T^{start}_{i,o} + 1/24, \\forall i \\in I, o \\in O",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Once work on an outage is completed, within one hour of Actual End Date/Time, the Generation Owner shall complete the eDART ticket by entering a Switch End Date/Time into eDART",
+            "type": "inequality",
+            "math_expression": "T^{switch\\_end}_{i,o} \\leq T^{actual\\_end}_{i,o} + 1/24, \\forall i \\in I, o \\in O",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Completed outages that were not scheduled and approved in advance cannot be entered retroactively into eDART; the reduction amount on a completed eDART ticket cannot be adjusted retroactively",
+            "type": "equality",
+            "math_expression": "\\Delta Q^{outage}_{i,t} \\text{ for completed outages is fixed}, \\forall i \\in I, t \\in T \\text{ before current time}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "A PJM Member is not expected to submit offers for the sale of energy or other services or to satisfy delivery obligations from all or part of a generation resource undergoing an approved full or partial outage (Planned, Maintenance, Unplanned)",
+            "type": "equality",
+            "math_expression": "x_{i,o,t} = 1 \\implies Q^{bid}_{i,t,p} = 0, \\forall i \\in I, o \\in O, p \\in P, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resources providing Synchronized Reserve must be online and electrically synchronized to the system, and able to provide the full reserve volume within 10 minutes of a dispatch request",
+            "type": "inequality",
+            "math_expression": "Q^{clear}_{i,t,SyncRes} > 0 \\implies u_{i,t} = 1 \\land Q^{clear}_{i,t,SyncRes} \\leq R^{up}_{i} \\cdot (10/60), \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resources providing Non-Synchronized Reserve must be able to provide the full reserve volume within 10 minutes of a dispatch request, and are not required to be online or synchronized",
+            "type": "inequality",
+            "math_expression": "Q^{clear}_{i,t,NonSyncRes} \\leq R^{up}_{i} \\cdot (10/60) + Q^{max}_{i} \\cdot (1 - u_{i,t}), \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resources providing Secondary Reserve must be able to provide the full reserve volume within 10 to 30 minutes of a dispatch request, and are not required to be online or synchronized",
+            "type": "inequality",
+            "math_expression": "Q^{clear}_{i,t,SecRes} \\leq R^{up}_{i} \\cdot 0.5 + Q^{max}_{i} \\cdot (1 - u_{i,t}), \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Resources providing Regulation Service must be located within the metered electrical boundaries of the PJM RTO and be capable of fast response to correct short-term load and frequency deviations",
+            "type": "equality",
+            "math_expression": "Q^{clear}_{i,t,Reg} > 0 \\implies I^{PJM\\_located}_{i} = 1, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "All Bilateral Transactions covering a period greater than the following Operating Day must be reported to PJM with the required information as specified in PJM rules",
+            "type": "equality",
+            "math_expression": "Q^{LT}_{i,t} > 0 \\land t > T^{next\\_operating\\_day} \\implies \\text{[Transaction reported to PJM]}, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "A PJM Member must reflect the proper unit status in Markets Gateway when a generation resource is partially or fully unavailable due to an active Planned, Maintenance, or Forced outage",
+            "type": "implication",
+            "math_expression": "\\left(\\sum_{o \\in O} x_{i,o,t} \\cdot r_{i,o,t} > 0\\right) \\implies \\text{Markets Gateway status of unit } i \\text{ at time } t \\text{ accurately reflects the corresponding partial or full unavailability}, \\forall i \\in I, t \\in T"
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "At any time, a generation resource can only be in one operational state: online, in readiness state, on Planned Outage, on Maintenance Outage, or on Unplanned Forced Outage",
+            "type": "equality",
+            "math_expression": "u_{i,t} + u^{read}_{i,t} + \\sum_{o \\in O} x_{i,o,t} = 1, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Actual energy output of a generation resource at any time cannot exceed the difference between the resource's maximum available capacity (eDART Reportable MW minus any active outage reduction amount) and the sum of reserve and regulation capacity committed by the resource at that time",
+            "type": "inequality",
+            "math_expression": "Q_{i,t} \\leq (Q^{eDART}_{i} - \\Delta Q^{outage}_{i,t}) - \\sum_{p \\in P \\setminus \\{\\text{DA}, \\text{RT}\\}} Q^{clear}_{i,t,p}, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The sum of energy output plus committed reserve and regulation capacity of a generation resource cannot exceed the resource's maximum available capacity at any time",
+            "type": "inequality",
+            "math_expression": "Q_{i,t} + \\sum_{p \\in P \\setminus \\{\\text{DA}, \\text{RT}\\}} Q^{clear}_{i,t,p} \\leq Q^{eDART}_{i} - \\Delta Q^{outage}_{i,t}, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Actual energy output of an online generation resource must be between the unit's minimum technical output and maximum available capacity at all times",
+            "type": "inequality",
+            "math_expression": "u_{i,t} \\cdot Q^{min}_{i} \\leq Q_{i,t} \\leq u_{i,t} \\cdot (Q^{eDART}_{i} - \\Delta Q^{outage}_{i,t}), \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The change in actual energy output of a generation resource between adjacent time periods cannot exceed the unit's upward and downward ramp rate limits",
+            "type": "inequality",
+            "math_expression": "Q_{i,t} - Q_{i,t-1} \\leq R^{up}_{i} \\\\ Q_{i,t-1} - Q_{i,t} \\leq R^{down}_{i}, \\forall i \\in I, t \\in T, t > 1",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "All offer volumes for energy, reserve, and regulation products submitted by a generation resource must be non-negative",
+            "type": "inequality",
+            "math_expression": "Q^{bid}_{i,t,p} \\geq 0, \\forall i \\in I, t \\in T, p \\in P",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "eDART outage reduction amounts must be non-negative and cannot exceed the resource's eDART Reportable MW",
+            "type": "inequality",
+            "math_expression": "0 \\leq \\Delta Q^{outage}_{i,t} \\leq Q^{eDART}_{i}, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The estimated end time of any outage must be after the estimated start time of the outage",
+            "type": "inequality",
+            "math_expression": "T^{end}_{i,o} > T^{start}_{i,o}, \\forall i \\in I, o \\in O",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "A generation resource cannot submit an outage request for a time period where another outage is already scheduled or active",
+            "type": "equality",
+            "math_expression": "\\sum_{o \\in O} x_{i,o,t} \\leq 1, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The start-up decision variable of a generation resource can only be equal to 1 if the resource was offline in the previous time period; the shut-down decision variable can only be equal to 1 if the resource was online in the previous time period",
+            "type": "equality",
+            "math_expression": "v_{i,t} \\leq 1 - u_{i,t-1} \\\\ w_{i,t} \\leq u_{i,t-1}, \\forall i \\in I, t \\in T, t > 1",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The total capacity committed to reserve and regulation products by a generation resource must not exceed the resource's technical capability to provide the required response speed for each product",
+            "type": "inequality",
+            "math_expression": "\\sum_{p \\in P \\setminus \\{\\text{DA}, \\text{RT}\\}} Q^{clear}_{i,t,p} \\leq R^{up}_{i} \\cdot T^{response}_{p}, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Bilateral transaction contracted volumes for a generation resource cannot exceed the resource's available capacity for the relevant time periods, after accounting for market offers and outage schedules",
+            "type": "inequality",
+            "math_expression": "Q^{LT}_{i,t} \\leq (Q^{eDART}_{i} - \\Delta Q^{outage}_{i,t}) - \\sum_{p \\in P} Q^{clear}_{i,t,p}, \\forall i \\in I, t \\in T",
+            "evaluation_label": "Consistent"
+        }
+    ]
+}

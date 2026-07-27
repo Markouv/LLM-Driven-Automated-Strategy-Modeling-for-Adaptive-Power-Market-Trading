@@ -1,0 +1,535 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "零售市场售电收入",
+                "type": "profit",
+                "calculation_method": "售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）",
+                "math_expression": "R^{retail} = \\sum_{u \\in U} \\sum_{m \\in M} \\sum_{i \\in I} \\left( P^{contract}_{u,m,i} \\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确售电公司零售市场售出电费为代理零售用户结算电费之和（含电能量电费和偏差电费），9.6.3.2进一步定义R_零售市场售电收入为零售用户交易电费之和，与描述、计算方法及数学表达式完全一致。"
+            },
+            {
+                "description": "中长期合约购电费",
+                "type": "cost",
+                "calculation_method": "C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算",
+                "math_expression": "C^{LT} = \\sum_{t \\in T} P^{LT}_{t} \\cdot Q^{LT}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1和9.6.3.2明确售电公司中长期合约电费按照中长期合同约定价格与合约曲线分解电量结算，计算方法和数学表达式与规则描述完全一致。"
+            },
+            {
+                "description": "日前市场购电费",
+                "type": "cost",
+                "calculation_method": "C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算",
+                "math_expression": "C^{DA} = \\sum_{t \\in T} P^{DA}_{t} \\cdot \\left( Q^{DA}_{t} - Q^{LT}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确日前市场偏差部分（申报电量与中长期合约曲线分解电量之差）按日前市场统一结算点电价结算，数学表达式与规则完全匹配。"
+            },
+            {
+                "description": "实时市场购电费",
+                "type": "cost",
+                "calculation_method": "C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算",
+                "math_expression": "C^{RT} = \\sum_{t \\in T} P^{RT}_{t} \\cdot \\left( Q^{RT}_{t} - Q^{DA}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确代理零售用户实际用电量与日前申报电量的偏差部分按实时市场统一结算点电价结算，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "调平电费",
+                "type": "depends",
+                "calculation_method": "C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算",
+                "math_expression": "C^{bal} = P^{RT,avg}_{m} \\cdot Q^{bal}_{m}, \\quad Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1、9.6.3.2及9.7.1明确调平电量为月度市场化实际用电量（含线变损）与累计分时实际用电量之差，按月度实时市场加权平均价结算，数学表达式与规则完全一致。"
+            },
+            {
+                "description": "用户侧价差调整电费分摊",
+                "type": "cost",
+                "calculation_method": "C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用",
+                "math_expression": "C^{spread} = \\text{按细则批发用户结算条款计算的价差调整分摊费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1和9.6.3.2明确用户侧价差调整电费分摊按照《电力市场电费结算实施细则》批发用户结算条款执行，与描述完全一致。"
+            },
+            {
+                "description": "市场运营费用",
+                "type": "cost",
+                "calculation_method": "C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用",
+                "math_expression": "C^{op} = \\text{按细则批发用户结算条款计算的市场运营费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1和9.6.3.2明确市场运营费用按照《电力市场电费结算实施细则》批发用户结算条款执行，与描述完全一致。"
+            },
+            {
+                "description": "零售用户红利分享收益（虚拟电厂板块）",
+                "type": "depends",
+                "calculation_method": "C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利",
+                "math_expression": "C^{VPP} = \\sum_{h \\in H} Q^{VPP}_{u,m,h} \\cdot \\max\\!\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\ 0\\right) \\cdot K^{bonus}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确虚拟电厂红利分享公式为Σ[Q零售用户,月,h × (P虚拟电厂中长期净合约,月,h - P虚拟电厂电能量,月,h) × K红利]，且价差为负时不计算红利，与描述、计算方法及数学表达式完全一致。"
+            },
+            {
+                "description": "解约金收入或支出",
+                "type": "depends",
+                "calculation_method": "售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约",
+                "math_expression": "C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.1和9.6.3.2明确用户或售电公司单方解约时解约金计算公式为P解约价格×Q月均签约电量×N未履约月数，售电公司收取或支付该费用，与描述完全一致。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "零售市场售电收入",
+                "type": "profit",
+                "calculation_method": "售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）",
+                "math_expression": "R^{retail} = \\sum_{u \\in U} \\sum_{m \\in M} \\sum_{i \\in I} \\left( P^{contract}_{u,m,i} \\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\right)",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第9.6.3.2明确“R_零售市场售电收入 为售电公司代理零售用户交易电费”，其本质是各零售用户交易电费之和；而零售用户交易电费需根据第9.7条按套餐类型分别计算，可能包含非分时、分时、组合套餐、调平电费、偏差电费等不同结构。该表达式仅写成按分时合同电价乘实际电量再加偏差费用，未覆盖非分时套餐、组合价格套餐及调平电费等规则中的完整计算口径，因此只能部分符合。"
+            },
+            {
+                "description": "中长期合约购电费",
+                "type": "cost",
+                "calculation_method": "C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算",
+                "math_expression": "C^{LT} = \\sum_{t \\in T} P^{LT}_{t} \\cdot Q^{LT}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1和第9.6.3.2均明确，中长期合约曲线分解电量按照中长期合同约定价格结算。该项将中长期购电费表示为价格与合约分解电量之乘积求和，与规则一致，方向上也属于售电公司购电支出成本。"
+            },
+            {
+                "description": "日前市场购电费",
+                "type": "cost",
+                "calculation_method": "C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算",
+                "math_expression": "C^{DA} = \\sum_{t \\in T} P^{DA}_{t} \\cdot \\left( Q^{DA}_{t} - Q^{LT}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1明确：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算。该式准确体现了“偏差部分×日前统一结算点电价”的计算逻辑，符合规则。"
+            },
+            {
+                "description": "实时市场购电费",
+                "type": "cost",
+                "calculation_method": "C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算",
+                "math_expression": "C^{RT} = \\sum_{t \\in T} P^{RT}_{t} \\cdot \\left( Q^{RT}_{t} - Q^{DA}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1明确：所代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算。该项数学表达与规则描述一致，可视为实时市场购电支出。"
+            },
+            {
+                "description": "调平电费",
+                "type": "depends",
+                "calculation_method": "C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算",
+                "math_expression": "C^{bal} = P^{RT,avg}_{m} \\cdot Q^{bal}_{m}, \\quad Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第9.2.1和第9.6.3.2规定，售电公司调平电量按“代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差”计算，并按省内现货月度实时市场加权平均价结算。该项虽然基本抓住了调平电费结构，但数学式中的Q^{act}_{m}未体现“包括线、变损电量”的要求，且规则中该项在售电公司购电支出中通常表现为成本项，而这里标记为depends，口径不够严谨，因此不完全符合。"
+            },
+            {
+                "description": "用户侧价差调整电费分摊",
+                "type": "cost",
+                "calculation_method": "C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用",
+                "math_expression": "C^{spread} = \\text{按细则批发用户结算条款计算的价差调整分摊费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1和第9.6.3.2均明确，用户侧价差调整电费分摊费用按照《电力市场电费结算实施细则》中批发用户结算条款执行。该项描述与规则直接一致，作为购电支出成本项设置正确。"
+            },
+            {
+                "description": "市场运营费用",
+                "type": "cost",
+                "calculation_method": "C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用",
+                "math_expression": "C^{op} = \\text{按细则批发用户结算条款计算的市场运营费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第9.2.1和第9.6.3.2明确，售电公司批发市场购电费包含市场运营费用，且按照《电力市场电费结算实施细则》中批发用户结算条款执行。该项与规则一致。"
+            },
+            {
+                "description": "零售用户红利分享收益（虚拟电厂板块）",
+                "type": "depends",
+                "calculation_method": "C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利",
+                "math_expression": "C^{VPP} = \\sum_{h \\in H} Q^{VPP}_{u,m,h} \\cdot \\max\\!\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\ 0\\right) \\cdot K^{bonus}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第12.3.2确实规定了虚拟电厂板块下零售用户可分享红利的计算公式，且价差为负时不计算红利，因此该计算逻辑基本正确。但该规则适用于“零售用户可分享红利”，是向零售用户传导的结算结果，并非售电公司在一般零售优化目标中当然适用的收益项；若优化主体是售电公司，则该项不应直接作为售电公司目标中的通用收益项。故与当前售电公司目标口径不完全一致。"
+            },
+            {
+                "description": "解约金收入或支出",
+                "type": "depends",
+                "calculation_method": "售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约",
+                "math_expression": "C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第9.6.3.1和第9.6.3.2分别给出了零售用户单方解约费用与售电公司单方解约费用，二者数值形式相同，但经济含义和主体方向不同：前者对售电公司是收入，后者对售电公司是支出。该项将二者合并为单一变量，虽然类型设为depends有一定合理性，但数学表达式未区分收入与支出方向，也未体现“在签约环节约定单方面解约费用的合约”这一适用前提，因此不完全符合规则。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "零售市场售电收入",
+                "type": "profit",
+                "calculation_method": "售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）",
+                "math_expression": "R^{retail} = \\sum_{u \\in U} \\sum_{m \\in M} \\sum_{i \\in I} \\left( P^{contract}_{u,m,i} \\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.6.3.2，售电公司收入包含零售市场售电收入，即代理零售用户交易电费之和。同时根据9.7.1，交易电费包含电能量电费和偏差电费，计算方法和数学表达式完全符合规则描述。"
+            },
+            {
+                "description": "中长期合约购电费",
+                "type": "cost",
+                "calculation_method": "C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算",
+                "math_expression": "C^{LT} = \\sum_{t \\in T} P^{LT}_{t} \\cdot Q^{LT}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.2.1，售电公司批发市场购电费中，中长期合约曲线分解电量按照中长期合同约定价格结算，计算方法和数学表达式完全符合规则描述。"
+            },
+            {
+                "description": "日前市场购电费",
+                "type": "cost",
+                "calculation_method": "C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算",
+                "math_expression": "C^{DA} = \\sum_{t \\in T} P^{DA}_{t} \\cdot \\left( Q^{DA}_{t} - Q^{LT}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.2.1，日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算，计算方法和数学表达式完全符合规则描述。"
+            },
+            {
+                "description": "实时市场购电费",
+                "type": "cost",
+                "calculation_method": "C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算",
+                "math_expression": "C^{RT} = \\sum_{t \\in T} P^{RT}_{t} \\cdot \\left( Q^{RT}_{t} - Q^{DA}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.2.1，所代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算，计算方法和数学表达式完全符合规则描述。"
+            },
+            {
+                "description": "调平电费",
+                "type": "depends",
+                "calculation_method": "C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算",
+                "math_expression": "C^{bal} = P^{RT,avg}_{m} \\cdot Q^{bal}_{m}, \\quad Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.2.1，售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差部分（即调平电量），按照省内现货月度实时市场加权平均价进行结算，计算方法和数学表达式完全符合规则描述。"
+            },
+            {
+                "description": "用户侧价差调整电费分摊",
+                "type": "cost",
+                "calculation_method": "C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用",
+                "math_expression": "C^{spread} = \\text{按细则批发用户结算条款计算的价差调整分摊费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.2.1，用户侧价差调整电费分摊费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，计算方法和数学表达式完全符合规则描述。"
+            },
+            {
+                "description": "市场运营费用",
+                "type": "cost",
+                "calculation_method": "C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用",
+                "math_expression": "C^{op} = \\text{按细则批发用户结算条款计算的市场运营费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.2.1，市场运营费用方面，按照《电力市场电费结算实施细则》中批发用户结算条款执行，计算方法和数学表达式完全符合规则描述。"
+            },
+            {
+                "description": "零售用户红利分享收益（虚拟电厂板块）",
+                "type": "depends",
+                "calculation_method": "C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利",
+                "math_expression": "C^{VPP} = \\sum_{h \\in H} Q^{VPP}_{u,m,h} \\cdot \\max\\!\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\ 0\\right) \\cdot K^{bonus}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本12.3.2，零售用户可分享红利计算公式为 C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，且明确规定价差为负时不计算红利，数学表达式中使用了max函数确保价差为负时红利为0，完全符合规则描述。"
+            },
+            {
+                "description": "解约金收入或支出",
+                "type": "depends",
+                "calculation_method": "售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约",
+                "math_expression": "C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则文本9.6.3.1和9.6.3.2，零售用户单方解约和售电公司单方解约时的解约费用计算公式均为 解约价格 × 月均签约电量 × 未履约月数，计算方法和数学表达式完全符合规则描述。"
+            }
+        ]
+    },
+    "claude": "```json\n{\n  \"optimization_objective\": [\n    {\n      \"description\": \"零售市场售电收入\",\n      \"type\": \"profit\",\n      \"calculation_method\": \"售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）\",\n      \"math_expression\": \"R^{retail} = \\\\sum_{u \\\\in U} \\\\sum_{m \\\\in M} \\\\sum_{i \\\\in I} \\\\left( P^{contract}_{u,m,i} \\\\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\\\right)\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则9.6.3.2条明确：R_零售市场售电收入为售电公司代理零售用户交易电费，即各零售用户C_交易之和。C_交易 = C_电能 + C_偏差，其中C_电能和C_偏差的计算依套餐类型（非分时不约定/分时不约定/分时约定/组合）有不同的公式，并非简单的P×Q+偏差费用直接分时加总。该数学表达式将分时段约定电价与实际用电量直接相乘后再加偏差电费，未能覆盖调平电费（C_调平）的处理，也未区分套餐类型（基础非分时、分时不约定、分时约定、组合价格套餐）下的不同计算路径，数学表达式不完全正确。\"\n    },\n    {\n      \"description\": \"中长期合约购电费\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算\",\n      \"math_expression\": \"C^{LT} = \\\\sum_{t \\\\in T} P^{LT}_{t} \\\\cdot Q^{LT}_{t}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则9.2.1条明确：中长期合约曲线分解电量按照中长期合同约定价格结算，即C_合约 = Σ(P_中长期合同价格 × Q_中长期合约曲线分解电量)，与该项描述、计算方法及数学表达式完全一致。\"\n    },\n    {\n      \"description\": \"日前市场购电费\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算\",\n      \"math_expression\": \"C^{DA} = \\\\sum_{t \\\\in T} P^{DA}_{t} \\\\cdot \\\\left( Q^{DA}_{t} - Q^{LT}_{t} \\\\right)\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则9.2.1条明确：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价结算，即C_日前 = Σ P^DA_t × (Q^DA_t - Q^LT_t)，与该项描述、计算方法及数学表达式完全一致。\"\n    },\n    {\n      \"description\": \"实时市场购电费\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算\",\n      \"math_expression\": \"C^{RT} = \\\\sum_{t \\\\in T} P^{RT}_{t} \\\\cdot \\\\left( Q^{RT}_{t} - Q^{DA}_{t} \\\\right)\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则9.2.1条明确：所代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价结算，即C_实时 = Σ P^RT_t × (Q^RT_t - Q^DA_t)，与该项描述、计算方法及数学表达式完全一致。\"\n    },\n    {\n      \"description\": \"调平电费\",\n      \"type\": \"depends\",\n      \"calculation_method\": \"C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算\",\n      \"math_expression\": \"C^{bal} = P^{RT,avg}_{m} \\\\cdot Q^{bal}_{m}, \\\\quad Q^{bal}_{m} = Q^{act}_{m} - \\\\sum_{i \\\\in I} Q^{act}_{m,i}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则9.2.1和9.6.3.2条明确：调平电量 = 售电公司月度结算电量（含线、变损电量）与累计分时实际用电量之差，即Q^bal_m = Q^act_m(含线变损) - Σ Q^act_{m,i}。该数学表达式中Q^act_m未明确包含线、变损电量，与规则\"月度市场化实际用电量（包括线、变损电量）\"的表述不完全一致，可能导致调平电量计算偏差。调平电价采用省内现货月度实时市场加权平均价（P^RT,avg_m）的描述和表达式本身正确。\"\n    },\n    {\n      \"description\": \"用户侧价差调整电费分摊\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用\",\n      \"math_expression\": \"C^{spread} = \\\\text{按细则批发用户结算条款计算的价差调整分摊费用}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则9.2.1条明确：用户侧价差调整电费分摊费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，9.6.3.2条亦将C_价差调整分摊列为批发市场购电支出的组成部分。该项描述、计算方法与规则一致，数学表达式以引用细则方式处理，符合规则表述。\"\n    },\n    {\n      \"description\": \"市场运营费用\",\n      \"type\": \"cost\",\n      \"calculation_method\": \"C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用\",\n      \"math_expression\": \"C^{op} = \\\\text{按细则批发用户结算条款计算的市场运营费用}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则9.2.1条明确：市场运营费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，9.6.3.2条亦将C_市场运营费用（用户）列为批发市场购电支出的组成部分。该项描述、计算方法与规则一致，数学表达式以引用细则方式处理，符合规则表述。\"\n    },\n    {\n      \"description\": \"零售用户红利分享收益（虚拟电厂板块）\",\n      \"type\": \"depends\",\n      \"calculation_method\": \"C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利\",\n      \"math_expression\": \"C^{VPP} = \\\\sum_{h \\\\in H} Q^{VPP}_{u,m,h} \\\\cdot \\\\max\\\\!\\\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\\\ 0\\\\right) \\\\cdot K^{bonus}\",\n      \"evaluation_label\": \"不完全符合\",\n      \"evaluation_reason\": \"规则12.3.2条明确：红利计算公式为 C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，并规定\"价差为负时不计算红利\"。原始公式中价差为负时结果为负值（需另行处理），该数学表达式使用max(..., 0)将负价差截断为0，正确体现了\"价差为负时不计算红利\"的规则。但是，规则中红利分享针对的是售电公司聚合的\"负荷类\"虚拟电厂场景下的零售用户收益，该收益从售电公司角度看属于需向零售用户传导的成本支出，将其type标注为'depends'（可正可负）并列为收益项，与规则中红利仅在价差为正时产生（始终为成本支出方向）的实际含义不完全一致；且规则明确红利由虚拟电厂运营商向零售用户传导，并非直接由售电公司作为利润项，该项在优化目标中的归属和符号方向描述不够准确。\"\n    },\n    {\n      \"description\": \"解约金收入或支出\",\n      \"type\": \"depends\",\n      \"calculation_method\": \"售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约\",\n      \"math_expression\": \"C^{exit} = P^{exit} \\\\cdot Q^{avg}_{month} \\\\cdot N^{unful}\",\n      \"evaluation_label\": \"符合\",\n      \"evaluation_reason\": \"规则9.6.3.1和9.6.3.2条均明确：解约金 = P_解约价格 × Q_月均签约 × N_未履约，其中Q_月均签约对于未约定电量的合约按上年月均电量计算。售电公司单方解约时支付（成本），零售用户单方解约时售电公司收取（收入），两种情形均适用同一公式，type标注为'depends'（可正可负）符合实际情况。数学表达式结构与规则一致。\"\n    }\n  ]\n}\n```",
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "零售市场售电收入",
+                "type": "profit",
+                "calculation_method": "售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）",
+                "math_expression": "R^{retail} = \\sum_{u \\in U} \\sum_{m \\in M} \\sum_{i \\in I} \\left( P^{contract}_{u,m,i} \\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.6.3.2节，售电公司零售市场售电收入为所代理零售用户在零售市场中交易电费之和；根据9.7节，零售用户交易电费包含电能量电费和偏差电费，与表达式一致。"
+            },
+            {
+                "description": "中长期合约购电费",
+                "type": "cost",
+                "calculation_method": "C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算",
+                "math_expression": "C^{LT} = \\sum_{t \\in T} P^{LT}_{t} \\cdot Q^{LT}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.2.1节，售电公司批发市场购电费中，中长期合约曲线分解电量按照中长期合同约定价格结算，计算方法与表达式正确。"
+            },
+            {
+                "description": "日前市场购电费",
+                "type": "cost",
+                "calculation_method": "C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算",
+                "math_expression": "C^{DA} = \\sum_{t \\in T} P^{DA}_{t} \\cdot \\left( Q^{DA}_{t} - Q^{LT}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.2.1节，日前市场申报电量与中长期合约曲线分解电量的偏差部分按日前市场统一结算点电价结算，数学表达式正确反映了偏差电量计算逻辑。"
+            },
+            {
+                "description": "实时市场购电费",
+                "type": "cost",
+                "calculation_method": "C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算",
+                "math_expression": "C^{RT} = \\sum_{t \\in T} P^{RT}_{t} \\cdot \\left( Q^{RT}_{t} - Q^{DA}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.2.1节，所代理零售用户市场化用电量（实时用电量）与日前市场申报电量的偏差部分按实时市场统一结算点电价结算，表达式中Q^{RT}_{t}代表实时市场电量（实际用电量），与规则一致。"
+            },
+            {
+                "description": "调平电费",
+                "type": "depends",
+                "calculation_method": "C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算",
+                "math_expression": "C^{bal} = P^{RT,avg}_{m} \\cdot Q^{bal}_{m}, \\quad Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.2.1节和9.6.3.2节，调平电量为月度市场化实际用电量与累计分时实际用电量之差，按月度实时市场加权平均价结算，计算方法与数学表达式正确。"
+            },
+            {
+                "description": "用户侧价差调整电费分摊",
+                "type": "cost",
+                "calculation_method": "C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用",
+                "math_expression": "C^{spread} = \\text{按细则批发用户结算条款计算的价差调整分摊费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.2.1节，用户侧价差调整电费分摊费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，描述符合规则要求。"
+            },
+            {
+                "description": "市场运营费用",
+                "type": "cost",
+                "calculation_method": "C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用",
+                "math_expression": "C^{op} = \\text{按细则批发用户结算条款计算的市场运营费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.2.1节，市场运营费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，描述符合规则要求。"
+            },
+            {
+                "description": "零售用户红利分享收益（虚拟电厂板块）",
+                "type": "depends",
+                "calculation_method": "C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利",
+                "math_expression": "C^{VPP} = \\sum_{h \\in H} Q^{VPP}_{u,m,h} \\cdot \\max\\!\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\ 0\\right) \\cdot K^{bonus}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则12.3.2节，零售用户红利分享计算公式为C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，且明确价差为负时不计算红利；数学表达式使用max函数确保仅当价差为正时计算，完全符合规则要求。"
+            },
+            {
+                "description": "解约金收入或支出",
+                "type": "depends",
+                "calculation_method": "售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约",
+                "math_expression": "C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则9.6.3.1节和9.6.3.2节，解约费用计算公式为P_解约价格 × Q_月均签约 × N_未履约；售电公司单方解约时支付解约金（成本），零售用户单方解约时售电公司收取解约金（收入），类型标记为depends正确，计算方法符合规则。"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "零售市场售电收入",
+                "type": "profit",
+                "calculation_method": "售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）",
+                "math_expression": "R^{retail} = \\sum_{u \\in U} \\sum_{m \\in M} \\sum_{i \\in I} \\left( P^{contract}_{u,m,i} \\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2节明确售电公司收入R_售电公司月总电费 = R_零售市场售电收入 - C_批发市场购电支出，其中R_零售市场售电收入为售电公司代理零售用户交易电费。该描述和数学表达式（对用户、月份、时段求和，包含电能量电费和偏差电费）与规则9.7节零售套餐计算原则（C_交易 = C_电能 + C_偏差）完全一致。"
+            },
+            {
+                "description": "中长期合约购电费",
+                "type": "cost",
+                "calculation_method": "C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算",
+                "math_expression": "C^{LT} = \\sum_{t \\in T} P^{LT}_{t} \\cdot Q^{LT}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2节明确售电公司批发市场购电支出包含C_合约，为售电公司在中长期交易市场的合约电费，并说明中长期合约曲线分解电量按照中长期合同约定价格结算。该描述和数学表达式（对时段求和，价格为中长期合同价，电量为中长期合约电量）与规则一致。"
+            },
+            {
+                "description": "日前市场购电费",
+                "type": "cost",
+                "calculation_method": "C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算",
+                "math_expression": "C^{DA} = \\sum_{t \\in T} P^{DA}_{t} \\cdot \\left( Q^{DA}_{t} - Q^{LT}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2节明确售电公司批发市场购电支出包含C_日前，为售电公司在日前市场的结算电费，并说明日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算。该描述和数学表达式（对时段求和，价格为日前市场价，电量为日前申报电量与中长期合约电量的偏差）与规则一致。"
+            },
+            {
+                "description": "实时市场购电费",
+                "type": "cost",
+                "calculation_method": "C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算",
+                "math_expression": "C^{RT} = \\sum_{t \\in T} P^{RT}_{t} \\cdot \\left( Q^{RT}_{t} - Q^{DA}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2节明确售电公司批发市场购电支出包含C_实时，为售电公司在实时市场的结算电费，并说明所代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算。该描述和数学表达式（对时段求和，价格为实时市场价，电量为实际用电量与日前申报电量的偏差）与规则一致。"
+            },
+            {
+                "description": "调平电费",
+                "type": "depends",
+                "calculation_method": "C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算",
+                "math_expression": "C^{bal} = P^{RT,avg}_{m} \\cdot Q^{bal}_{m}, \\quad Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则9.6.3.2节明确C_调平用电为售电公司月度结算的调平电费，并说明售电公司月度调平电量 = Σ代理零售用户月度市场化实际用电量（包括线、变损电量）与累计分时实际用电量之差。数学表达式中Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i} 仅计算了单个用户或单个月份的差值，未体现售电公司代理所有零售用户月度总用电量与累计分时总用电量之差（即Σ代理零售用户月度市场化实际用电量 - Σ代理零售用户累计分时实际用电量）。计算范围不完整，因此不完全符合。"
+            },
+            {
+                "description": "用户侧价差调整电费分摊",
+                "type": "cost",
+                "calculation_method": "C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用",
+                "math_expression": "C^{spread} = \\text{按细则批发用户结算条款计算的价差调整分摊费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2节明确售电公司批发市场购电支出包含C_价差调整分摊，为用户侧价差调整电费分摊费用，并说明按照《电力市场电费结算实施细则》中批发用户结算条款执行。该描述和数学表达式（引用外部细则计算）与规则一致。"
+            },
+            {
+                "description": "市场运营费用",
+                "type": "cost",
+                "calculation_method": "C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用",
+                "math_expression": "C^{op} = \\text{按细则批发用户结算条款计算的市场运营费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.2节明确售电公司批发市场购电支出包含C_市场运营费用（用户），并说明按照《电力市场电费结算实施细则》中批发用户结算条款执行。该描述和数学表达式（引用外部细则计算）与规则一致。"
+            },
+            {
+                "description": "零售用户红利分享收益（虚拟电厂板块）",
+                "type": "depends",
+                "calculation_method": "C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利",
+                "math_expression": "C^{VPP} = \\sum_{h \\in H} Q^{VPP}_{u,m,h} \\cdot \\max\\!\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\ 0\\right) \\cdot K^{bonus}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2节明确零售用户可分享红利计算公式为C_互利分享 = Σ[Q_零售用户，月，h × (P_虚拟电厂中长期净合约，月，h - P_虚拟电厂电能量，月，h) × K_红利]，并说明价差为负时不计算红利。该描述和数学表达式（使用max函数确保价差为正时计算）与规则完全一致。"
+            },
+            {
+                "description": "解约金收入或支出",
+                "type": "depends",
+                "calculation_method": "售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约",
+                "math_expression": "C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则9.6.3.1节和9.6.3.2节分别给出了零售用户和售电公司单方解约时的解约责任电费计算公式，均为C_解约费用 = P_解约价格 × Q_月均签约 × N_未履约。但数学表达式C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful} 未区分是收入（零售用户解约时售电公司收取）还是支出（售电公司解约时支付），也未明确Q_月均签约的计算优先级（规则7.4.12节有详细规定：按照上一年月均电量、上月实际用电量、变压器容量计算月用电量的50%的优先级顺序取用）。表达式过于简化，未能完全反映规则中的计算细节和方向性，因此不完全符合。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "零售市场售电收入",
+                "type": "profit",
+                "calculation_method": "售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）",
+                "math_expression": "R^{retail} = \\sum_{u \\in U} \\sum_{m \\in M} \\sum_{i \\in I} \\left( P^{contract}_{u,m,i} \\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.2.1、9.7节规定，售电公司零售市场售电收入为其代理的所有零售用户交易电费（含电能量电费、偏差电费）之和，该项计算方法、数学表达式、类型均符合规则要求"
+            },
+            {
+                "description": "中长期合约购电费",
+                "type": "cost",
+                "calculation_method": "C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算",
+                "math_expression": "C^{LT} = \\sum_{t \\in T} P^{LT}_{t} \\cdot Q^{LT}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.2.2规定，售电公司中长期合约曲线分解电量按照中长期合同约定价格结算，属于售电公司固定成本支出，该项计算方法、数学表达式、类型均符合规则要求"
+            },
+            {
+                "description": "日前市场购电费",
+                "type": "cost",
+                "calculation_method": "C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算",
+                "math_expression": "C^{DA} = \\sum_{t \\in T} P^{DA}_{t} \\cdot \\left( Q^{DA}_{t} - Q^{LT}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.2.2规定，售电公司日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价结算，属于售电公司成本支出项，该项计算方法、数学表达式、类型均符合规则要求"
+            },
+            {
+                "description": "实时市场购电费",
+                "type": "cost",
+                "calculation_method": "C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算",
+                "math_expression": "C^{RT} = \\sum_{t \\in T} P^{RT}_{t} \\cdot \\left( Q^{RT}_{t} - Q^{DA}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.2.2规定，售电公司代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价结算，属于售电公司成本支出项，该项计算方法、数学表达式、类型均符合规则要求"
+            },
+            {
+                "description": "调平电费",
+                "type": "depends",
+                "calculation_method": "C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算",
+                "math_expression": "C^{bal} = P^{RT,avg}_{m} \\cdot Q^{bal}_{m}, \\quad Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.2.2规定，售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量的差值为调平电量，按照省内现货月度实时市场加权平均价结算，调平电量可正可负，因此该项费用可能为收入也可能为支出，计算方法、数学表达式、类型均符合规则要求"
+            },
+            {
+                "description": "用户侧价差调整电费分摊",
+                "type": "cost",
+                "calculation_method": "C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用",
+                "math_expression": "C^{spread} = \\text{按细则批发用户结算条款计算的价差调整分摊费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.2.2规定，售电公司用户侧价差调整电费分摊费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，属于售电公司固定成本支出，该项计算方法、类型均符合规则要求"
+            },
+            {
+                "description": "市场运营费用",
+                "type": "cost",
+                "calculation_method": "C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用",
+                "math_expression": "C^{op} = \\text{按细则批发用户结算条款计算的市场运营费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.2.2规定，售电公司市场运营费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，属于售电公司固定成本支出，该项计算方法、类型均符合规则要求"
+            },
+            {
+                "description": "零售用户红利分享收益（虚拟电厂板块）",
+                "type": "depends",
+                "calculation_method": "C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利",
+                "math_expression": "C^{VPP} = \\sum_{h \\in H} Q^{VPP}_{u,m,h} \\cdot \\max\\!\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\ 0\\right) \\cdot K^{bonus}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》12.3.2规定，虚拟电厂板块零售用户红利仅当虚拟电厂中长期净合约均价大于批发市场电能量结算均价（价差为正）时计算，价差为负时不计红利，该部分仅在价差为正时产生售电公司支出，否则无该项费用，计算方法、数学表达式、类型均符合规则要求"
+            },
+            {
+                "description": "解约金收入或支出",
+                "type": "depends",
+                "calculation_method": "售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约",
+                "math_expression": "C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据《电力零售市场实施细则》9.6.3节规定，售电公司单方解约时需向用户支付解约金，零售用户单方解约时售电公司向用户收取解约金，因此该项可能为收入也可能为支出，计算方法、数学表达式、类型均符合规则要求"
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "零售市场售电收入",
+                "type": "profit",
+                "calculation_method": "售电公司代理零售用户按零售套餐约定电价结算的电费之和，即R_零售市场售电收入 = Σ代理零售用户交易电费（含电能量电费和偏差电费）",
+                "math_expression": "R^{retail} = \\sum_{u \\in U} \\sum_{m \\in M} \\sum_{i \\in I} \\left( P^{contract}_{u,m,i} \\cdot Q^{act}_{u,m,i} + C^{dev}_{u,m,i} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1及9.6.3.2明确指出售电公司零售市场售出电费为代理零售用户结算电费之和，且9.6.3.1规定零售用户交易电费含电能量电费和偏差电费，计算方法与数学表达式与规则描述完全一致。"
+            },
+            {
+                "description": "中长期合约购电费",
+                "type": "cost",
+                "calculation_method": "C_合约：中长期合约曲线分解电量按照中长期合同约定价格结算",
+                "math_expression": "C^{LT} = \\sum_{t \\in T} P^{LT}_{t} \\cdot Q^{LT}_{t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确规定中长期合约曲线分解电量按照中长期合同约定价格结算，数学表达式准确反映了合约电量与合约价格相乘的结算逻辑，符合规则要求。"
+            },
+            {
+                "description": "日前市场购电费",
+                "type": "cost",
+                "calculation_method": "C_日前：日前市场申报电量与中长期合约曲线分解电量的偏差部分，按照省内现货日前市场统一结算点电价进行结算",
+                "math_expression": "C^{DA} = \\sum_{t \\in T} P^{DA}_{t} \\cdot \\left( Q^{DA}_{t} - Q^{LT}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1明确规定日前市场申报电量与中长期合约曲线分解电量的偏差部分按日前市场统一结算点电价结算，表达式中的偏差电量与日前电价相乘的计算方式与规则完全一致。"
+            },
+            {
+                "description": "实时市场购电费",
+                "type": "cost",
+                "calculation_method": "C_实时：代理零售用户市场化用电量与日前市场申报电量的偏差部分，按照省内现货实时市场统一结算点电价进行结算",
+                "math_expression": "C^{RT} = \\sum_{t \\in T} P^{RT}_{t} \\cdot \\left( Q^{RT}_{t} - Q^{DA}_{t} \\right)",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1规定所代理零售用户市场化用电量与日前市场申报电量的偏差部分按实时市场统一结算点电价结算，计算方法与数学表达式准确对应规则描述。"
+            },
+            {
+                "description": "调平电费",
+                "type": "depends",
+                "calculation_method": "C_调平用电：售电公司代理零售用户月度市场化实际用电量与累计分时实际用电量之差（调平电量），按照省内现货月度实时市场加权平均价进行结算",
+                "math_expression": "C^{bal} = P^{RT,avg}_{m} \\cdot Q^{bal}_{m}, \\quad Q^{bal}_{m} = Q^{act}_{m} - \\sum_{i \\in I} Q^{act}_{m,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1及9.6.3.2明确调平电量为月度市场化实际用电量与累计分时实际用电量之差，并按省内现货月度实时市场加权平均价结算，表达式中的电量差值计算与价格乘积逻辑与规则完全吻合。"
+            },
+            {
+                "description": "用户侧价差调整电费分摊",
+                "type": "cost",
+                "calculation_method": "C_价差调整分摊：按照《电力市场电费结算实施细则》中批发用户结算条款执行的用户侧价差调整电费分摊费用",
+                "math_expression": "C^{spread} = \\text{按细则批发用户结算条款计算的价差调整分摊费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1及9.6.3.2明确指出该费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，文本描述与计算依据引用与规则完全一致。"
+            },
+            {
+                "description": "市场运营费用",
+                "type": "cost",
+                "calculation_method": "C_市场运营费用（用户）：按照《电力市场电费结算实施细则》中批发用户结算条款执行的市场运营费用",
+                "math_expression": "C^{op} = \\text{按细则批发用户结算条款计算的市场运营费用}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.2.1及9.6.3.2明确规定市场运营费用按照《电力市场电费结算实施细则》中批发用户结算条款执行，描述准确且符合规则对外部结算细则的引用要求。"
+            },
+            {
+                "description": "零售用户红利分享收益（虚拟电厂板块）",
+                "type": "depends",
+                "calculation_method": "C_互利分享 = Σ[Q_零售用户,月,h × (P_虚拟电厂中长期净合约,月,h - P_虚拟电厂电能量,月,h) × K_红利]，仅在价差为正时计算，随次月电费向零售用户传导；价差为负时不计算红利",
+                "math_expression": "C^{VPP} = \\sum_{h \\in H} Q^{VPP}_{u,m,h} \\cdot \\max\\!\\left(P^{VPP,LT}_{m,h} - P^{VPP,E}_{m,h},\\ 0\\right) \\cdot K^{bonus}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则12.3.2明确给出了虚拟电厂板块零售用户红利分享的计算公式，并规定‘价差为负时不计算红利’。数学表达式通过max函数准确实现了该约束条件，计算逻辑与规则完全一致。"
+            },
+            {
+                "description": "解约金收入或支出",
+                "type": "depends",
+                "calculation_method": "售电公司单方解约时支付解约金：C_售电解约费用 = P_解约价格 × Q_月均签约 × N_未履约；零售用户单方解约时售电公司收取解约金：C_用户解约费用 = P_解约价格 × Q_月均签约 × N_未履约",
+                "math_expression": "C^{exit} = P^{exit} \\cdot Q^{avg}_{month} \\cdot N^{unful}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则9.6.3.1及9.6.3.2分别明确了零售用户与售电公司单方解约时的违约金计算公式，两者形式一致，均为违约度电价格乘以月均签约电量与未履约月数。表达式与规则完全吻合，且类型标注为depends符合解约金实际收支的双向性。"
+            }
+        ]
+    }
+}

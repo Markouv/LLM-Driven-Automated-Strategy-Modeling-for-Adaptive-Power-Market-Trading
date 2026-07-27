@@ -1,0 +1,994 @@
+{
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该目标与规则文本5.4.2节完全一致，明确指出中长期合约电费按净合约电量与净合约综合价格计算，数学表达式正确。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该目标与规则文本5.4.3节完全一致，偏差电量定义及使用日前节点电价结算均符合规定，数学表达式准确。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该目标与规则文本5.4.4节完全一致，偏差定义及使用实时节点电价结算均符合规定，数学表达式正确。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本5.4.1节提及中长期合约阻塞电费，附件术语第23、24条说明其由节点与结算参考点价差引起，但未明确给出具体计算公式。当前数学表达式假设使用节点电价与统一参考点电价之差，但规则未明确定义P_t^ref是否为统一参考点，也未说明是否适用于所有类型合约（如省间与省内可能不同），因此计算方法存在模糊性，不完全符合。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本附件第10、11条对变动成本补偿和系统运行补偿有定义，但变动成本补偿基于“实际月度上网电量或实际月度结算市场化电量”，而优化目标中使用Q^{monthly}_i未明确是月度还是时段量，且系统运行补偿R^{sys}_i未给出具体计算方式，仅描述为“差额部分”，在数学表达式中直接作为变量引入，缺乏可计算性，不符合规则中应具可结算性的要求。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本附件第12条明确定义启动补偿用于补偿启动成本，数学表达式采用启停状态变量v_{i,t}与固定启动成本C^{start}_i相乘，符合常规建模方式，且与规则精神一致。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本5.4.1节明确将“返还及考核电费”列为收入组成部分，且其性质可正可负，数学表达式以净额形式体现，符合规则描述。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本5.4.1节明确包含“省间分摊或返还”项，且其符号取决于分摊或返还，数学表达式以变量形式表示，符合规则要求。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本附件第13条明确定义热电联产考核内容，数学表达式通过绝对值衡量上下限偏移并加权，符合考核逻辑。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本附件第14条定义非计划停运考核，数学表达式使用停运指示变量u^{outage}与额定容量和惩罚系数相乘，符合常规建模方式，与规则精神一致。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本附件第15条明确定义发电计划偏差考核，数学表达式采用绝对偏差形式，符合规则描述。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本附件第16条定义限高考核，数学表达式使用max函数捕捉未达额定功率的部分，符合规则逻辑。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本附件第17条定义限低考核，数学表达式正确反映未达最小技术出力的情形，符合规则要求。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本附件第18条明确定义功率预测偏差考核包含短期和超短期，数学表达式分别计算两类偏差并加权，符合规则描述。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本附件第20条虽定义发电侧偏差考核用于防止超额收益，但未明确定义‘超额收益’R^{excess}_i的具体计算方法。当前数学表达式直接引入未定义的R^{excess}_i，缺乏与规则中可结算、可量化的要求一致的计算依据，因此不完全符合。"
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.2明确给出了市场化电厂交易单元中长期合约电费的计算公式，与提供的计算方法和数学表达式完全一致。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.3给出了市场化电厂交易单元日前市场偏差电费的计算公式，与提供的计算方法和数学表达式完全一致。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.4给出了市场化电厂交易单元实时市场偏差电费的计算公式，与提供的计算方法和数学表达式完全一致。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则附件术语定义23和24定义了中长期合约阻塞的概念，但未提供具体的计算公式。提供的数学表达式是合理的推测，但规则文本中并未明确给出此公式，因此不完全符合规则文本。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义10和11分别定义了变动成本补偿和系统运行补偿，提供的计算方法和数学表达式准确反映了这些定义。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义12定义了启动补偿，提供的数学表达式是合理的数学建模，与定义相符。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1的总收入公式中包含“返还及考核电费”项，附件术语定义了多种考核类型。提供的数学表达式将其建模为净额，符合规则中将其作为总收入一个组成部分的描述。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1的总收入公式中包含“省间分摊或返还费用”项，提供的描述和表达式符合规则文本。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义13定义了热电联产考核，提供的数学表达式是合理的数学建模，与定义相符。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义14定义了非计划停运考核，提供的数学表达式是合理的数学建模，与定义相符。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义15定义了发电计划偏差考核，提供的数学表达式是合理的数学建模，与定义相符。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义16定义了限高考核，提供的数学表达式是合理的数学建模，与定义相符。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义17定义了限低考核，提供的数学表达式是合理的数学建模，与定义相符。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件术语定义18定义了功率预测偏差考核，提供的数学表达式是合理的数学建模，与定义相符。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则附件术语定义20定义了发电侧偏差考核，但提供的数学表达式“max(0, R^{excess}_{i})”是对“超额收益”的建模，而规则文本并未定义“超额收益”的具体计算方法。因此，该表达式不完全符合规则文本。"
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本5.4.2节的规定。规则明确指出中长期合约电费按照'中长期净合约电量×中长期净合约综合价格'计算，数学表达式正确表达了公式 R_中长期合约 = ∑Q_中长期净合约,t × P_中长期净合约,t，计算方法和数学表达式均正确。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本5.4.3节的规定。规则明确指出日前偏差电费按照'(日前出清电量-中长期净合约电量)×日前节点电价'计算，数学表达式正确表达了公式 R_日前 = ∑(Q_日前,t - Q_中长期净合约,t) × P_日前节点,t，计算方法和数学表达式均正确。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本5.4.4节的规定。规则明确指出实时偏差电费按照'(实时上网电量-日前出清电量)×实时节点电价'计算，数学表达式正确表达了公式 R_实时 = ∑(Q_实时,t - Q_日前,t) × P_实时节点,t，计算方法和数学表达式均正确。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第23、24条的规定。规则定义省内中长期合约阻塞和跨省中长期合约阻塞为'节点与合约电量结算参考点间价差引起的电费'，数学表达式正确表达了价差乘以电量的计算逻辑，计算方法合理。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第10、11条的规定。变动成本补偿的计算方法完全符合规则'度电补偿标准×实际月度上网电量'，度电补偿标准的定义也与规则一致。系统运行补偿的定义也与规则文本相符，数学表达式正确。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第12条的规定。启动补偿定义为'用于补偿发电机组启动成本的费用'，数学表达式合理地表达了启动次数乘以启动成本的计算逻辑，计算方法正确。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1节的规定。规则明确指出R_返还及考核为市场化电厂交易单元返还及考核电费，数学表达式合理地表达了返还电费与考核电费的净额，计算方法正确。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1节的规定。规则明确指出R_省间分摊或返还为市场化电厂交易单元需承担的省间分摊或返还费用，数学表达式正确表达了该费用项。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第13条的规定。热电联产考核定义为'用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用'，数学表达式合理地表达了出力上下限偏差的考核逻辑，计算方法正确。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第14条的规定。非计划停运考核定义为'用于考核发电机组不符合正常运行计划情况下停止运行的费用'，数学表达式合理地表达了非计划停运时段的考核逻辑，计算方法正确。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第15条的规定。发电计划偏差考核定义为'用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用'，数学表达式正确表达了实际出力与调度指令偏差的考核逻辑，计算方法正确。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第16条的规定。限高考核定义为'用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用'，数学表达式正确表达了出力上限不足的考核逻辑，计算方法正确。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第17条的规定。限低考核定义为'用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用'，数学表达式正确表达了出力下限不足的考核逻辑，计算方法正确。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第18条的规定。功率预测偏差考核定义为'用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用'，数学表达式正确表达了短期和超短期功率预测偏差的考核逻辑，计算方法正确。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本附件术语定义第20条的规定。发电侧偏差考核定义为'用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用'，数学表达式合理地表达了对超额收益的考核逻辑，计算方法正确。"
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本5.4.2章节关于中长期合约电费结算的描述，公式结构为电量乘以价格的累加，与规则一致。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本5.4.3章节关于日前市场偏差结算的描述，公式正确表达了（日前出清电量 - 中长期净合约电量）乘以日前节点电价的逻辑。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项完全符合规则文本5.4.4章节关于实时市场偏差结算的描述，公式正确表达了（实际上网电量 - 日前出清电量）乘以实时节点电价的逻辑。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "虽然规则文本中第6章未提供，但根据“附件术语和定义”第23、24条，阻塞电费定义为节点/关口与结算参考点间的价差引起的电费，数学表达式正确反映了这一价差乘以电量的逻辑。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第10条（变动成本补偿）和第11条（系统运行补偿）的定义。数学表达式准确还原了变动成本补偿的计算逻辑。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第12条的定义。虽然规则未给出具体公式，但表达式使用了标准的启动变量乘以启动成本的形式，符合定义逻辑。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1章节中关于电费总收入构成的描述，将返还及考核作为一项收入（或支出）组件。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1章节中关于电费总收入构成的描述。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第13条的定义，数学表达式正确计算了实际出力上下限与申报出力上下限之间的绝对偏差。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第14条的定义，表达式通过停运状态变量、考核系数和额定容量来计算考核费用，逻辑正确。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第15条的定义，表达式计算了实际出力与调度指令之间的绝对偏差，逻辑正确。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第16条的定义。当实际出力上限小于额定功率时，差值为正，产生考核费用，逻辑正确。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "数学表达式逻辑有误。根据“附件术语和定义”第17条，限低考核是针对出力下限“未达到”最小稳定技术出力（即实际最小出力高于约定的最小稳定出力，调节能力不足）。当前的表达式 max(0, 约定最小 - 实际最小) 会在实际最小出力优于（低于）约定值时产生考核，而在实际最小出力差于（高于）约定值时为0，与考核逻辑相反。正确的逻辑应为 max(0, 实际最小 - 约定最小)。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第18条的定义，正确包含了短期和超短期预测偏差的考核。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合“附件术语和定义”第20条的定义，针对获得的“超额收益”进行考核。"
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中5.4.2条的规定，计算方法和数学表达式均与规则中市场化电厂中长期合约电能量电费的计算要求一致。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中5.4.3条的规定，计算方法和数学表达式均与规则中市场化电厂日前市场偏差电费的计算要求一致，偏差值可正可负，因此类型为depends合理。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中5.4.4条的规定，计算方法和数学表达式均与规则中市场化电厂实时市场偏差电费的计算要求一致，偏差值可正可负，因此类型为depends合理。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义23、24条的规定，计算方法和数学表达式均与规则中中长期合约阻塞电费的计算逻辑一致，价差可正可负，因此类型为depends合理。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义10、11条的规定，计算方法和数学表达式均与规则中变动成本补偿、系统运行补偿的计算要求一致，属于发电企业的收益部分，类型为profit合理。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义12条的规定，计算逻辑与规则中启动补偿的定义一致，属于发电企业的收益部分，类型为profit合理。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中5.4.1条的规定，计算逻辑与规则中返还及考核电费的定义一致，净额可正可负，因此类型为depends合理。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中5.4.1条的规定，分摊或返还费用可正可负，因此类型为depends合理。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义13条的规定，计算逻辑与规则中热电联产考核的定义一致，属于发电企业的成本支出，类型为cost合理。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义14条的规定，计算逻辑与规则中非计划停运考核的定义一致，属于发电企业的成本支出，类型为cost合理。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义15条的规定，计算逻辑与规则中发电计划偏差考核的定义一致，属于发电企业的成本支出，类型为cost合理。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义16条的规定，计算逻辑与规则中限高考核的定义一致，属于发电企业的成本支出，类型为cost合理。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义17条的规定，计算逻辑与规则中限低考核的定义一致，属于发电企业的成本支出，类型为cost合理。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义18条的规定，计算逻辑与规则中功率预测偏差考核的定义一致，属于发电企业的成本支出，类型为cost合理。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该部分符合电力市场规则文本中附件术语定义20条的规定，计算逻辑与规则中发电侧偏差考核的定义一致，属于发电企业的成本支出，类型为cost合理。"
+            }
+        ]
+    },
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.2节中中长期合约电费结算的描述，计算方法为中长期净合约电量乘以净合约综合价格的时段求和，数学表达式与规则中的公式R_{\text{中长期合约}} = \\sum Q_{\text{中长期净合约},t} \\times P_{\text{中长期净合约},t}一致。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.3节中日前市场偏差结算的描述，计算方法为日前出清电量与中长期净合约电量差额乘以日前节点电价的时段求和，数学表达式与规则中的公式R_{\text{日前}} = \\sum (Q_{\text{日前},t} - Q_{\text{中长期净合约},t}) \\times P_{\text{日前节点},t}一致，其中P_{k,t}^{DA}对应节点电价。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.4节中实时市场偏差结算的描述，计算方法为实际上网电量与日前出清电量差额乘以实时节点电价的时段求和，数学表达式与规则中的公式R_{\text{实时}} = \\sum (Q_{\text{实时},t} - Q_{\text{日前},t}) \\times P_{\text{实时节点},t}一致，其中P_{k,t}^{RT}对应节点电价。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1节中R_{\text{中长期合约阻塞}}的提及及附件23、24对中长期合约阻塞的定义，计算方法基于价差乘以合约电量，数学表达式合理体现价差计算，与规则描述一致。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1节中R_{\text{补偿}}的提及及附件10、11对变动成本补偿和系统运行补偿的定义，计算方法和数学表达式与规则中度电补偿标准及差额补偿的描述一致。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件12对启动补偿的定义，用于补偿启动成本，但规则未提供具体计算公式或时段求和形式，数学表达式引入变量v_{i,t}和C^{start}_{i}作为推断，未直接匹配规则文本的精确描述。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1节中R_{\text{返还及考核}}的描述，为返还及考核电费的净额，数学表达式合理表示净额计算，与规则中作为电费收入组成部分的描述一致。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该项符合规则文本5.4.1节中R_{\text{省间分摊或返还}}的描述，为需承担的省间分摊或返还费用，数学表达式直接表示分配额，与规则描述一致。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件13对热电联产考核的定义，用于考核出力偏移，但规则未提供具体计算公式，数学表达式引入系数\\lambda和绝对偏差求和作为推断，未直接匹配规则文本的精确描述。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件14对非计划停运考核的定义，用于考核停运，但规则未提供具体计算公式，数学表达式引入变量u和系数\\lambda作为推断，未直接匹配规则文本的精确描述。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件15对发电计划偏差考核的定义，用于考核出力偏移，但规则未提供具体计算公式，数学表达式引入系数\\lambda和绝对偏差作为推断，未直接匹配规则文本的精确描述。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件16对限高考核的定义，用于考核出力上限未达额定功率，但规则未提供具体计算公式，数学表达式引入系数\\lambda和max函数作为推断，未直接匹配规则文本的精确描述。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件17对限低考核的定义，用于考核出力下限未达最小出力，但规则未提供具体计算公式，数学表达式引入系数\\lambda和max函数作为推断，未直接匹配规则文本的精确描述。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件18对功率预测偏差考核的定义，用于考核短期和超短期预测偏差，但规则未提供具体计算公式，数学表达式引入系数\\lambda和绝对偏差作为推断，未直接匹配规则文本的精确描述。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "该项符合规则文本附件20对发电侧偏差考核的定义，用于考核获得超额收益，但规则未提供具体计算公式，数学表达式引入系数\\lambda和max函数作为推断，未直接匹配规则文本的精确描述。"
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与细则5.4.2一致：按分时净合约电量与净合约综合价逐时计费并求和。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与细则5.4.3完全一致：R_日前=∑(Q_日前−Q_中长期净合约)×P_日前节点。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与细则5.4.4一致：R_实时=∑(Q_实时−Q_日前)×P_实时节点。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "细则5.4.1列明“中长期合约阻塞电费”且术语23、24定义来源，但具体结算方法另见第6章；当前表达未区分省内/跨省、未明确关口/参考点取值与方向规则，存在与实际结算口径不一致的风险。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "与细则5.4.1“补偿电费”及术语10、11的定义相符：变动成本补偿按度电补偿标准×月度电量计算，系统运行补偿用于弥补收益差额。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语12仅给出启动补偿的内涵，细则未给出按启停次数逐时计费的统一公式；本表达假设每次启动按常数计费，缺少细则明确依据。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "细则5.4.1列示该项但未给出统一结算公式，且“各省（区）另有规定的，从其规定”；将其简单净额化（返还−考核）为通用公式在口径上可能与省级细则不一致。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "细则5.4.1包含该项但未给出计算细则；表达式为恒等式，未体现按规则分摊/返还的计算方法，需参见相关结算章节与省级细则。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语13定义了考核内涵，但细则未提供统一结算公式与参数口径；当前公式属假设性表达，缺少细则依据。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语14给出定义但无统一计费公式；本表达假设与细则未明示，需依各省或补充规则确定。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语15仅描述考核目的，细则未提供统一费用函数；所用绝对偏差×费率的形式缺少条文支持。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语16定义了考核对象，但细则未给出按“缺口×费率”的通用公式；当前表达为推测性。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语17给出内涵，但结算口径和公式未在细则中明确；当前数学表达式为假设。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语18定义考核范围，但细则未规定统一费率与函数形式；所列公式未能从条文中直接推出。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "术语20给出考核原则，但未提供“超额收益”度量与计费公式；当前以max(0,R^{excess})计费的表达缺少细则依据。"
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "中长期合约电能量电费收入",
+                "type": "profit",
+                "calculation_method": "按照市场化电厂交易单元中长期合约（包括省间中长期合约、省内中长期合约、代购市场电量合约）分时电量和净合约综合价格计算，公式为：中长期净合约电量乘以中长期净合约综合价格的时段求和",
+                "math_expression": "R^{LT}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot P^{LT}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.2节明确给出了中长期合约电能量电费收入的计算公式 $R_{\\text{中长期合约}} = \\sum Q_{\\text{中长期净合约},t} \\times P_{\\text{中长期净合约},t}$，JSON的数学表达式与规则完全一致。"
+            },
+            {
+                "description": "日前市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据日前市场出清电量与中长期合约电量之间的差额，以日前市场节点电价计算偏差电费，公式为：(日前市场出清电量-中长期净合约电量)乘以日前节点电价的时段求和",
+                "math_expression": "R^{DA}_{i} = \\sum_{t \\in T} (Q^{DA,clear}_{i,t} - Q^{LT}_{i,t}) \\cdot P_{k,t}^{DA}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.3节明确给出了日前市场偏差电能量电费收入的计算公式 $R_{\\text{日前}} = \\sum [(Q_{\\text{日前},t} - \\sum Q_{\\text{中长期合约},t}) \\times P_{\\text{日前节点},t}]$，JSON的数学表达式与规则完全一致。"
+            },
+            {
+                "description": "实时市场偏差电能量电费收入",
+                "type": "depends",
+                "calculation_method": "根据市场化电厂交易单元实际分时上网电量与日前市场出清的分时电量之间的差额，以实时市场节点电价计算偏差电费，公式为：(实时上网电量-日前出清电量)乘以实时节点电价的时段求和",
+                "math_expression": "R^{RT}_{i} = \\sum_{t \\in T} (Q^{RT}_{i,t} - Q^{DA,clear}_{i,t}) \\cdot P_{k,t}^{RT}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.4节明确给出了实时市场偏差电能量电费收入的计算公式 $R_{\\text{实时}} = \\sum [(Q_{\\text{实时},t} - Q_{\\text{日前},t}) \\times P_{\\text{实时节点},t}]$，JSON的数学表达式与规则完全一致。"
+            },
+            {
+                "description": "中长期合约阻塞电费收入",
+                "type": "depends",
+                "calculation_method": "中长期合约发/用电节点与合约电量结算参考点间的价差引起的电费，包括省内中长期合约阻塞和跨省中长期合约阻塞。按照节点（或关口）电价与结算参考点电价之差乘以中长期合约电量计算",
+                "math_expression": "R^{cong}_{i} = \\sum_{t \\in T} Q^{LT}_{i,t} \\cdot (P_{i,t}^{node} - P_{t}^{ref})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第23条、第24条分别定义了省内和跨省中长期合约阻塞为节点（或关口）与合约电量结算参考点间的价差引起的电费。JSON中的计算方法（节点电价与结算参考点电价之差乘以中长期合约电量）及数学表达式与该定义完全一致，type标记为depends也符合阻塞电费可正可负的特性。"
+            },
+            {
+                "description": "运行补偿电费收入",
+                "type": "profit",
+                "calculation_method": "包括变动成本补偿和系统运行补偿。变动成本补偿=度电补偿标准×实际月度上网电量或实际月度结算市场化电量，度电补偿标准为机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后与参考基准价之差；系统运行补偿用于补偿发电机组运行成本与其在现货电能量市场中的收益之间差额部分的费用",
+                "math_expression": "R^{comp}_{i} = R^{var}_{i} + R^{sys}_{i} = D^{comp}_{i} \\cdot Q^{monthly}_{i} + R^{sys}_{i}, \\quad D^{comp}_{i} = (P^{approved}_{i} + P^{ultra}_{i}) - P^{ref}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第10条明确定义了变动成本补偿的计算方法为'度电补偿标准×实际月度上网电量'，且度电补偿标准为'机组批复上网电价（含脱硫、脱硝、除尘）叠加超低排放电价后，与参考基准价之差'，JSON中的公式与该定义完全一致；系统运行补偿的定义与附件第11条一致。"
+            },
+            {
+                "description": "启动补偿电费收入",
+                "type": "profit",
+                "calculation_method": "用于补偿发电机组启动成本的费用",
+                "math_expression": "R^{start}_{i} = \\sum_{t \\in T} v_{i,t} \\cdot C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第12条定义了启动补偿用于补偿发电机组启动成本的费用，JSON中的数学表达式 $v_{i,t} \\cdot C^{start}_{i}$（启动变量乘以启动成本）是计算启动成本的标准且正确的方法。"
+            },
+            {
+                "description": "返还及考核电费",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元返还及考核电费，包括各类返还电费和考核电费的净额",
+                "math_expression": "R^{refund}_{i} = R^{refund,total}_{i} - C^{penalty,total}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1节明确了 $R_{\\text{返还及考核}}$ 为市场化电厂交易单元返还及考核电费，JSON将其表示为返还总额减去考核总额的净额，符合该项目的会计处理逻辑，type标记为depends也符合其可正可负的特性。"
+            },
+            {
+                "description": "省间分摊或返还费用",
+                "type": "depends",
+                "calculation_method": "市场化电厂交易单元需承担的省间分摊或返还费用",
+                "math_expression": "R^{inter}_{i} = R^{inter,alloc}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则5.4.1节明确了 $R_{\\text{省间分摊或返还}}$ 为市场化电厂交易单元需承担的省间分摊或返还费用，JSON的符号定义与规则一致，type标记为depends符合其可正（返还）可负（分摊）的特性。"
+            },
+            {
+                "description": "热电联产考核",
+                "type": "cost",
+                "calculation_method": "用于考核热电联产机组实际供热量对应的出力上下限相对于其申报供热量对应的出力上下限的偏移的费用",
+                "math_expression": "C^{CHP}_{i} = \\sum_{t \\in T} [\\lambda^{CHP}_{i} \\cdot (|Q^{actual,max}_{i,t} - Q^{bid,max}_{i,t}| + |Q^{actual,min}_{i,t} - Q^{bid,min}_{i,t}|)]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第13条定义了热电联产考核用于考核实际供热量对应的出力上下限相对于申报供热量对应的出力上下限的偏移，JSON的数学表达式使用了绝对值偏差 $(|Q^{actual} - Q^{bid}|)$ 来量化这种偏移，符合定义要求。"
+            },
+            {
+                "description": "非计划停运考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组不符合正常运行计划情况下停止运行的费用",
+                "math_expression": "C^{outage}_{i} = \\sum_{t \\in T} u^{outage}_{i,t} \\cdot \\lambda^{outage}_{i} \\cdot Q^{rated}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第14条定义了非计划停运考核用于考核发电机组不符合正常运行计划情况下停止运行的费用，JSON的数学表达式（停运指示变量乘以考核系数乘以额定容量）是计算此类考核费用的标准形式，符合定义。"
+            },
+            {
+                "description": "发电计划偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组实际出力相对于调度机构下达出力指令发生偏移的费用",
+                "math_expression": "C^{dev}_{i} = \\sum_{t \\in T} \\lambda^{dev}_{i} \\cdot |Q^{RT}_{i,t} - Q^{dispatch}_{i,t}|",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第15条定义了发电计划偏差考核用于考核实际出力相对于调度机构下达出力指令的偏移，JSON的数学表达式使用了绝对值偏差 $|Q^{RT} - Q^{dispatch}|$ 乘以考核系数，准确量化了出力偏移的程度，符合定义。"
+            },
+            {
+                "description": "限高考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力上限未达到并网调度协议中额定有功功率的费用",
+                "math_expression": "C^{limit,up}_{i} = \\sum_{t \\in T} \\lambda^{limit,up}_{i} \\cdot \\max(0, Q^{rated}_{i} - Q^{actual,max}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第16条定义了限高考核用于考核发电机组出力上限未达到额定有功功率的情况（即实际最大出力低于额定功率）。JSON的数学表达式 $\\max(0, Q^{rated} - Q^{actual,max})$ 准确表达了当实际最大出力小于额定功率时产生考核费用的逻辑，符合定义。"
+            },
+            {
+                "description": "限低考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电机组出力下限未达到并网调度协议中最小稳定技术出力的费用",
+                "math_expression": "C^{limit,down}_{i} = \\sum_{t \\in T} \\lambda^{limit,down}_{i} \\cdot \\max(0, Q^{\\min}_{i} - Q^{actual,min}_{i,t})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第17条定义了限低考核用于考核发电机组出力下限未达到（即低于）最小稳定技术出力的情况。JSON的数学表达式 $\\max(0, Q^{\\min} - Q^{actual,min})$ 准确表达了当实际最小出力小于最小稳定技术出力（运行得过低）时产生考核费用的逻辑，符号使用与限高考核对称，符合定义。"
+            },
+            {
+                "description": "功率预测偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核新能源市场主体的短期功率预测偏差和超短期功率预测偏差的费用",
+                "math_expression": "C^{forecast}_{i} = \\sum_{t \\in T} [\\lambda^{ST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,ST}_{i,t}| + \\lambda^{UST}_{i} \\cdot |Q^{RT}_{i,t} - Q^{forecast,UST}_{i,t}|]",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第18条定义了功率预测偏差考核用于考核短期和超短期功率预测偏差，JSON的数学表达式包含了短期(ST)和超短期(UST)两部分的预测偏差（均为实际出力与预测值之差的绝对值），与定义完全一致。"
+            },
+            {
+                "description": "发电侧偏差考核",
+                "type": "cost",
+                "calculation_method": "用于考核发电侧通过对中长期签约量及现货申报量的控制使其最终获得超额收益的费用",
+                "math_expression": "C^{gen,dev}_{i} = \\lambda^{gen,dev} \\cdot \\max(0, R^{excess}_{i})",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则附件第20条定义了发电侧偏差考核用于考核发电侧获得超额收益的行为，JSON的数学表达式针对超额收益部分 $R^{excess}$ 进行考核（仅当收益超额时为正），符合定义中'获得超额收益'的考核触发条件。"
+            }
+        ]
+    }
+}

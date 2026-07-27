@@ -1,0 +1,31 @@
+{
+    "optimization_objective": [
+        {
+            "description": "调频市场中标收益（调频里程收益）",
+            "type": "profit",
+            "calculation_method": "该时段内调频资源实际调节深度DR × 该时段性能指标折算值K结算 × 该时段调频市场结算价格（即申报价格）。其中调节深度DR为该时段内所有AGC动作调节深度之和（单位MW），结算价格为各调频服务供应商按自身申报价格结算（非边际价格出清）。性能指标折算值K结算根据当日各时段最大实际性能系数归一化至2后折算，当折算比例λ>考核系数α（暂定0.5）时，按结算考核系数β（暂定0.8）打折结算。",
+            "math_expression": "\\max \\sum_{i \\in I} \\sum_{t \\in T} R_{i,t}, \\quad \\text{其中} \\quad R_{i,t} = u_{i,t} \\cdot D^R_{i,t} \\cdot K^{settle}_{i,t} \\cdot P^{bid}_{i,t}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "调频市场供不应求时对未申报调频资源的补偿收益",
+            "type": "profit",
+            "calculation_method": "当调频市场供不应求或运行日调频容量不足时，调度机构对该时段内未申报的调频资源（非处于调频试验期间）按其对应时段历史调频性能指标排序依次调用，补偿费用按申报价格上限计算，以调节深度乘以价格上限得到补偿收益。机组调频试验期间不获得调频补偿费用。",
+            "math_expression": "R^{comp}_{i,t} = (1 - s_{i,t}) \\cdot (1 - \\delta^{test}_{i,t}) \\cdot D^R_{i,t} \\cdot C^{\\max}_t, \\quad \\text{当} \\sum_{j} P^R_j < P^{demand}_t \\text{ 且 } s_{i,t}=0, \\delta^{test}_{i,t}=0",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "辅助服务费用分摊支出",
+            "type": "cost",
+            "calculation_method": "发电侧未参与现货电能量市场交易的经营主体，按月度上网电量比例分摊调频市场月度总费用中发电侧应承担部分。调频市场月度总费用=当月每天调频市场收益之和，优先由外送电量承担后，剩余费用按发电侧未参与电能量市场总上网电量与用户侧总用电量比例分摊至发电侧和用户侧，发电侧部分再按各主体月度上网电量比例分摊。",
+            "math_expression": "C^{share}_i = \\frac{Q^{month}_i}{Q^{gen,total}} \\cdot \\rho^{gen} \\cdot (C^{month,total} - C^{export}), \\quad \\text{其中} \\quad C^{month,total} = \\sum_{d \\in D} \\sum_{t \\in T} \\sum_{i \\in I} R_{i,t,d}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "性能不达标或违规导致的调频收益取消损失",
+            "type": "cost",
+            "calculation_method": "根据不同违规情形分别取消对应收益：(1) vio1：运行日实时发现不跟踪AGC指令、性能指标不合格或不满足基本调峰能力，取消当日全部调频中标收益及相关补偿；(2) vio2：事后筛查不满足要求，取消当日调频里程收益；(3) vio3：性能抽查不达标（性能指标不达标或可调节范围偏差超10%），且未触发vio1，取消当日调频中标收益；(4) trial：调频试验或性能测试期间，同时取消补偿费用和当日调频辅助服务市场收益。各情形互斥优先级为vio1>vio3，vio2与其他情形独立叠加。",
+            "math_expression": "C^{penalty}_{i,d} = \\mathbb{1}[\\text{vio1}_{i,d}] \\cdot \\left(\\sum_{t \\in T} R_{i,t,d} + B_{i,d}\\right) + \\mathbb{1}[\\text{vio2}_{i,d}] \\cdot \\sum_{t \\in T} M_{i,t,d} + \\mathbb{1}[\\text{vio3}_{i,d} \\wedge \\neg\\text{vio1}_{i,d}] \\cdot \\sum_{t \\in T} R_{i,t,d} + \\mathbb{1}[\\text{trial}_{i,d}] \\cdot \\left(B_{i,d} + \\sum_{t \\in T} R_{i,t,d}\\right) \\\\ \\text{其中：} \\\\ \\text{vio1}_{i,d}: \\text{运行日实时发现不跟踪AGC指令，或调频性能指标不合格，或不满足基本调峰能力要求（规则3.10）} \\\\ \\text{vio2}_{i,d}: \\text{事后调频机组性能筛查不满足要求（规则3.10）} \\\\ \\text{vio3}_{i,d}: \\text{被抽查性能不达标，即调频性能指标不达标，或} \\frac{|P^{R,actual}_{i} - P^{R}_{i}|}{P^{R}_{i}} > 10\\%\\text{（规则3.11）} \\\\ R_{i,t,d}: \\text{调频资源}i\\text{第}d\\text{日第}t\\text{时段的调频中标收益} \\\\ M_{i,t,d}: \\text{调频资源}i\\text{第}d\\text{日第}t\\text{时段的调频里程收益（区别于中标收益，对应规则3.10事后筛查条款）} \\\\ B_{i,d}: \\text{调频资源}i\\text{第}d\\text{日的相关补偿收益（含供不应求时按价格上限计算的补偿费用，规则4.1.2）} \\\\ \\text{trial}_{i,d}: \\text{调频试验或性能测试期间，同时取消补偿费用}B_{i,d}\\text{及当日调频辅助服务市场收益}\\sum_t R_{i,t,d}\\text{（规则4.1.2与规则3.11）}"
+        }
+    ]
+}

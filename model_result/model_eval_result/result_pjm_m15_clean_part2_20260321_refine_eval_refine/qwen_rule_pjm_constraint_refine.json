@@ -1,0 +1,89 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "Wind, solar, battery, and flywheel units have zero no-load costs. Solar, battery, and flywheel units have zero start-up fuel-related costs. Wind units have non-zero start-up costs equal to station service cost. Heat rates are not applicable for wind and solar units; batteries and flywheels use an efficiency factor instead of a heat rate, so heat rate should not be set to zero for any of these unit types.",
+            "type": "equality",
+            "math_expression": "C^{nl}_u = 0, \\quad \\forall u \\in U : ut_u \\in \\{\\text{wind}, \\text{solar}, \\text{battery}, \\text{flywheel}\\}; \\quad C^{start\\_fuel}_u = 0, \\quad \\forall u \\in U : ut_u \\in \\{\\text{solar}, \\text{battery}, \\text{flywheel}\\}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Performance factors for wind, solar, battery, and flywheel units are fixed at 1.0",
+            "type": "equality",
+            "math_expression": "\\phi_u = 1.0, \\quad \\forall u \\in U : ut_u \\in \\{\\text{wind}, \\text{solar}, \\text{battery}, \\text{flywheel}\\}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Start-up cost for wind units equals station service cost; for solar, battery, and flywheel, it is zero",
+            "type": "equality",
+            "math_expression": "C^{start}_u = \\begin{cases} C^{station}_u & \\text{if } ut_u = \\text{wind} \\\\ 0 & \\text{if } ut_u \\in \\{\\text{solar}, \\text{battery}, \\text{flywheel}\\} \\end{cases}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Maintenance cost for wind units is calculated as rolling 12-month historic maintenance cost divided by MWh over the same period",
+            "type": "equality",
+            "math_expression": "C^{maint}_u = \\frac{\\sum_{\\tau \\in \\text{last 12 months}} C^{hist\\_maint}_{u,\\tau}}{\\sum_{\\tau \\in \\text{last 12 months}} Q_{u,\\tau}}, \\quad \\forall u \\in U : ut_u = \\text{wind}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Synchronized reserve cost for batteries and flywheels is capped at the expected penalty value for nonperformance, as posted by PJM",
+            "type": "inequality",
+            "math_expression": "C^{res}_u \\leq \\text{Penalty}^{PJM}_u, \\quad \\forall u \\in U : ut_u \\in \\{\\text{battery}, \\text{flywheel}\\}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Energy Storage Unit Losses for batteries and flywheels providing regulation service must equal the average, over the unit's last 168 hourly periods with accepted regulation offers, of the ratio of (real-time bus LMP multiplied by net energy consumed while regulating) to the regulation offer.",
+            "type": "equality",
+            "math_expression": "\\text{EnergyStorageUnitLosses}_{u} = \\frac{1}{168} \\sum_{\\tau \\in \\mathcal{T}_u^{168}} \\frac{\\text{LMP}_{k(u),\\tau} \\cdot E^{\\text{net}}_{u,\\tau}}{R^{\\text{offer}}_{u,\\tau}}, \\quad \\forall u \\in U : \\text{unitType}_u \\in \\{\\text{battery}, \\text{flywheel}\\}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Opportunity cost adder, if included, must not exceed the computed maximum value from the approved methodology (IMM Calculator or Manual 12 methods) and must be non-negative",
+            "type": "inequality",
+            "math_expression": "0 \\leq \\lambda^{opp}_{u,t} \\leq \\lambda^{opp, \\max}_{u,t}",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Units subject to environmental or operational limits must have opportunity cost calculated only if up-to-date emissions, run-hours, or start data are provided",
+            "type": "equality",
+            "math_expression": "\\lambda^{opp}_{u,t} = \\begin{cases} \\text{computed value} & \\text{if data available} \\\\ 0 & \\text{otherwise} \\end{cases}",
+            "evaluation_label": "Consistent"
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "Dispatched energy output must be non-negative and cannot exceed the unit's maximum capacity when online",
+            "type": "inequality",
+            "math_expression": "0 \\leq Q_{u,t} \\leq Q^{\\max}_u \\cdot u_{u,t}, \\quad \\forall u \\in U, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Binary commitment, start-up, and shut-down variables must satisfy logical unit commitment constraints (e.g., SU_t - SD_t = ON_t - ON_{t-1})",
+            "type": "equality",
+            "math_expression": "v_{u,t} - w_{u,t} = u_{u,t} - u_{u,t-1}, \\quad \\forall u \\in U, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "For units with minimum run time, once started, they must remain online for at least the minimum duration",
+            "type": "inequality",
+            "math_expression": "u_{u,t} \\geq \\sum_{\\tau = t - T^{up}_u + 1}^{t} v_{u,\\tau}, \\quad \\forall u \\in U, t \\in T",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "The provided electricity market rule text does not contain any explicit or implicit reference to ramp rate constraints (i.e., limits on the change in output between consecutive time periods) for any generation resource type, including wind, solar, batteries, flywheels, or conventional units. Although Section 12.7.7 lists required operating parameters such as economic minimum/maximum, minimum downtime, and start limits, ramp rates are not included. Therefore, no ramp-related constraint is supported by the rule text.",
+            "type": "inequality",
+            "math_expression": ""
+        },
+        {
+            "description": "Total run hours over the compliance period must not exceed environmental or operational limits if such constraints are binding",
+            "type": "inequality",
+            "math_expression": "\\sum_{t \\in \\text{compliance period}} u_{u,t} \\leq H^{\\max}_u",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Cost-based offer including opportunity cost adder must be less than or equal to the computed total cost (variable cost + start-up cost prorated + opportunity cost)",
+            "type": "inequality",
+            "math_expression": "P^{bid}_{u,t} \\leq \\left( P^{fuel}_{u,t} \\cdot HR_u + \\sum_e ER_{u,e} \\cdot AP_{e,t} + C^{VOM}_u + \\lambda^{opp}_{u,t} \\right) + \\frac{C^{start}_u}{\\Delta t \\cdot Q^{\\max}_u}",
+            "evaluation_label": "Consistent"
+        }
+    ]
+}

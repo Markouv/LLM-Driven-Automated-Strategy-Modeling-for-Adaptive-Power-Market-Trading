@@ -1,0 +1,1154 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确调频服务供应商按交易时段申报价格（元/兆瓦），申报价格范围按时段分别为5-15或10-15元/兆瓦，数学表达式符合申报价格的定义。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5和3.6中通过排序价格确定中标优先次序，存在明确的中标/未中标状态，0-1变量用于建模中标状态符合规则逻辑。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.1、3.5.1和3.6.1明确定义各时段调频市场需求RdemandP（MW），暂定为直调发电需求最大值的5%～15%，数学表达式与规则一致。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2中的报价范围表明确所有五个时段的申报价格上限均为15元/兆瓦，表达式完全符合。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2报价范围表明确不同时段的下限分别为5元/兆瓦或10元/兆瓦，表达式准确反映了分时段取值规则。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5.2和3.6.2明确选取最近一个调用日（向前查询最多不超过15天）的调频性能各时段平均值数据，表达式与规则定义一致。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5.3和3.6.3明确归一化公式中minKp暂定为1，表达式完全符合。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5.3和3.6.3明确归一化公式中saturationKp暂定为6，表达式完全符合。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确性能指标考核系数α暂定为0.5，用于结算折算比例判断，表达式一致。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确性能指标结算考核系数β暂定为0.8，当折算比例大于α时按β结算，表达式中变量名虽有差异但数值和作用符合规则。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2中基本调峰能力以装机容量百分比计算，规则3.9中也涉及装机容量5%的保留容量，变量定义符合规则。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2明确规定了不同类型机组的基本调峰能力要求（35%或25%装机容量），且基本调峰能力不达标不得参与调频市场，变量定义符合。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确各调频资源的容量按照其现货市场申报的可调范围上、下限确定，表达式与规则一致。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.3、3.5.6和4.1.1中明确存在调频市场结算价格，按申报价格或边际原则结算，变量定义符合。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确调频市场月度总费用优先按照晋监能市场规〔2023〕3号由外送电量承担，变量定义与规则一致。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\\\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确剩余费用在省内按发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊，数学表达式精确匹配规则描述。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1中发电侧分摊依据月度上网电量比例，变量定义符合计量结算规则。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊，变量定义准确。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确调频收益基于实际调节深度DR（MW），表达式符合计量规则中对调节深度的定义。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5.2、4.1.1明确使用实际调频性能指标K进行收益折算和考核，变量定义与规则完全一致。"
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条明确规定各调频服务供应商按5个交易时段分别申报调频报价，申报价格单位为元/兆瓦，因此该变量作为各交易时段申报价格是符合规则的。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.3、3.5、3.6条均涉及各交易时段中标结果和中标调频资源集合，因此用0-1变量表示某资源某时段是否中标，符合市场出清结果表达需要。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.1、3.5、3.6条明确提出调频市场需求（MW）并给出各时段调频需求的确定方式，因此该需求参数设置符合规则。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条表格中5个时段报价范围上限均为15元/兆瓦，因此该参数与规则一致。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条报价范围表明确规定了不同交易时段的报价下限分别为5元/兆瓦或10元/兆瓦，因此该参数设置符合规则。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条和第3.6条明确规定历史调频性能指标选取最近一个调用日（向前查询最多不超过15天）的各时段平均值数据，因此该参数符合规则。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条和第3.6条规定归一化处理中的$Kp_{min}$暂定为1，因此该参数符合规则。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.5条和第3.6条规定归一化处理中的$saturationKp$暂定为6，因此该参数符合规则。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1条明确规定性能指标考核系数$\\alpha$目前暂定为0.5，因此该参数设置符合规则。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.1.1条明确规定性能指标结算考核系数记为$\\beta$，目前暂定为0.8。该项数值正确，但数学符号写为$\\alpha^{perf,settle}$，与规则中的符号定义不一致，易与$\\alpha$考核系数混淆，因此不完全符合。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2条、第3.9条均以装机容量作为基本调峰能力和调频预留容量的计算基础，因此该参数符合规则。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第2.1.2条明确规定了不同类型火电机组的最低基本调峰能力要求，因此设置该参数符合规则。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第3.2条明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，因此该参数符合规则。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第3.3条提到计算各交易时段调频市场结算价格，但第3.4、3.5、3.6条又明确中标调频服务供应商按照其申报价格结算，即采用按报价值结算而非统一市场出清价结算。该参数可以作为结果统计量存在，但若作为统一适用于全部中标主体的独立结算价格参数，则与规则不完全一致。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.2.1条明确规定调频市场费用优先由外送电量承担，因此设置该费用额度参数符合规则文本。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.2.1条明确规定剩余费用在省内按照发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊至发电侧和用户侧，因此该比例表达式符合规则。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则第4.2.1条发电侧分摊部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊，核心是“未参与现货电能量市场交易经营主体”的月度上网电量。该变量描述为调频资源对应月度总上网电量，范围偏宽，未限定适用于未参与现货电能量市场交易主体，也未体现豁免情形，因此不完全符合。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.2.1条明确指出发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊，因此该参数符合规则。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1条给出该时段内调节深度为各次调节深度之和，单位为MW，并用于计算调频收益，因此该变量符合规则。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则第4.1.1条明确规定结算时按5个时段分别对调频资源的实际性能指标进行折算，因此该变量作为各时段实际调频性能指标符合规则。"
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定各调频服务供应商按5个交易时段分别申报调频报价，申报价格单位为元/兆瓦，与该变量描述一致。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5第(6)步明确区分中标与未中标的调频资源，用0-1变量表示中标状态符合市场出清逻辑。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5第(1)步明确调频市场各时段的可调容量需求$P^{R}_{demand}$单位为MW，与该参数描述一致。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2中报价范围表格明确所有5个时段的报价上限均为15元/兆瓦，与该参数描述一致。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2报价范围表格明确凌晨、早高峰、后夜降负荷时段下限为5元/兆瓦，中午低谷、晚高峰时段下限为10元/兆瓦，与该参数描述完全一致。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5第(2)步明确历史调频性能指标选取最近一个调用日（向前查询最多不超过15天）各时段的平均值数据，与该参数描述一致。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5第(3)步归一化公式中明确$K^{min}_p$暂定为1，与该参数描述一致。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5第(3)步归一化公式中明确$K^{saturation}_p$暂定为6，与该参数描述一致。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1结算公式中明确性能指标考核系数α暂定为0.5，与该参数描述一致。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1结算公式中明确性能指标结算考核系数β暂定为0.8，与该参数描述一致。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2中基本调峰能力要求以装机容量为基准，规则3.9中调频机组保留容量也以装机容量5%为基准，该参数在规则中有明确对应。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2明确非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量35%，承担供热任务的供热机组不低于25%，与该参数描述完全一致。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确各调频资源的容量按照其现货市场申报的可调范围上、下限确定，与该参数描述一致。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.4明确中标调频服务供应商按照其申报价格结算，分时段计算调频市场收益，调频市场结算价格为各供应商自身申报价格，该参数符合规则描述。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确调频市场月度总费用优先按照晋监能市场规〔2023〕3号文件由外送电量承担，该参数描述与规则一致。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确剩余费用在省内按照发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊至发电侧和用户侧，数学表达式与规则中的分摊比例计算方式一致。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则4.2.1中发电侧分摊费用由\"未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊\"，发电侧分摊计算所依据的是未参与现货电能量市场交易经营主体的上网电量，而非全部总上网电量。该参数描述为\"总上网电量\"，但在结算分摊语境下实际有效的是未参与现货市场的上网电量，与规则4.2.1的实际分摊基础不完全对应。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊，该参数直接对应此计算依据，描述和表达式均与规则一致。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则4.1.1明确调节深度$D^R_i = \\sum_{j=1}^{n} D^R_{i,j}$，即各次调节深度之和，单位为MW；而调频收益计算公式为\"调节深度DR × 性能指标折算值K结算 × 结算价格\"，其中调节深度DR是各次调节深度累加，量纲应为MW（代表累计调节量），但该参数描述为\"调节深度总和，单位为MW\"存在歧义——调节深度多次累加后量纲实为MW（每次的功率变化量之和），与收益计算中MW×元/MW=元的结算逻辑相符，但描述中缺少对\"n次调节深度之和\"具体含义的体现，math_expression中下标与规则中$D^R_i$的定义也不完全对应（规则中未按时段分开单独定义，而是日内总和）。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1结算公式中明确使用\"当日单个时段的实际调频性能指标K实际\"进行折算结算，该参数按调频资源、时段索引与规则描述一致。"
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定调频服务的申报价格单位为（元/兆瓦），且申报价格的最小单位是0.1元/兆瓦，符合连续变量的设定。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(6)明确了中标调频资源的确定方式，使用0-1变量表示机组在特定时段是否中标符合市场出清的数学建模逻辑。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.1(2)明确规定调度机构需发布次日每个时段的调频市场需求（MW）。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2的报价范围表明确规定，所有5个交易时段的报价上限均为15元/兆瓦。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2的报价范围表明确规定，凌晨、早高峰、后夜降负荷时段下限为5元/兆瓦，中午低谷、晚高峰时段下限为10元/兆瓦。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(2)明确规定调频资源历史调频性能指标，选取最近一个调用日（向前查询最多不超过15天）的调频性能各时段的平均值数据。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(3)明确规定调整历史调频性能指标时，暂定Kp_min = 1。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(3)明确规定调整历史调频性能指标时，暂定Kp_saturation = 6。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确规定α为性能指标考核系数，且目前α暂定为0.5。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确规定β为性能指标结算考核系数，且目前β暂定为0.8。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2在规定基本调峰能力时，明确使用了“装机容量”作为计算基准。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2明确规定非供热机组、不承担供热任务的供热机组的基本调峰能力不低于其装机容量的35%；承担供热任务的供热机组的基本调峰能力需不低于装机容量的25%。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.3明确规定调度机构进行集中出清，计算每个交易时段各发电机组的中标结果和调频市场结算价格等。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确规定调频市场所产生的费用优先按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》由外送电量承担。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确规定剩余费用在省内按照发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊至发电侧和用户侧。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1在费用分摊的计算逻辑中，明确涉及了发电侧的总上网电量。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确规定发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确规定调频收益计算涉及该时段内调频资源实际的调节深度，单位为MW。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确规定结算时按5个时段分别对调频资源的实际性能指标进行折算，公式中K实际为参与调频主体在当日单个时段的实际调频性能指标。"
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节明确规定了调频服务的申报价格，单位为元/兆瓦，且各时段有具体的报价范围。该变量定义与规则一致。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5节描述了调频市场出清过程，通过排序价格确定中标机组，存在中标和未中标两种状态。该0-1变量是对此状态的合理数学抽象。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.1节和3.5节明确提到了“调频市场需求”，并指出其单位为MW，是市场出清的关键参数。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则3.2节报价范围表显示，并非所有时段价格上限均为15元/兆瓦。00:00-06:00、06:00-12:00、21:00-24:00时段的上限为15元/兆瓦，而12:00-16:00、16:00-21:00时段的上限也为15元/兆瓦。虽然当前所有时段上限均为15，但描述“所有时段均为15元/兆瓦”与规则中分时段列出的形式不完全一致，且未体现规则中分时段描述的结构。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节报价范围表明确规定了不同时段的价格下限，该描述和数学表达式与规则完全一致。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5节第(2)点定义了调频资源历史调频性能指标，选取最近一个调用日（向前查询最多不超过15天）的调频性能各时段的平均值数据。该变量定义准确。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5节第(3)点调整历史调频性能指标的公式中，明确暂定minKp =1。该参数与规则一致。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5节第(3)点调整历史调频性能指标的公式中，明确暂定saturationKp =6。该参数与规则一致。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节结算公式中，明确α为性能指标考核系数，目前暂定为0.5。该参数与规则一致。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节结算公式中，明确β为性能指标结算考核系数，目前暂定为0.8。该参数与规则一致。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2节在描述基本调峰能力要求时，以装机容量为基准。该参数是计算基本调峰能力下限的必要参数。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2节明确规定了不同类型机组的基本调峰能力下限（装机容量的35%或25%），该参数是市场准入和运行考核的关键约束条件。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2节规定“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”。该参数是确定调频资源可提供调频容量的基础。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.3节和3.5节提到计算“调频市场结算价格”，且4.1.1节调频收益计算公式中包含“调频市场结算价格”。该变量是结算的核心参数。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1节明确说明“调频市场所产生的费用优先按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）由外送电量承担”。该参数体现了这一优先分摊机制。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1节详细描述了剩余费用在省内发电侧和用户侧的分摊方式：“剩余费用在省内按照发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊至发电侧和用户侧”。该比例的计算公式与规则描述完全一致。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1节提到发电侧分摊依据“月度上网电量比例”，用户侧依据“实际用电量比例”。总上网电量是计算分摊比例的基础数据之一。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1节明确说明“发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊”。该参数是计算发电侧具体分摊额度的关键。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节调频收益计算公式中明确包含“该时段内调频资源 i 实际的调节深度 DR”，并给出了其计算公式。该变量是计算调频收益的核心变量。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1节结算公式中使用了“实际调频性能指标 K_实际”，用于计算性能指标结算折算比例和最终的结算性能系数K_结算。该变量是结算环节的重要输入。"
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "根据规则3.2，调频服务申报价格单位为元/兆瓦，最小单位为0.1元/兆瓦，属于可在对应时段报价范围内连续取值的申报变量，该项描述、类型及表达式均符合规则要求。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "调频市场出清需明确各调频资源各时段是否中标，采用0-1变量标识中标状态符合市场出清逻辑及规则要求。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5、3.6明确调频市场分时段确定可调容量需求，单位为MW，属于调度机构发布的连续参数，该项内容符合规则要求。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2公布的各交易时段调频申报价格上限均为15元/兆瓦，该项描述及取值符合规则要求。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确00:00-06:00、06:00-12:00、21:00-24:00时段调频申报价格下限为5元/兆瓦，12:00-16:00、16:00-21:00时段下限为10元/兆瓦，该项描述及取值符合规则要求。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5明确调频资源历史调频性能指标选取最近一个调用日（向前查询最多不超过15天）对应时段的调频性能平均值，该项描述符合规则要求。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5明确调频性能归一化计算的下限阈值minKp暂定为1，该项描述及取值符合规则要求。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5明确调频性能归一化计算的饱和阈值saturationKp暂定为6，该项描述及取值符合规则要求。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确性能指标考核系数α暂定为0.5，该项描述及取值符合规则要求。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确性能指标结算考核系数β暂定为0.8，该项描述及取值符合规则要求，变量符号为自定义标识不影响合规性。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "调频资源额定装机容量为固定参数，用于计算基本调峰能力等指标，符合规则相关要求。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2明确非供热/不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于25%，该项描述符合规则要求。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确各调频资源的容量按照其现货市场申报的可调范围上、下限确定，该项描述符合规则要求。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.3、3.4明确调频市场分时段出清计算结算价格，该项描述符合规则要求。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确调频市场月度总费用优先按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）由外送电量承担对应额度，该项描述、类型及表达式均符合规则要求。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\\\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确扣除跨省跨区外送电量承担部分后的剩余调频费用，在省内按发电侧未参与现货电能量市场交易的总上网电量和用户侧总用电量比例分摊，该项给出的分摊比例计算方式符合规则要求。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数用于调频费用分摊计算，符合规则4.2.1关于费用分摊的相关要求。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确发电侧承担的调频费用由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊，该项描述符合规则要求。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确调频收益计算需采用调频资源实际调节深度，该项描述符合规则要求。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确调频收益计算需采用调频资源当日单个时段的实际调频性能指标，该项描述符合规则要求。"
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2条明确各调频服务供应商按5个交易时段分别申报调频报价，且申报价格单位为元/兆瓦。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5、3.6条规定调频市场按排序价格出清并确定中标机组序列，需以0-1变量标识各调频资源在各时段的中标状态。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5条规定需确定次日各时段调频需求$R^{demandP}$，暂定为该时段直调发电需求最大值的5%～15%，单位为MW。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2条报价范围表显示，所有五个交易时段的申报价格上限均为15元/兆瓦。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2条报价范围表显示，凌晨、早高峰、后夜降负荷时段下限为5元/兆瓦，中午低谷、晚高峰时段下限为10元/兆瓦。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5条规定调频资源历史调频性能指标选取最近一个调用日（向前查询最多不超过15天）的调频性能各时段平均值数据。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5条明确归一化处理公式中$minKp$的数值暂定1。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5条明确归一化处理公式中$saturationKp$的数值暂定6。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1条明确性能指标考核系数$\\alpha$暂定为0.5。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1条明确性能指标结算考核系数$\\beta$暂定为0.8。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2条、3.9条在基本调峰能力及保留容量计算中均以装机容量为基准，单位MW。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2条规定非供热机组、不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2条明确各调频资源的容量按照其现货市场申报的可调范围上、下限确定。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.3、3.5条及4.1.1条均提及按时段计算调频市场结算价格，中标资源按申报价格结算并计算调频收益。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1条规定调频市场所产生的费用优先按照上述通知由外送电量承担。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1条规定剩余费用在省内按照发电侧未参与电能量市场的总上网电量和用户侧总用电量比例分摊至发电侧和用户侧，该比例定义与规则一致。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1条提及发电侧按照月度上网电量比例进行分摊，需要月度总上网电量数据。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1条明确发电侧承担部分由未参与现货电能量市场交易的经营主体按照月度上网电量比例分摊。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1条规定调频收益等于该时段内实际调节深度DR乘以性能折算值与结算价格，并给出调节深度为各次调节深度之和，单位为MW。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1条规定以当日调频机组每个时段的最大实际性能系数为基准进行折算，需使用各时段实际调频性能指标$K_{实际}$。"
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "调频资源各交易时段的调频申报价格，单位为元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确调频服务的申报价格单位为元/兆瓦，该变量定义与规则完全一致。"
+            },
+            {
+                "description": "调频资源各交易时段的中标状态标识，1为中标，0为未中标",
+                "type": "0-1变量",
+                "math_expression": "$u^{reg}_{i,t,s} \\in \\{0,1\\}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(6)明确通过排序价格确定中标调频资源，优化模型中采用0-1变量表征中标状态符合市场出清逻辑。"
+            },
+            {
+                "description": "各交易时段调频市场需求，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg,demand}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(1)明确次日各时段调频需求$R_{demand}^P$为可调容量需求，单位为MW，该参数定义准确。"
+            },
+            {
+                "description": "各交易时段申报价格上限，所有时段均为15元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,max}_{t,s} = 15$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2报价范围表显示，5个交易时段的报价上限均为15元/兆瓦，参数取值与规则一致。"
+            },
+            {
+                "description": "各交易时段申报价格下限，00:00-06:00、06:00-12:00、21:00-24:00时段为5元/兆瓦，12:00-16:00、16:00-21:00时段为10元/兆瓦",
+                "type": "连续变量",
+                "math_expression": "$P^{bid,min}_{t,s}$，分时段取5或10",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2报价范围表明确凌晨、早高峰、后夜时段下限为5元/兆瓦，中午低谷、晚高峰时段下限为10元/兆瓦，参数定义完全符合。"
+            },
+            {
+                "description": "调频资源最近一个调用日（最多向前追溯15天）对应时段的调频性能平均值",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,avg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(2)明确调频资源历史调频性能指标选取最近一个调用日（向前查询最多不超过15天）的调频性能各时段平均值数据，参数定义准确。"
+            },
+            {
+                "description": "调频性能归一化计算的下限阈值，暂定为1",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,min} = 1$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(3)明确归一化调整公式中$minKp$暂定为1，参数取值与规则一致。"
+            },
+            {
+                "description": "调频性能归一化计算的饱和阈值，暂定为6",
+                "type": "连续变量",
+                "math_expression": "$K^{perf,max} = 6$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.5(3)明确归一化调整公式中$saturationKp$暂定为6，参数取值与规则一致。"
+            },
+            {
+                "description": "性能指标考核系数，暂定为0.5",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,penalty} = 0.5$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确性能指标考核系数$\\alpha$暂定为0.5，用于结算折算判断，参数定义与规则一致。"
+            },
+            {
+                "description": "性能指标结算考核系数，暂定为0.8",
+                "type": "连续变量",
+                "math_expression": "$\\alpha^{perf,settle} = 0.8$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确性能指标结算考核系数符号为$\\beta$，暂定为0.8。输入变量命名虽为$\\alpha^{perf,settle}$，但数值与物理含义与规则定义的$\\beta$完全一致，实质符合。"
+            },
+            {
+                "description": "调频资源的额定装机容量，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{cap}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2及3.9多次以装机容量为基准计算基本调峰能力要求及保留上调/下调容量，该参数为市场准入与出清的基础参数，符合规则。"
+            },
+            {
+                "description": "调频资源需满足的最低基本调峰能力，非供热/不承担供热任务的供热机组为装机容量的35%，承担供热任务的供热机组为装机容量的25%",
+                "type": "连续变量",
+                "math_expression": "$Q^{peak,min}_{i}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则2.1.2明确规定申报调频服务的常规火电机组基本调峰能力门槛（非供热35%、供热25%），参数定义与准入标准完全一致。"
+            },
+            {
+                "description": "调频资源在现货市场申报的可调出力上限和下限",
+                "type": "连续变量",
+                "math_expression": "$Q^{bid,max}_{i,t}、Q^{bid,min}_{i,t}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.2明确“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”，该参数直接引用现货申报数据，符合规则要求。"
+            },
+            {
+                "description": "各交易时段调频市场的结算价格",
+                "type": "连续变量",
+                "math_expression": "$P^{reg,settle}_{t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则3.4及3.5(6)明确“中标调频服务供应商按照其申报价格进行结算”（即按报价结算/Pay-as-bid机制）。该参数用于表征结算价格基准，符合规则结算逻辑。"
+            },
+            {
+                "description": "调频市场月度总费用中优先由跨省跨区外送电量承担的费用额度，具体按照《关于明确跨省跨区外送电力辅助服务费用分摊有关事项的通知》（晋监能市场规〔2023〕3号）规定计算",
+                "type": "连续变量",
+                "math_expression": "$C^{trans}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确调频市场所产生的费用优先按照晋监能市场规〔2023〕3号由外送电量承担，该参数准确反映了费用分摊的第一顺位规则。"
+            },
+            {
+                "description": "扣除跨省跨区外送电量承担部分后的剩余调频辅助服务市场月度总费用中，发电侧应承担的分摊比例，取值为月度发电侧未参与现货电能量市场交易经营主体的总上网电量占（月度发电侧未参与现货电能量市场交易经营主体总上网电量与月度省内用户侧总用电量之和）的比值",
+                "type": "连续变量",
+                "math_expression": "$r^{gen} = \\frac{Q_{gen,non\\_spot}}{Q_{gen,non\\_spot} + Q_{load,total}}$，其中$Q_{gen,non\\_spot}$为月度发电侧未参与现货电能量市场交易经营主体的总上网电量，$Q_{load,total}$为月度省内用户侧总用电量",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确剩余费用在省内按照“发电侧未参与电能量市场的总上网电量”和“用户侧总用电量”比例分摊至发电侧和用户侧，该比例公式与规则描述完全一致。"
+            },
+            {
+                "description": "调频资源对应月度的总上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{grid,total}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1提及发电侧分摊依据为月度上网电量比例，该参数作为计算经营主体分摊费用的基础电量数据，符合结算分摊逻辑。"
+            },
+            {
+                "description": "调频资源对应月度未参与现货电能量市场交易的上网电量，单位为MWh",
+                "type": "连续变量",
+                "math_expression": "$Q^{non\\_spot}_{i,m}$，$m$为月度下标",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.2.1明确发电侧承担部分由“未参与现货电能量市场交易的经营主体”按照月度上网电量比例分摊，该参数精准对应规则中的分摊基数。"
+            },
+            {
+                "description": "调频资源各时段实际响应AGC指令的调节深度总和，单位为MW",
+                "type": "连续变量",
+                "math_expression": "$Q^{reg}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确调频收益计算基于该时段内调频资源实际的调节深度$D^R$（单位MW），该变量准确表征了结算核心依据。"
+            },
+            {
+                "description": "调频资源各时段的实际调频性能指标",
+                "type": "连续变量",
+                "math_expression": "$K^{perf}_{i,t,s}$",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则4.1.1明确$K_{实际}$为参与调频主体在当日单个时段的实际调频性能指标，用于计算折算比例$\\lambda$及最终结算性能系数$K_{结算}$，参数定义与规则一致。"
+            }
+        ]
+    }
+}

@@ -1,0 +1,245 @@
+# BESS Dual-Market Bidding Optimisation Model 
+## 1. Notation and Definitions
+
+### 1.1 Sets and Indices
+
+| Symbol          | Type   | Description                                                  |
+| :-------------- | :----- | :----------------------------------------------------------- |
+| $\mathcal{T}$   | Set    | All 30-minute trading intervals in a trading day; $\|\mathcal{T}\| = 48$, $t \in \{1,\ldots,48\}$ |
+| $\mathcal{F}$   | Set    | FCAS service type set; $\|\mathcal{F}\| = 10$, $f \in \{0,\ldots,9\}$ |
+| $\mathcal{F}^+$ | Subset | Raise FCAS services: $\{0,2,4,6,8\}$ (VFR, FR, SR, DR, RR)   |
+| $\mathcal{F}^-$ | Subset | Lower FCAS services: $\{1,3,5,7,9\}$ (VFL, FL, SL, DL, RL)   |
+
+**FCAS response times** $\tau_f$ (hours):
+
+| $f$  | Service | $\tau_f$ |
+| :--: | :-----: | :------: |
+|  0   |   VFR   | $1/3600$ |
+|  1   |   VFL   | $1/3600$ |
+|  2   |   FR    | $6/3600$ |
+|  3   |   FL    | $6/3600$ |
+|  4   |   SR    |  $1/60$  |
+|  5   |   SL    |  $1/60$  |
+|  6   |   DR    |  $1/12$  |
+|  7   |   DL    |  $1/12$  |
+|  8   |   RR    |  $1/12$  |
+|  9   |   RL    |  $1/12$  |
+
+---
+
+### 1.2 Known Parameters (Input Data)
+
+#### Market Price Forecast Inputs
+
+| Symbol               | Description                                                  |  Unit   |   Dimension    |
+| :------------------- | :----------------------------------------------------------- | :-----: | :------------: |
+| $\hat{\rho}_{t}$     | Forecast spot price (Regional Reference Price) at interval $t$ | \$/MWh  | $48 \times 1$  |
+| $\hat{\alpha}_{t,f}$ | Forecast FCAS price for service $f$ at interval $t$          | \$/MW/h | $48 \times 10$ |
+
+#### BESS Physical Parameters (BHB1 values)
+
+| Symbol             | Description                                  |  Unit  | BHB1 Value |
+| :----------------- | :------------------------------------------- | :----: | :--------: |
+| $\bar{P}^{d}$      | Maximum discharge power                      |   MW   |     50     |
+| $\bar{P}^{c}$      | Maximum charge power                         |   MW   |     50     |
+| $\bar{E}$          | Rated energy capacity (upper bound)          |  MWh   |     50     |
+| $\underline{E}$    | Minimum state of charge                      |  MWh   |     5      |
+| $\eta^{d}$         | Discharge efficiency                         |   —    |   0.933    |
+| $\eta^{c}$         | Charge efficiency                            |   —    |   0.933    |
+| $E_{0}$            | Initial state of charge (given)              |  MWh   |     25     |
+| $c^{\mathrm{deg}}$ | Battery degradation cost per unit throughput | \$/MWh |     20     |
+
+#### Market Rule Parameters
+
+| Symbol                | Description                                    |  Unit  |      Value      |
+| :-------------------- | :--------------------------------------------- | :----: | :-------------: |
+| $\Delta t$            | Trading interval duration                      |   h    |       0.5       |
+| $LF$                  | Intra-regional loss factor (NSW1, Broken Hill) |   —    |      0.93       |
+| $\bar{\lambda}$       | Market Price Cap (AEMC 2025-26)                | \$/MWh |     20,300      |
+| $\underline{\lambda}$ | Market Floor Price (NER clause 3.9.6)          | \$/MWh |     −1,000      |
+| $UEL_{f}$             | Upper Enablement Limit for FCAS service $f$    |   MW   |       50        |
+| $LEL_{f}$             | Lower Enablement Limit for FCAS service $f$    |   MW   |        0        |
+| $\tau_{f}$            | Maximum response time for FCAS service $f$     |   h    | see table above |
+
+---
+
+### 1.3 Decision Variables (Optimisation Variables)
+
+> **Submitted on D-2, fixed for the entire trading day. The price-band structure is removed; power quantities are decided directly for each interval.**
+
+| Symbol      | Description                                                | Unit |   Dimension    |              Domain              |
+| :---------- | :--------------------------------------------------------- | :--: | :------------: | :------------------------------: |
+| $P^{d}_{t}$ | Discharge power at interval $t$                            |  MW  | $48 \times 1$  | $[0,\, \bar{P}^{d}]$, continuous |
+| $P^{c}_{t}$ | Charge power at interval $t$                               |  MW  | $48 \times 1$  | $[0,\, \bar{P}^{c}]$, continuous |
+| $A_{t,f}$   | Offered FCAS quantity for service $f$ at interval $t$      |  MW  | $48 \times 10$ |       $\geq 0$, continuous       |
+| $u_{t}$     | Charge/discharge mode ($1$ = discharge, $0$ = charge/idle) |  —   | $48 \times 1$  |            $\{0,1\}$             |
+| $E_{t}$     | State of charge at end of interval $t$                     | MWh  | $48 \times 1$  |   $[\underline{E},\, \bar{E}]$   |
+
+**Variable count summary:**
+
+| Type                          |            Count             |
+| :---------------------------- | :--------------------------: |
+| Continuous ($P^d, P^c, A, E$) | $48 \times (1+1+10+1) = 624$ |
+| Binary ($u$)                  |             $48$             |
+| **Total**                     |           **672**            |
+
+> **Key simplification vs. the price-band model:** price variables $\lambda^d_k, \lambda^c_k, \mu_{k',f}$, integer MW-quantity variables $x^d_{t,k}, x^c_{t,k}, x^A_{t,k',f}$, binary indicator variables $z$, linearisation auxiliary variables $w$, and all associated big-M constraints are eliminated. The model shrinks from ~5,976 variables and ~7,476 constraints to **672 variables and ~1,008 constraints**.
+
+---
+
+### 1.4 Intermediate Variable (Auxiliary Expression)
+
+| Symbol    | Description                                                  | Definition                                         |
+| :-------- | :----------------------------------------------------------- | :------------------------------------------------- |
+| $AGE_{t}$ | Adjusted gross energy at interval $t$ (positive = net generation) | $AGE_{t} = (P^{d}_{t} - P^{c}_{t}) \cdot \Delta t$ |
+
+---
+
+## 2. Constraints
+
+### C1 — Charge/Discharge Mutual Exclusivity
+
+The BESS cannot charge and discharge simultaneously within the same interval:
+
+$$P^{d}_{t} \leq \bar{P}^{d} \cdot u_{t}, \qquad \forall\, t \in \mathcal{T}$$
+
+$$P^{c}_{t} \leq \bar{P}^{c} \cdot (1 - u_{t}), \qquad \forall\, t \in \mathcal{T}$$
+
+---
+
+### C2 — Power Bounds
+
+$$0 \leq P^{d}_{t} \leq \bar{P}^{d}, \qquad \forall\, t \in \mathcal{T}$$
+
+$$0 \leq P^{c}_{t} \leq \bar{P}^{c}, \qquad \forall\, t \in \mathcal{T}$$
+
+---
+
+### C3 — Joint Energy–FCAS Power Capacity Constraint (Trapezoid Model)
+
+The BESS's total available power capacity is shared between energy dispatch and FCAS enablement:
+
+**Raise services** draw from discharge headroom:
+
+$$P^{d}_{t} + \sum_{f \in \mathcal{F}^+} A_{t,f} \leq \bar{P}^{d}, \qquad \forall\, t \in \mathcal{T}$$
+
+**Lower services** draw from charge headroom:
+
+$$P^{c}_{t} + \sum_{f \in \mathcal{F}^-} A_{t,f} \leq \bar{P}^{c}, \qquad \forall\, t \in \mathcal{T}$$
+
+---
+
+### C4 — FCAS Enablement Limits (NER clause 3.8.7A(j))
+
+Raise service enablement is bounded by discharge headroom:
+
+$$A_{t,f} \leq UEL_{f} - P^{d}_{t}, \qquad \forall\, t \in \mathcal{T},\ \forall\, f \in \mathcal{F}^+$$
+
+Lower service enablement is bounded by charge headroom:
+
+$$A_{t,f} \leq P^{c}_{t} - LEL_{f}, \qquad \forall\, t \in \mathcal{T},\ \forall\, f \in \mathcal{F}^-$$
+
+$$A_{t,f} \geq 0, \qquad \forall\, t \in \mathcal{T},\ \forall\, f \in \mathcal{F}$$
+
+---
+
+### C5 — State of Charge Dynamics
+
+$$E_{t} = E_{t-1} + \left(\eta^{c} \cdot P^{c}_{t} - \frac{P^{d}_{t}}{\eta^{d}}\right) \cdot \Delta t - \sum_{f \in \mathcal{F}^+} \frac{A_{t,f} \cdot \tau_{f}}{\eta^{d}}, \qquad \forall\, t \in \mathcal{T}$$
+
+where:
+- $\eta^{c} \cdot P^{c}_{t} \cdot \Delta t$: energy stored during charging (net of charge losses)
+- $\dfrac{P^{d}_{t}}{\eta^{d}} \cdot \Delta t$: energy drawn from storage during discharging (gross of discharge losses)
+- $\displaystyle\sum_{f \in \mathcal{F}^+} \dfrac{A_{t,f} \cdot \tau_{f}}{\eta^{d}}$: additional energy consumed by raise FCAS responses
+
+**Initial condition**: $E_{0}$ is a given parameter (BHB1: 25 MWh).
+
+---
+
+### C6 — State of Charge Bounds
+
+$$\underline{E} \leq E_{t} \leq \bar{E}, \qquad \forall\, t \in \mathcal{T}$$
+
+---
+
+### Constraint Summary
+
+| No.  | Constraint                         |         Type         |        Count         |
+| :--: | :--------------------------------- | :------------------: | :------------------: |
+|  C1  | Charge/discharge exclusivity       | Mixed-integer linear |  $48 \times 2 = 96$  |
+|  C2  | Power bounds                       |  Linear inequality   | $48 \times 4 = 192$  |
+|  C3  | Joint energy–FCAS power constraint |  Linear inequality   |  $48 \times 2 = 96$  |
+|  C4  | FCAS enablement limits             |  Linear inequality   | $48 \times 10 = 480$ |
+|  C5  | SOC dynamics                       |   Linear equality    |         $48$         |
+|  C6  | SOC bounds                         |  Linear inequality   |  $48 \times 2 = 96$  |
+|  —   | **Total**                          |          —           |      **1,008**       |
+
+---
+
+## 3. Objective Function Analysis
+
+### 3.1 Complete Objective Function
+
+$$\max_{\substack{P^{d}_{t},\, P^{c}_{t},\, A_{t,f} \\ u_{t},\, E_{t}}} \quad \Pi \;=\; \Pi^{E} + \Pi^{A} - C^{\mathrm{deg}}$$
+
+Expanded form:
+
+$$\max \quad \Pi = \sum_{t=1}^{48} \left[\; \underbrace{(P^{d}_{t} - P^{c}_{t}) \cdot \Delta t \cdot LF \cdot \hat{\rho}_{t}}_{\text{Term 1: spot market revenue}} \;+\; \underbrace{\sum_{f \in \mathcal{F}} A_{t,f} \cdot \hat{\alpha}_{t,f} \cdot \Delta t}_{\text{Term 2: FCAS revenue}} \;-\; \underbrace{c^{\mathrm{deg}} \cdot (P^{d}_{t} + P^{c}_{t}) \cdot \Delta t}_{\text{Term 3: degradation cost}} \;\right]$$
+
+---
+
+### 3.2 Decomposition of Each Term
+
+#### Term 1: Spot Market Net Revenue $\Pi^{E}$
+
+$$\Pi^{E} = \sum_{t=1}^{48} (P^{d}_{t} - P^{c}_{t}) \cdot 0.5 \cdot LF \cdot \hat{\rho}_{t}$$
+
+**Economic interpretation**: The BESS earns spot revenue through intertemporal arbitrage — charging during low-price intervals (cost) and discharging during high-price intervals (revenue). $LF$ adjusts the connection-point price to the Regional Reference Node, consistent with the NER clause 3.15.6 settlement formula $TA = AGE \times LF \times RRP$.
+
+| Scenario                    |               Condition               |   Contribution   |
+| :-------------------------- | :-----------------------------------: | :--------------: |
+| Discharge at high price     | $\hat{\rho}_{t} > 0$, $P^{d}_{t} > 0$ | Positive revenue |
+| Charge at high price        | $\hat{\rho}_{t} > 0$, $P^{c}_{t} > 0$ | Negative (cost)  |
+| Charge at negative price    | $\hat{\rho}_{t} < 0$, $P^{c}_{t} > 0$ | Positive revenue |
+| Discharge at negative price | $\hat{\rho}_{t} < 0$, $P^{d}_{t} > 0$ | Negative (loss)  |
+
+---
+
+#### Term 2: FCAS Revenue $\Pi^{A}$
+
+$$\Pi^{A} = \sum_{t=1}^{48} \sum_{f \in \mathcal{F}} A_{t,f} \cdot \hat{\alpha}_{t,f} \cdot 0.5$$
+
+**Economic interpretation**: The BESS earns enabling fees by providing all 10 FCAS services to AEMO, leveraging its sub-second to minute-level response capability. The FCAS price $\hat{\alpha}_{t,f}$ is in \$/MW/h; multiplying by $\Delta t = 0.5\,\text{h}$ converts to \$/MW per interval. Consistent with NER clause 3.15.6A: $TA = A_{t,f} \times \hat{\alpha}_{t,f} \times \Delta t$.
+
+---
+
+#### Term 3: Battery Degradation Cost $C^{\mathrm{deg}}$
+
+$$C^{\mathrm{deg}} = c^{\mathrm{deg}} \cdot \sum_{t=1}^{48} (P^{d}_{t} + P^{c}_{t}) \cdot 0.5$$
+
+**Economic interpretation**: Every charge and discharge cycle accelerates battery ageing. The total daily energy throughput is penalised at unit cost $c^{\mathrm{deg}}$ (\$/MWh), preventing the model from over-cycling and ensuring economic viability over the battery's full lifetime (BHB1: $c^{\mathrm{deg}} = \$20/\text{MWh}$, derived from project cost \$25M ÷ lifetime throughput 1.2M MWh).
+
+---
+
+### 3.3 Core Trade-off Structure
+
+$$\max \sum_{t=1}^{48} \left[\; \underbrace{(P^{d}_{t} - P^{c}_{t}) \cdot 0.5 \cdot LF \cdot \hat{\rho}_{t}}_{\text{spot arbitrage}} \;+\; \underbrace{\sum_{f \in \mathcal{F}} A_{t,f} \cdot \hat{\alpha}_{t,f} \cdot 0.5}_{\text{FCAS enabling fees}} \;-\; \underbrace{c^{\mathrm{deg}} \cdot (P^{d}_{t} + P^{c}_{t}) \cdot 0.5}_{\text{degradation penalty}} \;\right]$$
+
+| Trade-off                   | Mechanism                                                    | Binding Constraint |
+| :-------------------------- | :----------------------------------------------------------- | :----------------: |
+| **Spot vs. FCAS**           | Providing raise (lower) FCAS requires reserving discharge (charge) headroom, directly reducing power available for spot dispatch |         C3         |
+| **Revenue vs. Degradation** | Higher cycling frequency increases both revenue streams but accelerates battery ageing; $c^{\mathrm{deg}}$ controls the aggressiveness of dispatch, while SOC dynamics cap total throughput |       C5, C6       |
+
+---
+
+### 3.4 Full MILP Formulation Summary
+
+$$\max_{\substack{P^{d}_{t},\, P^{c}_{t},\, A_{t,f},\, u_{t},\, E_{t}}} \sum_{t=1}^{48} \left[ (P^{d}_{t} - P^{c}_{t}) \cdot 0.5 \cdot LF \cdot \hat{\rho}_{t} + \sum_{f=0}^{9} A_{t,f} \cdot \hat{\alpha}_{t,f} \cdot 0.5 - c^{\mathrm{deg}} \cdot (P^{d}_{t} + P^{c}_{t}) \cdot 0.5 \right]$$
+
+**Subject to**: C1 — C6
+
+| Item                 | Count |
+| :------------------- | :---: |
+| Continuous variables |  624  |
+| Binary variables     |  48   |
+| Constraints          | 1,008 |

@@ -1,0 +1,1286 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in T}} u_{{i,t}} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.1 and 12.7.6 describe the Opportunity Cost Calculator as a constrained optimization that selects hours of operation maximizing net revenue subject to unit specific environmental or operational limits such as run hour restrictions."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{\\tau = t}}^{{\\min(t+MRT_i-1, |T|)}} u_{{i,\\tau}} \\geq MRT_i \\cdot v_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.9 details minimum run time logic in the Opportunity Cost Calculator, specifying commitment rules based on minimum runtime parameters for the optimization."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{\\tau = t}}^{{\\min(t+MDT_i-1, |T|)}} (1 - u_{{i,\\tau}}) \\geq MDT_i \\cdot w_{{i,t}}, \\quad \\forall i \\in I, t \\in T \\quad \\text{{where}} \\quad w_{{i,t}} \\geq u_{{i,t-1}} - u_{{i,t}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 and 12.7.7 reference operating parameters including minimum downtime as inputs to the constrained optimization for opportunity costs."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in T}} v_{{i,t}} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.2 and 12.7.7 specify that physical equipment limitations (including maximum starts from OEM or insurance restrictions) are inputs to the Opportunity Cost Calculator optimization."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{{eco\\_min}}_{{i}} \\cdot u_{{i,t}} \\leq Q_{{i,t}} \\leq Q^{{eco\\_max}}_{{i}} \\cdot u_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.4 and 12.7.9 describe using economic minimum and maximum operating parameters in the optimization to determine dispatch within limits when the unit is committed."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{{i,t}} \\geq u_{{i,t}} - u_{{i,t-1}}, \\quad \\forall i \\in I, t \\in T \\setminus \\{{1\\}} \\quad \\text{{with}} \\quad u_{{i,0}} \\text{{ given}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.7, 12.6.6 and 12.7 reference start-up costs and logic as part of calculating margins and commitment decisions in the opportunity cost optimization."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{{bid}}_{{i,t,n}} \\leq P^{{bid}}_{{i,t,n+1}}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{{|N|\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Attachment B (No-Load Calculation Examples) explicitly requires that the cost offer curve must be monotonically increasing, with adjustments to no-load cost if necessary to satisfy this condition."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{{SR}}_{{i}} \\leq SRCap_i, \\quad \\forall i \\in \\{{Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.7 states that the cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve."
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{{1}}{{168}} \\sum_{{\\tau \\in T^{{reg}}_{{i,168}}}} \\frac{{P^{{RT}}_{{k(i),\\tau}} \\cdot Q^{{nec}}_{{i,\\tau}}}}{{Q^{{reg}}_{{i}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.8 provides the exact equation for Energy Storage Unit Losses as the average of seven days of rolling hourly periods: (Real-time bus LMP * Net energy consumed) / Regulation offer."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.5.8, 12.6.7 and 12.7.6 explicitly state that if the final opportunity cost component is less than zero, then the opportunity cost component will be set to zero."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in Sections 9-11 describes wind, solar, battery and flywheel units producing or storing energy to generate electricity, which implicitly requires non-negative power output (negative generation is not applicable for these resources)."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "math_expression": "u_{i,t} \\in \\{0, 1\\}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7 describes the Opportunity Cost Calculator that selects hours of operation to maximize net revenue subject to limits, which requires modeling commitment decisions as binary (on/off) status for each period."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{i,t} = 0, \\quad \\forall i \\in \\{Solar\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 explicitly states that solar unit's fuel costs are equal to zero; Section 9.2 requires the Fuel Cost Policy for wind to account for RECs and PTCs, so the zero fuel cost applies only to solar."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{nl}_{i} = 0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.5 states wind units do not have no-load costs; Section 10.5 states solar units do not have no-load costs; Section 11.5 states battery and flywheel no-load costs are equal to zero."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 9.1 and 10.1 state that wind and solar units do not burn fuel so Performance Factors are equal to 1.0; Section 11.1 states battery and flywheel Performance Factors are equal to 1.0."
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{start\\_fuel}_{i} = 0, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.4 explicitly states that battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero."
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{ and } TFRC^{start}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 explicitly states that solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (Section 9.4 notes wind start-up cost is station service cost, allowing non-fuel components)."
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch}_{i} \\cdot Q^{ch}_{i,t} - \\frac{Q^{dis}_{i,t}}{\\eta^{dis}_{i}}, \\quad \\forall i \\in \\{Battery, Flywheel\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.1 defines efficiency factor for batteries and flywheels as the ratio of generation produced to electricity used to charge, directly implying the conservation of energy balance using charging and discharging efficiencies."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} u_{i,t} \\leq H_i^{\\text{max}}, \\quad \\forall i \\in \\mathcal{I}^{\\text{limited}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.1-12.2.3 and 12.7 describe opportunity costs for environmental run-hour restrictions, physical equipment limitations, and fuel limitations; the Opportunity Cost Calculator optimizes subject to these limits, with the shadow price of the binding run-hour constraint yielding the opportunity cost."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{LMP}_{t,y} = \\frac{P_{k(i),t,y}}{\\frac{1}{|T_{m,p}|} \\sum_{\\tau \\in T_{m,p}} P_{k(i),\\tau,y}}, \\quad \\forall t \\in T_{m,p}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 explicitly defines the hourly volatility scalar as the ratio of the historical bus LMP to the average historical bus LMP over the corresponding on-peak or off-peak hours in the mapped historical period."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{m,p,y} = \\frac{1}{|T_{m,p}|} \\sum_{t \\in T_{m,p}} \\frac{P_{bus,t,y}}{P_{hub,t,y}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{(excluding } P_{hub,t,y} = 0 \\text{ where } P_{bus,t,y} \\neq 0)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.5.1 and 12.7.2 define the basis differential as the average ratio of hourly bus LMP to PJM Western Hub LMP for peak/off-peak hours, with the explicit note that when PJMWHLMP is zero and BUSLMP is zero the ratio is one, and it is null (excluded) if PJMWHLMP is zero but BUSLMP is not zero."
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} u_{i,t} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text mentions 'Energy Market Opportunity Costs are associated with an externally imposed environmental run-hour restriction on a generation unit' and 'Only limitations that cause the unit to experience a restriction in the number of starts or run hours would be eligible'. The constraint correctly models the run hour limit."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MRT_i-1, |T|)} u_{i,\\tau} \\geq MRT_i \\cdot v_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text mentions 'Unit-specific minimum runtime parameter restriction' and 'For a generator with a minimum runtime of one hour or less...'. The constraint correctly models the minimum run time requirement."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MDT_i-1, |T|)} (1 - u_{i,\\tau}) \\geq MDT_i \\cdot w_{i,t}, \\quad \\forall i \\in I, t \\in T \\quad \\text{where} \\quad w_{i,t} \\geq u_{i,t-1} - u_{i,t}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text mentions 'minimum downtime' as an operating parameter necessary for the calculation in Section 12.7.7. The constraint correctly models the minimum downtime requirement."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text mentions 'maximum weekly starts, maximum daily starts' as operating parameters in Section 12.7.7, and 'restriction in the number of starts' in Section 12.2.2. The constraint correctly models the maximum starts limitation."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{eco\\_min}_{i} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{eco\\_max}_{i} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text mentions 'Economic Minimum, Economic Maximum' as operating parameters in Section 12.7.7. The constraint correctly models the dispatch limits."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{i,t} \\geq u_{i,t} - u_{i,t-1}, \\quad \\forall i \\in I, t \\in T \\setminus \\{1\\} \\quad \\text{with} \\quad u_{i,0} \\text{ given}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This is a standard mathematical formulation for start-up logic, which is necessary to track starts for the 'maximum starts' and 'start-up costs' mentioned in the text."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{|N|\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in Attachment B.5 mentions 'comply with PJM's monotonically increasing curve requirement' and 'producing a monotonically increasing curve'. The constraint correctly models this requirement."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{SR}_{i} \\leq SRCap_i, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.7 states: 'The cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve'. The constraint correctly models this cap."
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{1}{168} \\sum_{\\tau \\in T^{reg}_{i,168}} \\frac{P^{RT}_{k(i),\\tau} \\cdot Q^{nec}_{i,\\tau}}{Q^{reg}_{i}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.8 states: 'Energy Storage Unit Losses ($/MW) - Shall be the calculated average of seven (7) days of rolling hourly periods where the real-time bus LMP ($/MWh) at the plant node is multiplied by the net energy consumed (MWh) when regulating divided by the regulation offer (MW).' The constraint correctly models this calculation."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.8 states: 'If the final opportunity cost component is less than zero, then the opportunity cost component will be set to zero.' The constraint correctly models this non-negativity requirement."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Power output being non-negative is a fundamental physical constraint of power generation, implicitly assumed in the market rules."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "math_expression": "u_{i,t} \\in \\{0, 1\\}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Commitment status is inherently binary (on or off), which is a standard implicit constraint in unit commitment problems."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{i,t} = 0, \\quad \\forall i \\in \\{Solar\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 explicitly states 'Solar unit's fuel costs are equal to zero.' Section 9.2 notes that wind units must account for RECs and PTCs in their Fuel Cost Policy."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{nl}_{i} = 0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 9.5, 10.5, and 11.5 explicitly state that wind, solar, battery, and flywheel units do not have no-load costs or their no-load costs are equal to zero."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 9.1, 10.1, and 11.1 explicitly state that performance factors for wind, solar, batteries, and flywheels are equal to 1.0."
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{start\\_fuel}_{i} = 0, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.4 explicitly states 'Battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero.'"
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{ and } TFRC^{start}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 explicitly states 'Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero.'"
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch}_{i} \\cdot Q^{ch}_{i,t} - \\frac{Q^{dis}_{i,t}}{\\eta^{dis}_{i}}, \\quad \\forall i \\in \\{Battery, Flywheel\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.1 mentions efficiency factors for batteries and flywheels, which measure the ratio of generation produced to the amount of electricity used to charge. This implies a standard state of charge balance constraint."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} u_{i,t} \\leq H_i^{\\text{max}}, \\quad \\forall i \\in \\mathcal{I}^{\\text{limited}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.1 and 12.7.1 discuss externally imposed environmental run-hour restrictions and operational limits, which are modeled as a maximum run-hour constraint."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{LMP}_{t,y} = \\frac{P_{k(i),t,y}}{\\frac{1}{|T_{m,p}|} \\sum_{\\tau \\in T_{m,p}} P_{k(i),\\tau,y}}, \\quad \\forall t \\in T_{m,p}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 explicitly defines the hourly volatility scalar as the ratio of the historical bus LMP to the average historical bus LMP for the corresponding peak/off-peak hours."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{m,p,y} = \\frac{1}{|T_{m,p}|} \\sum_{t \\in T_{m,p}} \\frac{P_{bus,t,y}}{P_{hub,t,y}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{(excluding } P_{hub,t,y} = 0 \\text{ where } P_{bus,t,y} \\neq 0)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.1 and 12.6.1 define the basis differential as the average ratio of the hourly bus LMP to the hourly Western Hub LMP, and explicitly state the handling of zero values."
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} u_{i,t} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text states that the IMM Opportunity Cost Calculator optimizes unit operation subject to unit-specific environmental or operational limits including run hour restrictions, so this constraint matches the requirement that total operating hours cannot exceed the allowed run hour limit."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MRT_i-1, |T|)} u_{i,\\tau} \\geq MRT_i \\cdot v_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text specifies unit-specific minimum runtime parameters as inputs to the opportunity cost calculation, and Section 12.7.9 explicitly outlines minimum run time logic requiring units to operate for their minimum runtime once started, which this constraint accurately represents."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MDT_i-1, |T|)} (1 - u_{i,\\tau}) \\geq MDT_i \\cdot w_{i,t}, \\quad \\forall i \\in I, t \\in T \\quad \\text{where} \\quad w_{i,t} \\geq u_{i,t-1} - u_{i,t}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text lists minimum downtime as a required operating parameter for the Opportunity Cost Calculator in Section 12.7.7, so this constraint enforcing minimum downtime after shutdown is consistent with the rules."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text includes maximum weekly and daily starts as required operating parameters in Section 12.7.7, and non-regulatory opportunity costs for physical equipment limitations apply to restrictions on the number of starts, so this constraint aligns with the rules."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{eco\\_min}_{i} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{eco\\_max}_{i} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text lists economic minimum and economic maximum as required operating parameters for the Opportunity Cost Calculator in Section 12.7.7, so this constraint enforcing output limits based on commitment status is consistent with the rules."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{i,t} \\geq u_{i,t} - u_{i,t-1}, \\quad \\forall i \\in I, t \\in T \\setminus \\{1\\} \\quad \\text{with} \\quad u_{i,0} \\text{ given}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text includes start-up costs as an input to margin calculations, requiring correct tracking of start-up events, which this constraint accurately represents by linking the start-up indicator to the unit's on/off status transition."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{|N|\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Attachment B explicitly states that unit cost offer curves must be monotonically increasing, and no-load cost adjustments are required to meet this requirement, so this constraint matches the rule."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{SR}_{i} \\leq SRCap_i, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.7 of the rule text explicitly states that the cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve, which this constraint represents."
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{1}{168} \\sum_{\\tau \\in T^{reg}_{i,168}} \\frac{P^{RT}_{k(i),\\tau} \\cdot Q^{nec}_{i,\\tau}}{Q^{reg}_{i}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.8 of the rule text explicitly defines Energy Storage Unit Losses as the average of seven days (168 hours) of rolling hourly (Real-time bus LMP * Net energy consumed when regulating) divided by the regulation offer, which matches this mathematical expression."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.8 and 12.6.7 of the rule text explicitly state that if the calculated opportunity cost component is less than zero, it will be set to zero, so this constraint is consistent with the rules."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{{i,t}} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "While not explicitly stated in the rule text, power output from generating units cannot be negative by physical reality, so this implicit constraint is logically consistent with standard power system operation principles applicable to the market context described."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "math_expression": "u_{{i,t}} \\in \\{{0, 1\\}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Commitment status represents whether a unit is online (1) or offline (0), which is a binary state by definition. This is a standard logical implicit constraint for unit commitment problems in electricity markets, consistent with the operational context described in the rule text."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{{i,t}} = 0, \\quad \\forall i \\in \\{{Solar\\}}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 of the rule text explicitly states that solar unit's fuel costs are equal to zero. Section 9.2 for wind units only requires the Fuel Cost Policy to account for RECs and PTCs, and does not specify wind fuel cost is zero, so the exclusion of wind units from this constraint is correct."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{{nl}}_{{i}} = 0, \\quad \\forall i \\in \\{{Wind, Solar, Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.5 explicitly states wind units do not have no-load costs; Section 10.5 explicitly states solar units do not have no-load costs; Section 11.5 explicitly states battery and flywheel no-load costs are equal to zero. This constraint is fully aligned with the rule text."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{{Wind, Solar, Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.1 explicitly states wind unit Performance Factors are equal to 1.0; Section 10.1 explicitly states solar unit Performance Factors are equal to 1.0; Section 11.1 explicitly states battery and flywheel Performance Factors are equal to 1.0. This constraint matches the rule text requirements exactly."
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{{start\\_fuel}}_{{i}} = 0, \\quad \\forall i \\in \\{{Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.4 explicitly states that battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero, which is directly reflected in this constraint."
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{{ and }} TFRC^{{start}}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 explicitly states that solar unit's Start Fuel and Total Fuel Related Costs are equal to zero. The note about possible non-fuel components does not conflict with the constraint, as the constraint only covers the fuel-related start-up cost components specified in the rule."
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{{SOC}}_{{i,t}} = S^{{SOC}}_{{i,t-1}} + \\eta^{{ch}}_{{i}} \\cdot Q^{{ch}}_{{i,t}} - \\frac{{Q^{{dis}}_{{i,t}}}}{{\\eta^{{dis}}_{{i}}}}, \\quad \\forall i \\in \\{{Battery, Flywheel\\}}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.1 defines efficiency factors for batteries and flywheels as the ratio of generation produced to the amount of electricity used to charge. The state of charge balance equation correctly incorporates charge and discharge efficiency to reflect energy conservation for storage resources, which is logically implied by the efficiency factor definition in the rule text."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in \\mathcal{{T}}}} u_{{i,t}} \\leq H_i^{{\\text{{max}}}}, \\quad \\forall i \\in \\mathcal{{I}}^{{\\text{{limited}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2 describes eligible run-hour restrictions including environmental limits, physical equipment limits, and fuel supply limits. Section 12.7.1 specifies that the Opportunity Cost Calculator maximizes net revenue subject to these unit-specific limits. This constraint correctly represents the run-hour limit requirement that is the basis for opportunity cost calculation as described in the rule text."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{{LMP}}_{{t,y}} = \\frac{{P_{{k(i),t,y}}}}{{\\frac{{1}}{{|T_{{m,p}}|}} \\sum_{{\\tau \\in T_{{m,p}}}} P_{{k(i),\\tau,y}}}}, \\quad \\forall t \\in T_{{m,p}}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 explicitly defines the hourly volatility scalar as the ratio of the historical bus LMP to the average historical bus LMP over all on-peak (or off-peak) hours in the corresponding historical month for the same peak type. The mathematical expression exactly matches this definition from the rule text."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{{m,p,y}} = \\frac{{1}}{{|T_{{m,p}}|}} \\sum_{{t \\in T_{{m,p}}}} \\frac{{P_{{bus,t,y}}}}{{P_{{hub,t,y}}}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{{(excluding }} P_{{hub,t,y}} = 0 \\text{{ where }} P_{{bus,t,y}} \\neq 0)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 defines the on-peak/off-peak basis differential as the average of the ratio of hourly bus LMP to hourly Western Hub LMP over the relevant historical hours. Section 12.5.1 explicitly specifies that hours where the Western Hub LMP is zero and the bus LMP is non-zero are null and excluded from the average. The mathematical expression correctly implements both requirements from the rule text."
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in T}} u_{{i,t}} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 12.7.1) states that the optimization selects hours of operation subject to unit-specific environmental or operational limits, which include run hour restrictions. The constraint correctly limits total operating hours to a given run hour limit (RHL_i)."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{\\tau = t}}^{{\\min(t+MRT_i-1, |T|)}} u_{{i,\\tau}} \\geq MRT_i \\cdot v_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 12.7.9) describes minimum runtime logic for the Opportunity Cost Calculator, requiring that if a unit is committed, it must run for at least its minimum runtime. The constraint enforces that after a start-up (v_i,t=1), the unit must be on for at least MRT_i consecutive hours."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{\\tau = t}}^{{\\min(t+MDT_i-1, |T|)}} (1 - u_{{i,\\tau}}) \\geq MDT_i \\cdot w_{{i,t}}, \\quad \\forall i \\in I, t \\in T \\quad \\text{{where}} \\quad w_{{i,t}} \\geq u_{{i,t-1}} - u_{{i,t}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 12.7.7) lists 'minimum downtime' as an operating parameter necessary for the calculation. This constraint correctly enforces that after a shutdown, the unit must remain off for at least MDT_i consecutive hours before it can restart."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in T}} v_{{i,t}} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 12.7.7) includes 'maximum weekly starts, maximum daily starts' as operating parameters necessary for the calculation. This constraint limits the total number of start-ups over the compliance period to a maximum allowed starts limit."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{{eco\\_min}}_{{i}} \\cdot u_{{i,t}} \\leq Q_{{i,t}} \\leq Q^{{eco\\_max}}_{{i}} \\cdot u_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 12.7.7) lists 'Economic Minimum, Economic Maximum' as operating parameters necessary for the calculation. The constraint correctly bounds the output between economic minimum and maximum when the unit is committed (u_i,t=1), and forces output to zero when not committed."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{{i,t}} \\geq u_{{i,t}} - u_{{i,t-1}}, \\quad \\forall i \\in I, t \\in T \\setminus \\{{1\\}} \\quad \\text{{with}} \\quad u_{{i,0}} \\text{{ given}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 12.7.7) includes 'start-up emission rates, fuel consumption rates during start-up' as operating parameters, implying start-up events need to be tracked. This constraint correctly defines the start-up indicator v_i,t based on the transition from off to on."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{{bid}}_{{i,t,n}} \\leq P^{{bid}}_{{i,t,n+1}}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{{|N|\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Attachment B.5) states that the cost offer curve must be monotonically increasing. This constraint enforces that each successive bid price block is non-decreasing."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{{SR}}_{{i}} \\leq SRCap_i, \\quad \\forall i \\in \\{{Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 11.7) states: 'The cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve.' This constraint correctly caps the synchronized reserve cost for battery/flywheel units."
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{{1}}{{168}} \\sum_{{\\tau \\in T^{{reg}}_{{i,168}}}} \\frac{{P^{{RT}}_{{k(i),\\tau}} \\cdot Q^{{nec}}_{{i,\\tau}}}}{{Q^{{reg}}_{{i}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 11.8) provides the equation: 'Energy Storage Unit Losses = (Real-time bus LMP * Net energy consumed) / Regulation offer' and specifies it is calculated as the average over the last 168-hour periods with accepted regulation offers. The constraint correctly implements this calculation as a 7-day (168-hour) rolling average."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text (Section 12.5.8 and 12.6.7) states: 'If the final opportunity cost component is less than zero, then the opportunity cost component will be set to zero.' This constraint enforces that opportunity cost must be non-negative."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "formulation": "p_{{i,t}} ≥ 0",
+                    "math_expression": "Q_{{i,t}} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text does not explicitly state non-negativity, but it is a fundamental physical and economic constraint implied in all generation dispatch problems. The mathematical expression correctly represents that power output cannot be negative."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "formulation": "u_{{i,t}} ∈ {{0,1}}",
+                    "math_expression": "u_{{i,t}} \\in \\{{0, 1\\}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text discusses unit commitment and dispatch (e.g., in opportunity cost calculations, Sections 12.5.7, 12.6.6, 12.7.9), which inherently requires binary on/off decisions. The mathematical expression correctly defines binary variables."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{{i,t}} = 0, \\quad \\forall i \\in \\{{Solar\\}}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 explicitly states: 'Solar unit's fuel costs are equal to zero.' The constraint correctly applies only to solar units. The exclusion of wind units is justified because Section 9.2 requires accounting for RECs and PTCs in the Fuel Cost Policy, implying fuel cost may not be strictly zero."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "formulation": "NLC_i = 0 for i ∈ {{Wind, Solar, Battery, Flywheel}}",
+                    "math_expression": "C^{{nl}}_{{i}} = 0, \\quad \\forall i \\in \\{{Wind, Solar, Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 9.5, 10.5, and 11.5 explicitly state that wind units, solar units, and batteries/flywheels have no-load costs equal to zero. The mathematical expression correctly sets no-load cost to zero for these resource types."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "formulation": "PF_i = 1.0 for i ∈ {{Wind, Solar, Battery, Flywheel}}",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{{Wind, Solar, Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 9.1, 10.1, and 11.1 explicitly state that performance factors for wind, solar, battery, and flywheel units are equal to 1.0. The mathematical expression correctly sets PF = 1.0 for these resource types."
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{{start\\_fuel}}_{{i}} = 0, \\quad \\forall i \\in \\{{Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.4 explicitly states: 'Battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero.' The mathematical expression correctly sets start-up fuel cost to zero for batteries and flywheels."
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{{ and }} TFRC^{{start}}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 explicitly states: 'Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero.' The mathematical expression correctly sets these fuel-related start-up cost components to zero for solar units."
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{{SOC}}_{{i,t}} = S^{{SOC}}_{{i,t-1}} + \\eta^{{ch}}_{{i}} \\cdot Q^{{ch}}_{{i,t}} - \\frac{{Q^{{dis}}_{{i,t}}}}{{\\eta^{{dis}}_{{i}}}}, \\quad \\forall i \\in \\{{Battery, Flywheel\\}}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.1 discusses efficiency factors for batteries and flywheels, measuring 'the ratio of generation produced to the amount of electricity used to charge.' This implies energy conservation with efficiency losses. The mathematical expression correctly models state-of-charge dynamics with charging/discharging efficiencies."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in \\mathcal{{T}}}} u_{{i,t}} \\leq H_i^{{\\text{{max}}}}, \\quad \\forall i \\in \\mathcal{{I}}^{{\\text{{limited}}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.2.1, 12.2.2, and 12.7.1 describe environmental run-hour restrictions and operational limitations that constrain total operating hours. The opportunity cost calculation (Sections 12.5.8, 12.6.7, 12.7.6) involves optimizing subject to such limits. The mathematical expression correctly sums binary commitment variables over time and bounds by a maximum hour limit."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{{LMP}}_{{t,y}} = \\frac{{P_{{k(i),t,y}}}}{{\\frac{{1}}{{|T_{{m,p}}|}} \\sum_{{\\tau \\in T_{{m,p}}}} P_{{k(i),\\tau,y}}}}, \\quad \\forall t \\in T_{{m,p}}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 explicitly defines the hourly volatility scalar: 'For an on-peak hour in the optimization period, the hourly volatility scalar will be calculated as the ratio of the historical bus LMP to the average historical bus LMP, with the average being taken over all on-peak hours during the identified historical time period where the month corresponds to the month of the on-peak hour in the optimization period.' The mathematical expression correctly implements this definition."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{{m,p,y}} = \\frac{{1}}{{|T_{{m,p}}|}} \\sum_{{t \\in T_{{m,p}}}} \\frac{{P_{{bus,t,y}}}}{{P_{{hub,t,y}}}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{{(excluding }} P_{{hub,t,y}} = 0 \\text{{ where }} P_{{bus,t,y}} \\neq 0)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.5.1 and 12.6.1 define the basis differential as the average of the ratio of hourly bus LMP to hourly Western Hub LMP over peak or off-peak hours in a month, with special handling when PJMWHLMP is zero: 'When PJMWHLMP is zero and the BUSLMP is zero, then the ratio value is one. If PJMWHLMP is zero and the BUSLMP is not zero, then the value is null and it is not included in the average.' The mathematical expression correctly implements this averaging with the specified exclusion."
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in T}} u_{{i,t}} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This aligns with Section 12.2.1 and 12.2.2, which state that Energy Market Opportunity Costs apply to externally imposed environmental run-hour restrictions or physical equipment limitations that restrict the number of run hours. The constraint correctly limits total operating hours to the run hour limit (RHL_i)."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{\\tau = t}}^{{\\min(t+MRT_i-1, |T|)}} u_{{i,\\tau}} \\geq MRT_i \\cdot v_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.7 and 12.6.6 explicitly mention that units with minimum runtime parameter restrictions must have their margins calculated in blocks of adjacent hours based on the minimum runtime. This mathematical formulation correctly enforces that logic."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{\\tau = t}}^{{\\min(t+MDT_i-1, |T|)}} (1 - u_{{i,\\tau}}) \\geq MDT_i \\cdot w_{{i,t}}, \\quad \\forall i \\in I, t \\in T \\quad \\text{where} \\quad w_{{i,t}} \\geq u_{{i,t-1}} - u_{{i,t}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While Section 12.7.7 lists 'minimum downtime' as an operating parameter that must be provided, the rule text does not explicitly require a minimum downtime constraint in the opportunity cost calculation methodology. Therefore, while plausible, this constraint is not directly supported by the provided rule text and may be extraneous for the specific optimization context described."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in T}} v_{{i,t}} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.2 states that physical equipment limitations eligible for Non-Regulatory Opportunity Cost include restrictions on the number of starts. Section 12.7.7 also requires submission of 'maximum weekly starts' and 'maximum daily starts' as operating parameters. This constraint correctly enforces such a limit."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{{eco\\_min}}_{{i}} \\cdot u_{{i,t}} \\leq Q_{{i,t}} \\leq Q^{{eco\\_max}}_{{i}} \\cdot u_{{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.7 lists 'Economic Minimum' and 'Economic Maximum' as required operating parameters. Sections 12.5.7 and 12.6.6 reference 'Unit economic maximum' as an input. This standard UC constraint is consistent with the requirement to model unit-specific dispatch limits."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{{i,t}} \\geq u_{{i,t}} - u_{{i,t-1}}, \\quad \\forall i \\in I, t \\in T \\setminus \\{{1\\}} \\quad \\text{with} \\quad u_{{i,0}} \\text{ given}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While start-up costs are referenced multiple times (e.g., Sections 12.5.7, 12.6.6), and start-up indicators are implied, the exact logical relationship between commitment status and start-up variables is not specified in the rule text. The inequality form used here is common but not explicitly mandated; the rule focuses on cost impacts rather than binary variable definitions."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{{bid}}_{{i,t,n}} \\leq P^{{bid}}_{{i,t,n+1}}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{{|N|\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Attachment B.5 explicitly states: 'The calculated no-load cost may need to be adjusted to allow for the first incremental point of the unit's generator offer curve to comply with PJM's monotonically increasing curve requirement.' This confirms the requirement for non-decreasing incremental cost blocks."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{{SR}}_{{i}} \\leq SRCap_i, \\quad \\forall i \\in \\{{Battery, Flywheel\\}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.7 explicitly states: 'The cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve...' This constraint directly implements that rule."
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{{1}}{{168}} \\sum_{{\\tau \\in T^{{reg}}_{{i,168}}}} \\frac{{P^{{RT}}_{{k(i),\\tau}} \\cdot Q^{{nec}}_{{i,\\tau}}}}{{Q^{{reg}}_{{i}}}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 11.8 defines Energy Storage Unit Losses as '(Real-time bus LMP * Net energy consumed) / Regulation offer' averaged over the last 168 hours with accepted regulation offers. However, the math expression uses a simple average (1/168) without specifying that only hours with accepted regulation offers should be included, which is a key condition in the rule. Thus, the formulation is incomplete."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Both Section 12.5.8 and 12.6.7 explicitly state: 'If the final opportunity cost component is less than zero, then the opportunity cost component will be set to zero.' This constraint correctly enforces non-negativity."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "While not explicitly stated in the rule text, non-negativity of power output is a standard physical requirement for all generation resources and is implicitly assumed across all unit types described (wind, solar, batteries, etc.). The rule text does not contradict this, and it aligns with basic operational reality."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "math_expression": "u_{i,t} \\in \\{0, 1\\}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Although the rule text focuses on cost development rather than unit commitment modeling, binary commitment variables are standard in optimization formulations for thermal units. For wind and solar, which are typically non-dispatchable, u_{i,t} may be fixed to 1 when available, but the binary nature remains consistent with market modeling conventions implied by PJM’s broader framework."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{i,t} = 0, \\quad \\forall i \\in \\{Solar\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 explicitly states: 'Solar unit's fuel costs are equal to zero.' This directly supports the constraint. The exclusion of wind is justified because Section 9.2 notes that wind fuel cost policy must address RECs and PTCs, suggesting potential non-zero accounting entries even though no physical fuel is consumed."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{nl}_{i} = 0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.5 states 'Wind Units do not have no-load costs.' Section 10.5 states 'Solar units do not have no-load Costs.' Section 11.5 states 'Battery and flywheel no-load costs are equal to zero.' This fully supports the constraint for all four resource types."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.1: 'Wind units do not burn fuel so Performance Factors are equal to 1.0.' Section 10.1: 'Solar units do not burn fuel so Performance Factors are equal to 1.0.' Section 11.1: 'Battery and flywheel Performance Factors are equal to 1.0.' This explicitly confirms the constraint for all listed technologies."
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{start\\_fuel}_{i} = 0, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.4 states: 'Battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero.' This directly validates the constraint."
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{ and } TFRC^{start}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 states: 'Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero.' This matches the mathematical expression exactly, confirming consistency."
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch}_{i} \\cdot Q^{ch}_{i,t} - \\frac{Q^{dis}_{i,t}}{\\eta^{dis}_{i}}, \\quad \\forall i \\in \\{Battery, Flywheel\\}, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While Section 11.1 introduces the concept of an 'Efficiency factor' as the ratio of generation produced to electricity used to charge, it does not specify separate charging and discharging efficiencies (\\eta^{ch} and \\eta^{dis}). The rule text implies a single round-trip efficiency factor, not distinct charge/discharge efficiencies. Therefore, the use of two separate efficiency parameters is not fully supported by the rule text."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} u_{i,t} \\leq H_i^{\\text{max}}, \\quad \\forall i \\in \\mathcal{I}^{\\text{limited}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.1 defines Energy Market Opportunity Costs as arising from 'externally imposed environmental run-hour restriction,' including 'direct run hour restriction' and 'heat input limitation.' Section 12.7.1 states the Opportunity Cost Calculator operates 'subject to the unit specific environmental or operational limits' and that the opportunity cost is the 'shadow price corresponding to the binding environmental or operational limit.' This directly supports the inclusion of a run-hour (or equivalent) constraint in the optimization model."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{LMP}_{t,y} = \\frac{P_{k(i),t,y}}{\\frac{1}{|T_{m,p}|} \\sum_{\\tau \\in T_{m,p}} P_{k(i),\\tau,y}}, \\quad \\forall t \\in T_{m,p}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 describes the hourly volatility scalar as 'the ratio of the historical bus LMP to the average historical bus LMP, with the average being taken over all on peak hours during the identified historical time period where the month corresponds to the month of the on peak hour in the optimization period.' This matches the mathematical formulation precisely."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{m,p,y} = \\frac{1}{|T_{m,p}|} \\sum_{t \\in T_{m,p}} \\frac{P_{bus,t,y}}{P_{hub,t,y}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{(excluding } P_{hub,t,y} = 0 \\text{ where } P_{bus,t,y} \\neq 0)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.1 and 12.6.1 both define the basis differential as the average of the ratio of hourly bus LMP to hourly Western Hub LMP over peak or off-peak hours, with the explicit note: 'If PJMWHLMP is zero and the BUSLMP is not zero, then the value is null and it is not included in the average.' This is accurately reflected in the constraint description and math expression."
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} u_{i,t} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.1 defines Energy Market Opportunity Costs associated with externally imposed environmental run-hour restrictions, and Section 12.7.6 describes the optimization as being subject to unit-specific environmental or operational limits (run hour limits), where the opportunity cost is the shadow price corresponding to the binding limit."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MRT_i-1, |T|)} u_{i,\\tau} \\geq MRT_i \\cdot v_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.9 explicitly defines the minimum run time logic for the Opportunity Cost Calculator, stating that for generators with minimum runtime greater than one hour, the unit will only be committed if revenue net of startup and operating cost for the minimum runtime is positive, and must operate for the minimum runtime once started."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MDT_i-1, |T|)} (1 - u_{i,\\tau}) \\geq MDT_i \\cdot w_{i,t}, \\quad \\forall i \\in I, t \\in T \\quad \\text{where} \\quad w_{i,t} \\geq u_{i,t-1} - u_{i,t}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.7 lists 'minimum downtime' as a required operating parameter necessary for the calculation of opportunity costs in the Opportunity Cost Calculator, implying this constraint must be respected in the optimization."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.2 allows for Non-Regulatory Opportunity Costs for physical equipment limitations that cause a restriction in the number of starts, and Section 12.7.7 explicitly lists 'maximum weekly starts' and 'maximum daily starts' as required operating parameters for the Opportunity Cost Calculator."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{eco\\_min}_{i} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{eco\\_max}_{i} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.7 explicitly requires 'Economic Minimum' and 'Economic Maximum' as operating parameters necessary for the Opportunity Cost Calculator, defining the feasible generation output range for committed units."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{i,t} \\geq u_{i,t} - u_{i,t-1}, \\quad \\forall i \\in I, t \\in T \\setminus \\{1\\} \\quad \\text{with} \\quad u_{i,0} \\text{ given}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This constraint is implicit in the unit commitment formulation described in Section 12.7, which requires tracking start-up decisions to account for start-up costs (Section 12.5.7, 12.6.6) and enforce minimum run time restrictions (Section 12.7.9)."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{|N|\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Attachment B.5 explicitly requires that the unit's generator offer curve comply with PJM's 'monotonically increasing curve requirement,' and describes adjusting no-load costs to ensure incremental costs are monotonically increasing."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{SR}_{i} \\leq SRCap_i, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.7 explicitly states that 'The cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve.'"
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{1}{168} \\sum_{\\tau \\in T^{reg}_{i,168}} \\frac{P^{RT}_{k(i),\\tau} \\cdot Q^{nec}_{i,\\tau}}{Q^{reg}_{i}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.8 explicitly defines Energy Storage Unit Losses as 'the calculated average of seven (7) days of rolling hourly periods where the real-time bus LMP ($/MWh) at the plant node is multiplied by the net energy consumed (MWh) when regulating divided by the regulation offer (MW),' consisting of the last 168-hour periods (7 days) with accepted regulation offers."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.8 states 'If the final opportunity cost component is less than zero, then the opportunity cost component will be set to zero,' and Section 12.6.7 contains the identical requirement for the short-term method."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "formulation": "p_{i,t} ≥ 0",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with the physical requirement that power generation output cannot be negative, which is implicitly required for all generating units (Wind, Solar, Battery, Flywheel) described in the manual."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "formulation": "u_{i,t} ∈ {0,1}",
+                    "math_expression": "u_{i,t} \\in \\{0, 1\\}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with the unit commitment framework implied by the start-up cost calculations (Sections 9.4, 10.4, 11.4) and opportunity cost calculations (Section 12.7) which require binary on/off states to determine starts and run-hours."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{i,t} = 0, \\quad \\forall i \\in \\{Solar\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 explicitly states 'Solar unit's fuel costs are equal to zero.' Section 9.2 for Wind units requires accounting for RECs and PTCs in the Fuel Cost Policy, implying a different treatment than a strict zero value, correctly justifying the exclusion of Wind from this constraint."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "formulation": "NLC_i = 0 for i ∈ {Wind, Solar, Battery, Flywheel}",
+                    "math_expression": "C^{nl}_{i} = 0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.5 states 'Wind Units do not have no-load costs,' Section 10.5 states 'Solar units do not have no-load Costs,' and Section 11.5 states 'Battery and flywheel no-load costs are equal to zero.'"
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "formulation": "PF_i = 1.0 for i ∈ {Wind, Solar, Battery, Flywheel}",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.1 states 'Wind units do not burn fuel so Performance Factors are equal to 1.0,' Section 10.1 states 'Solar units do not burn fuel so Performance Factors are equal to 1.0,' and Section 11.1 states 'Battery and flywheel Performance Factors are equal to 1.0.'"
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{start\\_fuel}_{i} = 0, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.4 explicitly states 'Battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero.'"
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{ and } TFRC^{start}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 explicitly states 'Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero.'"
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch}_{i} \\cdot Q^{ch}_{i,t} - \\frac{Q^{dis}_{i,t}}{\\eta^{dis}_{i}}, \\quad \\forall i \\in \\{Battery, Flywheel\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Consistent with Section 11.1 which defines Efficiency Factors as measuring 'the ratio of generation produced to the amount of electricity used to charge,' implying energy conservation with efficiency losses that must be tracked over time via state of charge accounting."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} u_{i,t} \\leq H_i^{\\text{max}}, \\quad \\forall i \\in \\mathcal{I}^{\\text{limited}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.2.1 explicitly mentions 'direct run hour restriction' as an example of Energy Market Opportunity Costs, and Section 12.7.6 describes the Opportunity Cost Calculator optimizing 'subject to the unit specific environmental or operational limits,' where the shadow price corresponds to the binding limit on run-hours or starts."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{LMP}_{t,y} = \\frac{P_{k(i),t,y}}{\\frac{1}{|T_{m,p}|} \\sum_{\\tau \\in T_{m,p}} P_{k(i),\\tau,y}}, \\quad \\forall t \\in T_{m,p}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 explicitly defines the hourly volatility scalar calculation as 'the ratio of the historical bus LMP to the average historical bus LMP, with the average being taken over all on peak hours... where the month corresponds to the month of the on peak hour in the optimization period' (and similarly for off-peak)."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{m,p,y} = \\frac{1}{|T_{m,p}|} \\sum_{t \\in T_{m,p}} \\frac{P_{bus,t,y}}{P_{hub,t,y}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{(excluding } P_{hub,t,y} = 0 \\text{ where } P_{bus,t,y} \\neq 0)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.5.1 and 12.6.1 describe calculating the basis differential as the average of the ratio of hourly bus LMP to hourly Western Hub LMP, with specific instructions that 'If PJMWHLMP is zero and the BUSLMP is not zero, then the value is null and it is not included in the average.'"
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} u_{i,t} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.1 states that the Opportunity Cost Calculator selects hours of operation subject to unit specific environmental or operational limits, and Sections 12.2.1-12.2.2 describe restrictions in run hours as qualifying limitations. Representing a run-hour cap as the sum of on/off commitment indicators over the compliance period being less than or equal to a run-hour limit is consistent with that rule text."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MRT_i-1, |T|)} u_{i,\\tau} \\geq MRT_i \\cdot v_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.9 explicitly gives minimum run time logic, distinguishing units with minimum runtime greater than one hour and requiring commitment only when revenue over the minimum runtime is positive. Sections 12.5.7 and 12.6.6 also state that margins are calculated in blocks based on the unit-specific minimum runtime parameter restriction. Modeling startup to enforce at least MRT_i consecutive committed hours is consistent with that requirement."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MDT_i-1, |T|)} (1 - u_{i,\\tau}) \\geq MDT_i \\cdot w_{i,t}, \\quad \\forall i \\in I, t \\in T \\quad \\text{where} \\quad w_{i,t} \\geq u_{i,t-1} - u_{i,t}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.7 lists minimum downtime as an operating parameter necessary for the opportunity cost calculation. While the manual does not write the downtime equation explicitly, requiring a unit to remain off for MDT_i hours after shutdown is a standard and faithful mathematical representation of that operating parameter, so it is consistent with the rule text."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Sections 12.2.2 and 12.7.7 recognize physical equipment limitations that restrict the number of starts, and Section 12.7.7 specifically lists maximum weekly starts and maximum daily starts as required operating parameters. However, the given expression imposes only a single aggregate cap over the whole horizon. That does not fully capture daily or weekly start limits as stated in the rule text, which would require limits over each relevant daily or weekly subperiod."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{eco\\_min}_{i} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{eco\\_max}_{i} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.5.7, 12.6.6, and 12.7.7 reference unit economic maximum and economic minimum as operating parameters relevant to the opportunity cost calculation. Constraining dispatch to lie between economic minimum and economic maximum when committed, and to zero when not committed, is consistent with those unit-specific operating limits."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{i,t} \\geq u_{i,t} - u_{i,t-1}, \\quad \\forall i \\in I, t \\in T \\setminus \\{1\\} \\quad \\text{with} \\quad u_{i,0} \\text{ given}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text uses start-up costs and number-of-starts limitations in Sections 12.5.7, 12.6.6, 12.7.7, and 12.7.9, so a startup indicator linked to an off-to-on transition is conceptually consistent. However, the item is labeled as an equality while the mathematical expression is only an inequality. By itself, v_{i,t} \\ge u_{i,t}-u_{i,t-1} does not ensure that v_{i,t} is 1 if and only if a startup occurs unless additional binary and upper-bound logic is included. Therefore the formulation is not fully correct."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{|N|\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Attachment B.2, B.5, and related examples explicitly refer to PJM's monotonically increasing curve requirement and explain that no-load cost may need to be adjusted so the first incremental point complies. Requiring successive incremental bid blocks to be nondecreasing is consistent with that rule text."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{SR}_{i} \\leq SRCap_i, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.7 explicitly states that the cost to provide synchronized reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide synchronized reserve. The inequality directly matches that statement."
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{1}{168} \\sum_{\\tau \\in T^{reg}_{i,168}} \\frac{P^{RT}_{k(i),\\tau} \\cdot Q^{nec}_{i,\\tau}}{Q^{reg}_{i}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 11.8 states that Energy Storage Unit Losses shall be the calculated average of seven days of rolling hourly periods where real-time bus LMP is multiplied by net energy consumed when regulating divided by the regulation offer, and that the seven days shall consist of the unit's last 168-hour periods with accepted regulation offers. The provided expression captures the averaging idea, but it uses a constant regulation offer Q^{reg}_{i} rather than an hourly or period-specific accepted regulation offer, and it does not clearly enforce that the averaging set is exactly the last 168 accepted regulation-offer hours. Thus it is not fully aligned with the rule text."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.5.8 and 12.6.7 explicitly state that if the final opportunity cost component or adder is less than zero, it will be set to zero. The non-negativity constraint is consistent with that rule."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{i,t} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text provided does not state a general dispatch non-negativity constraint or formulate a market-clearing dispatch model over all units and times. This is a generic optimization assumption rather than a constraint grounded in the cited PJM Manual 15 sections."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "math_expression": "u_{i,t} \\in \\{0, 1\\}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The cited rule text discusses cost development, opportunity cost methodology, and operating limits, but it does not explicitly define a unit commitment variable or require a binary commitment formulation. This is a standard UC modeling choice, not a constraint stated or implied by the text."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{i,t} = 0, \\quad \\forall i \\in \\{Solar\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 explicitly states that solar unit fuel costs are equal to zero. The exclusion of wind from a strict zero-fuel-cost equality is consistent with Section 9.2, which instead requires the Fuel Cost Policy to explain treatment of RECs and PTCs."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{nl}_{i} = 0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This matches Sections 9.5, 10.5, and 11.5, which state that wind units do not have no-load costs, solar units do not have no-load costs, and battery/flywheel no-load costs are equal to zero."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 9.1, 10.1, and 11.1 explicitly state that wind, solar, battery, and flywheel performance factors are equal to 1.0."
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{start\\_fuel}_{i} = 0, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 11.4 states that battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero. The constraint captures only one start-up fuel cost term and does not fully represent both required zero-valued components."
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{ and } TFRC^{start}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 explicitly states that solar unit Start Fuel and Total Fuel Related Costs are equal to zero. The description correctly limits the zero requirement to fuel-related start-up components."
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{SOC}_{i,t} = S^{SOC}_{i,t-1} + \\eta^{ch}_{i} \\cdot Q^{ch}_{i,t} - \\frac{Q^{dis}_{i,t}}{\\eta^{dis}_{i}}, \\quad \\forall i \\in \\{Battery, Flywheel\\}, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 11.1 defines efficiency factor conceptually as the ratio of generation produced to electricity used to charge, but the provided rule text does not state an intertemporal state-of-charge balance equation, nor does it define separate charging/discharging efficiencies or SOC state variables. This is a plausible engineering formulation, but it is not supported by the cited text as written."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in \\mathcal{T}} u_{i,t} \\leq H_i^{\\text{max}}, \\quad \\forall i \\in \\mathcal{I}^{\\text{limited}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text supports the existence of environmental or operational limits that can restrict starts or run hours, and states that opportunity cost is the shadow price of the binding limit. However, the text is broader than a single run-hour cap: limits may be emissions totals, starts, run hours, heat input, or rolling compliance-period constraints. The proposed formulation is therefore only a partial representation of the allowed limitations."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{LMP}_{t,y} = \\frac{P_{k(i),t,y}}{\\frac{1}{|T_{m,p}|} \\sum_{\\tau \\in T_{m,p}} P_{k(i),\\tau,y}}, \\quad \\forall t \\in T_{m,p}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 defines the hourly volatility scalar as the ratio of the historical bus LMP to the average historical bus LMP, with the average taken over all on-peak or off-peak hours during the identified historical time period for the corresponding month. The expression is consistent with that definition."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{m,p,y} = \\frac{1}{|T_{m,p}|} \\sum_{t \\in T_{m,p}} \\frac{P_{bus,t,y}}{P_{hub,t,y}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{(excluding } P_{hub,t,y} = 0 \\text{ where } P_{bus,t,y} \\neq 0)",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Sections 12.5.1, 12.6.1, and 12.7.2 support averaging the hourly bus-to-hub ratio over peak or off-peak hours and excluding null cases when hub price is zero and bus price is non-zero. However, the rule also explicitly states that when both PJMWHLMP and BUSLMP are zero, the ratio value is one. That special case is missing from the mathematical expression, so the formulation is incomplete."
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "Run hour limitation constraint: Total operating hours over the compliance period must not exceed the environmental or operational run hour limit",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} u_{i,t} \\leq RHL_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in Section 12.7.1 states that the Opportunity Cost Calculator selects hours of operation subject to unit-specific environmental or operational limits, and Section 12.7.6 references the binding environmental or operational limit. The run hour limitation is a core constraint of the optimization, and the mathematical expression correctly captures that total operating hours must not exceed the run hour limit RHL_i."
+                },
+                {
+                    "description": "Minimum run time constraint: If unit i starts up, it must operate for at least MRT_i consecutive hours",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MRT_i-1, |T|)} u_{i,\\tau} \\geq MRT_i \\cdot v_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.9 explicitly states that for a generator with a minimum runtime greater than one hour, the Opportunity Cost Calculator will commit the unit only if the revenue net of startup and hourly operating cost for the minimum runtime is greater than $0, and Sections 12.5.7 and 12.6.6 both reference unit-specific minimum runtime parameter restrictions in calculating margins in blocks of adjacent hours. The mathematical expression correctly enforces that once a unit starts, it must run for at least MRT_i consecutive hours."
+                },
+                {
+                    "description": "Minimum downtime constraint: If unit i shuts down, it must remain off for at least MDT_i consecutive hours before restarting",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{\\tau = t}^{\\min(t+MDT_i-1, |T|)} (1 - u_{i,\\tau}) \\geq MDT_i \\cdot w_{i,t}, \\quad \\forall i \\in I, t \\in T \\quad \\text{where} \\quad w_{i,t} \\geq u_{i,t-1} - u_{i,t}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.7 lists minimum downtime as one of the operating parameters necessary for the calculation that Market Participants must make available to the MMU. The mathematical expression correctly captures the minimum downtime constraint, consistent with the rule text's inclusion of this parameter."
+                },
+                {
+                    "description": "Maximum starts limitation: Number of start-ups in the compliance period must not exceed maximum weekly or daily starts as specified by physical equipment limitations",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{t \\in T} v_{i,t} \\leq MaxStarts_i, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.7 explicitly lists maximum weekly starts and maximum daily starts as operating parameters necessary for the calculation. The mathematical expression correctly constrains the total number of start-ups to not exceed the maximum starts limit."
+                },
+                {
+                    "description": "Dispatch limits: Output must be between economic minimum and economic maximum when committed, and zero when not committed",
+                    "type": "inequality",
+                    "math_expression": "Q^{eco\\_min}_{i} \\cdot u_{i,t} \\leq Q_{i,t} \\leq Q^{eco\\_max}_{i} \\cdot u_{i,t}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.7 lists Economic Minimum and Economic Maximum as operating parameters necessary for the calculation. Section 12.5.7 references unit economic maximum as an input. The mathematical expression correctly bounds dispatch output between economic minimum and maximum when the unit is committed, and zero otherwise."
+                },
+                {
+                    "description": "Start-up logic constraint: Start-up indicator is 1 if unit transitions from off to on",
+                    "type": "equality",
+                    "math_expression": "v_{i,t} \\geq u_{i,t} - u_{i,t-1}, \\quad \\forall i \\in I, t \\in T \\setminus \\{1\\} \\quad \\text{with} \\quad u_{i,0} \\text{ given}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in Sections 12.5.7, 12.6.6, and 12.7.9 references start-up costs and start-up events, implying that a start-up indicator variable is needed to track when a unit transitions from off to on. The mathematical expression correctly defines the start-up indicator as being triggered when a unit transitions from offline to online."
+                },
+                {
+                    "description": "Monotonically increasing incremental cost curve requirement: Each successive incremental block of the cost offer curve must have equal or higher price than the previous block",
+                    "type": "inequality",
+                    "math_expression": "P^{bid}_{i,t,n} \\leq P^{bid}_{i,t,n+1}, \\quad \\forall i \\in I, t \\in T, n \\in N \\setminus \\{|N|\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Attachment B (Sections B.2 through B.5) explicitly discusses the monotonically increasing curve requirement for cost offers. Section B.5 states that the calculated no-load cost may need to be adjusted to allow the first incremental point of the unit's generator offer curve to comply with PJM's monotonically increasing curve requirement. The mathematical expression correctly captures this requirement."
+                },
+                {
+                    "description": "Battery/Flywheel synchronized reserve cost cap: Cost to provide synchronized reserves shall not exceed expected value of penalty for failing to provide",
+                    "type": "inequality",
+                    "math_expression": "C^{SR}_{i} \\leq SRCap_i, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.7 explicitly states that the cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve. The mathematical expression correctly captures this cap constraint for battery and flywheel resources."
+                },
+                {
+                    "description": "Battery/Flywheel energy storage losses calculation: For regulation service, losses calculated as seven-day rolling average of (RT Bus LMP * Net energy consumed) / Regulation offer",
+                    "type": "equality",
+                    "math_expression": "ESLoss_i = \\frac{1}{168} \\sum_{\\tau \\in T^{reg}_{i,168}} \\frac{P^{RT}_{k(i),\\tau} \\cdot Q^{nec}_{i,\\tau}}{Q^{reg}_{i}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.8 explicitly states that Energy Storage Unit Losses shall be the calculated average of seven (7) days of rolling hourly periods where the real-time bus LMP ($/MWh) at the plant node is multiplied by the net energy consumed (MWh) when regulating divided by the regulation offer (MW), using the unit's last 168-hour periods with accepted regulation offers. The mathematical expression correctly captures this formula with 168 hours (7 days × 24 hours)."
+                },
+                {
+                    "description": "Opportunity cost non-negativity: If calculated opportunity cost is less than zero, set to zero",
+                    "type": "inequality",
+                    "math_expression": "OC_i \\geq 0, \\quad \\forall i \\in I",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.8 states that if the final opportunity cost component is less than zero, then the opportunity cost component will be set to zero. Section 12.6.7 similarly states that if the opportunity cost adder is less than 0, the opportunity cost adder will be set to 0. The mathematical expression correctly captures this non-negativity requirement."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "Non-negative dispatch: Power output must be non-negative",
+                    "type": "inequality",
+                    "formulation": "p_{i,t} ≥ 0",
+                    "math_expression": "Q_{{i,t}} \\geq 0, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text describes optimization of generator dispatch and cost offers, implying non-negative power output is a fundamental physical constraint. While not explicitly stated as a mathematical constraint, it is implied throughout the manual's discussion of generator operations and cost development."
+                },
+                {
+                    "description": "Binary commitment consistency: Commitment status must be binary (0 or 1)",
+                    "type": "equality",
+                    "formulation": "u_{i,t} ∈ {0,1}",
+                    "math_expression": "u_{{i,t}} \\in \\{0, 1\\}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text discusses unit commitment decisions (units being online or offline) throughout, particularly in the Opportunity Cost Calculator sections (12.7.6, 12.7.9) where the calculator selects hours of operation, implying binary commitment status is a standard implicit constraint in the optimization framework."
+                },
+                {
+                    "description": "Solar unit fuel costs are equal to zero as explicitly stated in Section 10.2. Wind units are excluded from this constraint because Section 9.2 requires the Fuel Cost Policy to account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs), implying the fuel cost component may reflect these credit adjustments rather than a strict zero value.",
+                    "type": "equality",
+                    "math_expression": "FuelCost_{{i,t}} = 0, \\quad \\forall i \\in \\{Solar\\}, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.2 explicitly states 'Solar unit's fuel costs are equal to zero.' Section 9.2 for wind units states the Fuel Cost Policy should account for RECs and PTCs, meaning wind fuel costs are not necessarily zero. The constraint correctly applies only to solar units."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel no-load cost: No-load costs equal zero",
+                    "type": "equality",
+                    "formulation": "NLC_i = 0 for i ∈ {Wind, Solar, Battery, Flywheel}",
+                    "math_expression": "C^{{nl}}_{{i}} = 0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.5 states 'Wind Units do not have no-load costs,' Section 10.5 states 'Solar units do not have no-load Costs,' and Section 11.5 states 'Battery and flywheel no-load costs are equal to zero.' The constraint correctly captures all four unit types."
+                },
+                {
+                    "description": "Wind, solar, battery, flywheel performance factor: Performance factor equals 1.0",
+                    "type": "equality",
+                    "formulation": "PF_i = 1.0 for i ∈ {Wind, Solar, Battery, Flywheel}",
+                    "math_expression": "PF_i = 1.0, \\quad \\forall i \\in \\{Wind, Solar, Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 9.1 states 'Wind units do not burn fuel so Performance Factors are equal to 1.0,' Section 10.1 states 'Solar units do not burn fuel so Performance Factors are equal to 1.0,' and Section 11.1 states 'Battery and flywheel Performance Factors are equal to 1.0.' The constraint correctly applies to all four unit types."
+                },
+                {
+                    "description": "Battery/Flywheel start-up fuel cost: Start fuel and total fuel related costs equal zero",
+                    "type": "equality",
+                    "math_expression": "C^{{start\\_fuel}}_{{i}} = 0, \\quad \\forall i \\in \\{Battery, Flywheel\\}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 11.4 explicitly states 'Battery and flywheel Start Fuel and Total Fuel Related Costs are equal to zero.' The constraint correctly captures this rule for batteries and flywheels."
+                },
+                {
+                    "description": "Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero (fuel-related start-up cost components are zero, but other non-fuel components such as station service may apply)",
+                    "type": "equality",
+                    "math_expression": "StartFuel_i = 0 \\text{ and } TFRC^{{start}}_i = 0, \\quad \\forall i \\in Solar",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 10.4 explicitly states 'Solar unit's Start Fuel and Total Fuel Related Costs are equal to zero.' The constraint correctly captures this rule for solar units."
+                },
+                {
+                    "description": "State of charge balance for batteries: Energy stored must account for charging and discharging efficiency over time (conservation of energy)",
+                    "type": "equality",
+                    "math_expression": "S^{{SOC}}_{{i,t}} = S^{{SOC}}_{{i,t-1}} + \\eta^{{ch}}_{{i}} \\cdot Q^{{ch}}_{{i,t}} - \\frac{{Q^{{dis}}_{{i,t}}}}{{\\eta^{{dis}}_{{i}}}}, \\quad \\forall i \\in \\{Battery, Flywheel\\}, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Section 11.1 mentions that efficiency factors measure the ratio of generation produced to the amount of electricity used to charge, but the rule text does not explicitly define a state-of-charge balance equation with separate charging and discharging efficiency parameters (η_ch and η_dis). The mathematical formulation goes beyond what is specified in the rule text, which only references a single efficiency factor concept rather than separate charge/discharge efficiencies."
+                },
+                {
+                    "description": "Run-hour restriction constraint for generators subject to environmental or operational limitations. For units with externally imposed environmental run-hour restrictions (e.g., emissions limits, direct run-hour restrictions, or heat input limitations) or non-regulatory physical limitations (e.g., equipment or fuel supply constraints), the total operating hours within the compliance period cannot exceed the specified limit. This constraint is a key input to the Opportunity Cost Calculator where the shadow price of this binding constraint represents the opportunity cost.",
+                    "type": "inequality",
+                    "math_expression": "\\sum_{{t \\in \\mathcal{T}}} u_{{i,t}} \\leq H_i^{{\\text{max}}}, \\quad \\forall i \\in \\mathcal{I}^{{\\text{limited}}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Sections 12.2.1, 12.2.2, and 12.2.3 describe environmental run-hour restrictions, physical equipment limitations, and fuel limitations as bases for opportunity costs. Section 12.7.1 states the Opportunity Cost Calculator selects hours of operation subject to unit-specific environmental or operational limits, and Section 12.7.6 defines the shadow price as the marginal decrease in net revenue due to a one-hour equivalent decrease in the binding limit. The run-hour constraint is consistent with these descriptions."
+                },
+                {
+                    "description": "Hourly volatility scalar calculation: For on-peak hours, scalar equals ratio of historical bus LMP to average historical bus LMP over all on-peak hours in corresponding month; similar for off-peak",
+                    "type": "equality",
+                    "math_expression": "\\phi^{{LMP}}_{{t,y}} = \\frac{{P_{{k(i),t,y}}}}{{\\frac{{1}}{{|T_{{m,p}}|}} \\sum_{{\\tau \\in T_{{m,p}}}} P_{{k(i),\\tau,y}}}}, \\quad \\forall t \\in T_{{m,p}}, y \\in Y",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.7.2 explicitly states: 'For an on peak hour in the optimization period, the hourly volatility scalar will be calculated as the ratio of the historical bus LMP to the average historical bus LMP, with the average being taken over all on peak hours during the identified historical time period where the month corresponds to the month of the on peak hour in the optimization period.' The mathematical expression correctly captures this definition."
+                },
+                {
+                    "description": "Basis differential calculation: Ratio of hourly bus LMP to hourly PJM Western Hub LMP, averaged over peak or off-peak hours, with null values excluded when hub price is zero but bus price is non-zero",
+                    "type": "equality",
+                    "math_expression": "\\beta_{{m,p,y}} = \\frac{{1}}{{|T_{{m,p}}|}} \\sum_{{t \\in T_{{m,p}}}} \\frac{{P_{{bus,t,y}}}}{{P_{{hub,t,y}}}}, \\quad \\forall m, p \\in P, y \\in Y \\quad \\text{(excluding } P_{{hub,t,y}} = 0 \\text{ where } P_{{bus,t,y}} \\neq 0)",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Section 12.5.1 and 12.6.1 both describe the basis differential as the average of the ratio of hourly bus LMP to hourly Western Hub LMP over peak or off-peak hours. Both sections include the note: 'When PJMWHLMP is zero and the BUSLMP is zero, then the ratio value is one. If PJMWHLMP is zero and the BUSLMP is not zero, then the value is null and it is not included in the average.' The mathematical expression correctly captures this calculation including the exclusion rule."
+                }
+            ]
+        }
+    }
+}

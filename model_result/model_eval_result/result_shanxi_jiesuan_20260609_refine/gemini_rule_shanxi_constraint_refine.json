@@ -1,0 +1,79 @@
+{
+    "explicit_constraints": [
+        {
+            "description": "结算时段约束：每15分钟为一个计量、清分及结算时段",
+            "type": "等式",
+            "math_expression": "\\Delta t = 15 \\text{ min}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "价格上下限约束：省内日前市场、实时市场分时统一结算点电价、日均价、月均价，下限为0元/兆瓦时、上限为1500元/兆瓦时，超出按边界值处理",
+            "type": "不等式",
+            "math_expression": "0 \\le P^{DA}_{k,t} \\le 1500, \\quad 0 \\le P^{RT}_{k,t} \\le 1500",
+            "evaluation_label": "符合"
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "二级价格限值约束：当日前和实时市场出清的用户侧统一结算点电价的算术平均值均超过二级价格限值上限时，按照日前和实时折算比例的较小值，对日前和实时市场发电侧节点电价、用户侧统一结算点电价进行统一折算（因电网阻塞导致日前和实时节点电价算术平均值均低于上限的机组除外）。",
+                "type": "条件等式",
+                "math_expression": "\\text{If } \\frac{1}{96} \\sum_{t=1}^{96} P^{DA,user}_{t} > P^{limit\\_2nd} \\text{ and } \\frac{1}{96} \\sum_{t=1}^{96} P^{RT,user}_{t} > P^{limit\\_2nd}: \\alpha = \\min(\\alpha^{DA}, \\alpha^{RT}), \\text{ where } \\alpha^{DA/RT} = \\frac{P^{limit\\_2nd}}{\\frac{1}{96} \\sum_{t=1}^{96} P^{DA/RT,user}_{t}}; \\text{ Then } P^{DA/RT,user}_{t} \\leftarrow P^{DA/RT,user}_{t} \\cdot \\alpha; \\text{ For unit } k, \\text{ if } \\frac{1}{96} \\sum_{t=1}^{96} P^{DA}_{k,t} \\ge P^{limit\\_2nd} \\text{ or } \\frac{1}{96} \\sum_{t=1}^{96} P^{RT}_{k,t} \\ge P^{limit\\_2nd}, \\text{ then } P^{DA/RT}_{k,t} \\leftarrow P^{DA/RT}_{k,t} \\cdot \\alpha"
+            }
+        },
+        {
+            "explicit_and_implicit_constraints": {
+                "description": "燃气机组冬季供热期电能量电费分段结算约束：供热下限以下的发电量按照政府定价结算，供热下限以上的发电量参与现货市场并按照现货价格结算。",
+                "type": "等式",
+                "math_expression": "R_{i,t} = \\min(Q_{i,t}, Q^{heat\\_min}_{i,t}) \\times P^{gov} + \\max(0, Q_{i,t} - Q^{heat\\_min}_{i,t}) \\times P^{spot}_{i,t}"
+            }
+        },
+        {
+            "description": "涉网试验惩罚约束：未完成或未开展涉网试验的新能源企业，在分摊机组启动补偿费用、调频量价补偿费用、市场结构平衡费用、阻塞平衡费用时，其月度上网电量（扣除省间现货电量）按1.2倍计算，且不再参与新能源超额获利回收费用的返还。",
+            "type": "等式",
+            "math_expression": "Q^{alloc}_{i} = 1.2 \\times (Q^{on-grid}_{i} - Q^{inter-provincial}_{i}), \\quad R^{excess\\_profit\\_return}_{i} = 0 \\quad (\\text{if test failed})"
+        },
+        {
+            "description": "中长期电量分解约束：中长期交易电量必须在日前市场开市前完成分解上报，分时电量以15分钟为时间间隔",
+            "type": "等式",
+            "math_expression": "\\sum_{t \\in T} Q^{LT}_{i,t} = Q^{LT\\_total}_{i}",
+            "evaluation_label": "符合"
+        }
+    ],
+    "implicit_constraints": [
+        {
+            "description": "机组出力上下限约束：机组在任何时段的实际出力和计划出力必须在机组的最小技术出力和最大技术出力之间，且仅在机组处于运行状态时出力大于0",
+            "type": "不等式",
+            "math_expression": "u_{i,t} Q^{\\min}_{i} \\le Q_{i,t} \\le u_{i,t} Q^{\\max}_{i}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "机组爬坡率约束：机组在相邻时段的出力变化量不能超过机组的向上爬坡率和向下爬坡率限制",
+            "type": "不等式",
+            "math_expression": "-R^{down}_{i} \\le Q_{i,t} - Q_{i,t-1} \\le R^{up}_{i}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "机组启停逻辑约束：机组的运行状态变量、启动变量和停机变量之间必须满足逻辑自洽（如启动变量为1当且仅当上一时段停机且本时段运行）",
+            "type": "等式",
+            "math_expression": "v_{i,t} - w_{i,t} = u_{i,t} - u_{i,t-1}, \\quad v_{i,t} + w_{i,t} \\le 1",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "机组最小启停时间约束：机组一旦启动必须满足最小连续运行时间，一旦停机必须满足最小停机时间",
+            "type": "不等式",
+            "math_expression": "\\sum_{\\tau=t-T^{on}_{i}+1}^{t} v_{i,\\tau} \\le u_{i,t}, \\quad \\sum_{\\tau=t-T^{off}_{i}+1}^{t} w_{i,\\tau} \\le 1 - u_{i,t}",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "申报量非负约束：机组在各市场的申报电量、出清电量、实际上网电量必须大于等于0",
+            "type": "不等式",
+            "math_expression": "Q^{bid}_{i,t,n} \\ge 0, \\quad Q^{DA, clear}_{i,t} \\ge 0, \\quad Q_{i,t} \\ge 0",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "电量平衡约束：机组的实际上网电量等于中长期分解电量、日前偏差电量与实时偏差电量之和的物理等价表达",
+            "type": "等式",
+            "math_expression": "Q_{i,t} = Q^{LT}_{i,t} + (Q^{DA, clear}_{i,t} - Q^{LT}_{i,t}) + (Q_{i,t} - Q^{DA, clear}_{i,t})",
+            "evaluation_label": "符合"
+        }
+    ]
+}

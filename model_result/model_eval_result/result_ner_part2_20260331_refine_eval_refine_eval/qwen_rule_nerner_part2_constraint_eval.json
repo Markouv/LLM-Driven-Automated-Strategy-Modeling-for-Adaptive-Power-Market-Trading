@@ -1,0 +1,826 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{{r,t}} = \\min_{{u \\in U^{{\\text{{eligible}}}}_{{r,t}}}} \\left\\{{ \\text{{bid}}_{{u,t}} : \\sum_{{u' \\in U_{{r}}}} g_{{u',t}} = D_{{r,t}} \\right\\}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k) and 3.9.7(a),(c) explicitly require that bids of directed plant, constrained-on units, test units and certain non-market ancillary service units are taken into account in central dispatch but shall not be used in the calculation of the spot price. The mathematical expression is partially inconsistent because it incorrectly formulates the spot price as the minimum eligible bid satisfying energy balance; the spot price is the dual variable of the energy balance constraint and equals the bid of the marginal eligible unit (not necessarily the minimum bid), and the given min expression does not correctly capture the marginal pricing logic or the separation of dispatch from price formation."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in clauses 3.9.1–3.9.7, 3.11 and 3.12 focuses exclusively on principles and mechanisms for spot and ancillary service price determination, bid eligibility, price caps/floors, intervention pricing and compensation; it contains no mention of ramp rates or inter-temporal rate-of-change limits on generation or load."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in clauses 3.9.1–3.9.7, 3.11 and 3.12 addresses price formation, bid exclusion, market price cap/floor application and intervention pricing but does not reference minimum up-time, start-up logic or any related unit-commitment timing constraints."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not applicable}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text in clauses 3.9.1–3.9.7, 3.11 and 3.12 addresses price formation, bid exclusion, market price cap/floor application and intervention pricing but does not reference minimum down-time, shut-down logic or any related unit-commitment timing constraints."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{{anc}}_{{u,t,s}} \\leq \\overline{{Q}}^{{anc}}_{{u,s}}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A and clause 3.11.2 require that the central dispatch process respect the quantities and performance parameters offered in each market ancillary service bid; the inequality directly implements the requirement that enabled ancillary service quantity cannot exceed the bid capability."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.9.4–3.9.6A explicitly define the market price cap and market floor price and require (3.9.5(a), 3.9.6A(a)) that spot prices at regional reference nodes must not exceed the cap or be less than the floor; when the unconstrained price would violate these bounds the price is reset to the cap or floor."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} u_{{u,t}}^{{constrained}} = 1, \\text{{ then }} u_{{u,t}} \\text{{ does not participate in marginal price setting}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.7(a) and (c) explicitly state that a scheduled generating unit, bidirectional unit, wholesale demand response unit or production unit that is constrained-on by a network constraint or to provide inertia, system strength, NSCAS or transitional services must comply with dispatch instructions but may not be taken into account in the determination of the spot price (except to the extent the unit is dispatched above its minimum loading level)."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} \\delta_t = 1 \\text{{ and intervention type }} = \\text{{3.9.3(b2)}}, \\text{{ then }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from real-time dispatch}}; \\\\ \\text{{else }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from counterfactual run}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) explicitly requires that when the reason for an AEMO intervention event falls into the listed categories (services only obtainable from a part of the region not including the RRN, or services for which no spot/ancillary price is determined), AEMO must continue to set spot prices pursuant to clause 3.9.2 and ancillary service prices pursuant to clause 3.9.2A; otherwise prices are set under the counterfactual methodology of clause 3.9.3(b)."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{{u,t}} \\geq 0, \\quad Q^{{anc}}_{{u,t,s}} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.1(a)(3) states that a generating unit whose dispatch bid is below the spot price will normally be dispatched, implying non-negative dispatch quantities; clause 3.9.2A and 3.11.2 similarly govern positive provision of market ancillary services meeting performance parameters."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{{anc}}_{{r,t,s}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) explicitly states that if an ancillary service price determined by the dispatch algorithm is less than zero then it is reset to zero, and if greater than the market price cap then it is reset to the market price cap."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not supported by the rule text}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text in clauses 3.9.1, 3.9.2A, 3.11.2 and 3.11.6 requires that plant and bids be taken into account in the central dispatch process (subject to performance standards and directions) but does not prescribe or imply a specific joint capacity constraint of the mathematical form described; the provided description and math expression therefore do not fully align with any stated or implied constraint in the rule text."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Clauses 3.9.1(3B), 3.9.1(3C), 3.9.1(5), 3.9.7 and 3.11.2 address how directed plant, fixed-constraint units and tested resources are handled in dispatch versus price formation, but do not state or imply a joint feasibility constraint expressed as a simple summation inequality between energy and ancillary service quantities."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{{no entitlement or obligation under clause 3.12.2}}; \\quad |\\Delta| > 5000 \\implies \\text{{adjustment claim admissible}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.12.2(b) and 3.12.2(i) explicitly state that no entitlement or obligation arises under the clause if the amount is less than $5,000, and that an adjustment claim may only be made if its absolute value exceeds $5,000."
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{r,t} = \\min_{u \\in U^{\\text{eligible}}_{r,t}} \\left\\{ \\text{bid}_{u,t} : \\sum_{u' \\in U_{r}} g_{u',t} = D_{r,t} \\right\\}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text explicitly states in clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c) that certain units (directed, constrained-on, testing) are excluded from setting the spot price. The mathematical expression correctly captures the logic that the spot price is determined by the marginal eligible unit."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text provided focuses on pricing, intervention, and ancillary services, and does not mention ramp rate constraints."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text provided does not mention minimum up time constraints."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{Not applicable}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text provided does not mention minimum down time constraints."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{anc}_{u,t,s} \\leq \\overline{Q}^{anc}_{u,s}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "While not explicitly formulated as a mathematical constraint in the text, it is a fundamental principle of dispatch that units cannot provide more than their bid capability, which is consistent with the general dispatch principles implied in the rules."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.5(a) states 'Spot prices at regional reference nodes must not exceed the market price cap.' Clause 3.9.6A(a) states 'Spot prices at regional reference nodes must not be less than the market floor price.' The mathematical expression correctly represents these bounds."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{If } u_{u,t}^{constrained} = 1, \\text{ then } u_{u,t} \\text{ does not participate in marginal price setting}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.7(a) and (c) explicitly state that constrained-on units 'may not be taken into account in the determination of the spot price in that trading interval.' The constraint accurately reflects this rule."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{If } \\delta_t = 1 \\text{ and intervention type } = \\text{3.9.3(b2)}, \\text{ then } P_{r,t}, P^{anc}_{r,t,s} \\text{ from real-time dispatch}; \\\\ \\text{else } P_{r,t}, P^{anc}_{r,t,s} \\text{ from counterfactual run}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) states 'AEMO must continue to set spot prices pursuant to clause 3.9.2 and ancillary service prices pursuant to clause 3.9.2A if the reason for an AEMO intervention event is to obtain...' Clause 3.9.3(b) describes setting prices at the value that would have applied had the intervention not occurred (counterfactual). The constraint correctly captures this logic."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{u,t} \\geq 0, \\quad Q^{anc}_{u,t,s} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text implies that physical quantities of energy and ancillary services dispatched must be non-negative, which is a standard physical constraint in electricity markets."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{anc}_{r,t,s} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) explicitly states that if an ancillary service price is less than zero, it is reset to zero, and if it is greater than the market price cap, it is reset to the market price cap."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "\\text{Not supported by the rule text}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text does not provide a specific mathematical formulation for joint capacity constraints, but rather focuses on pricing principles and dispatch rules."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text does not provide a specific mathematical formulation for joint feasibility constraints, but rather focuses on pricing principles and dispatch rules."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{no entitlement or obligation under clause 3.12.2}; \\quad |\\Delta| > 5000 \\implies \\text{adjustment claim admissible}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.12.2(b) states that an amount less than $5,000 does not entitle or oblige a participant to compensation. Clause 3.12.2(i) states an adjustment claim can only be made if it is greater than $5,000."
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{{r,t}} = \\min_{{u \\in U^{{\\text{{eligible}}}}_{{r,t}}}} \\left\\{{ \\text{{bid}}_{{u,t}} : \\sum_{{u' \\in U_{{r}}}} g_{{u',t}} = D_{{r,t}} \\right\\}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c) explicitly state that certain units (directed units, constrained-on units, units under test) are included in dispatch but their bids are excluded from spot price calculation. The mathematical expression correctly captures this by restricting the marginal price-setting unit to the set of eligible units while still requiring the energy balance to be met across all units."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text sections provided (3.9 through 3.12) focus on spot price determination, ancillary service pricing, and market intervention. No ramp rate constraints are mentioned in these sections, so the statement that ramp rate constraints are not present in the rule text is accurate."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text provided covers spot price determination (3.9), ancillary services (3.11), and market intervention (3.12). No minimum up time constraints are referenced anywhere in these sections, making this statement accurate."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not applicable}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text provided covers spot price determination (3.9), ancillary services (3.11), and market intervention (3.12). No minimum down time constraints are referenced anywhere in these sections, making this statement accurate."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{{anc}}_{{u,t,s}} \\leq \\overline{{Q}}^{{anc}}_{{u,s}}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.1(a)(4) states that network constraints and availability of scheduled network services are taken into account in the determination of dispatch. Clause 3.11.2 defines market ancillary services and their performance parameters. The constraint that ancillary service provision cannot exceed the unit's capability as specified in its bid is consistent with the dispatch framework described in the rules, where availability as specified in dispatch bids governs dispatch instructions (e.g., clause 3.9.7(a))."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.4 establishes the market price cap and clause 3.9.5(a) states that spot prices at regional reference nodes must not exceed the market price cap. Clause 3.9.6 establishes the market floor price at -$1,000/MWh and clause 3.9.6A(a) states that spot prices at regional reference nodes must not be less than the market floor price. The mathematical expression correctly captures both bounds."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} u_{{u,t}}^{{constrained}} = 1, \\text{{ then }} u_{{u,t}} \\text{{ does not participate in marginal price setting}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.7(a) explicitly states that a scheduled generating unit constrained-on due to a network constraint must comply with dispatch instructions but may not be taken into account in the determination of the spot price. Clause 3.9.7(c) extends this to units constrained-on to provide inertia network services, system strength services, transitional services, or NSCAS. The mathematical expression correctly captures this exclusion from price formation."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} \\delta_t = 1 \\text{{ and intervention type }} = \\text{{3.9.3(b2)}}, \\text{{ then }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from real-time dispatch}}; \\\\ \\text{{else }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from counterfactual run}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) explicitly states that AEMO must continue to set spot prices pursuant to clause 3.9.2 and ancillary service prices pursuant to clause 3.9.2A when the intervention event falls under the specified categories (e.g., energy/services only capable of being provided in a part of the region not including the regional reference node, or services for which no spot/ancillary price is determined by the dispatch algorithm). Clause 3.9.3(b) states that for other intervention events, prices must be set at the value AEMO considers would have applied had the intervention not occurred (counterfactual). The mathematical expression correctly captures this conditional pricing rule."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{{u,t}} \\geq 0, \\quad Q^{{anc}}_{{u,t,s}} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text implies that dispatch quantities are non-negative through the general framework of dispatch bids and dispatch instructions (e.g., clauses 3.9.1(3), 3.9.2, 3.9.2A). Generating units, scheduled loads, and ancillary service units are dispatched to provide energy or services, which are inherently non-negative physical quantities. The rule text does not contemplate negative dispatch quantities for individual units."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{{anc}}_{{r,t,s}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) explicitly states: (1) if an ancillary service price is less than zero, it is reset to zero; and (2) if it is greater than the market price cap, it is reset to the market price cap. This directly supports the mathematical expression 0 ≤ P^anc_{r,t,s} ≤ P^cap."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not supported by the rule text}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description itself acknowledges that the rule text does not support this constraint in the given mathematical form. The rule text (clauses 3.11.2(b), 3.9.1(3B), 3.9.1(5), 3.9.7) governs performance parameters and price formation exclusions, not a joint capacity constraint expressed as a summation inequality. Labeling this as 'Consistent' in the original is incorrect since the constraint is explicitly stated to be unsupported by the rule text."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description itself states that no explicit or implicit mathematical constraint of the given form is supported by the rule text. The rule text governs bid exclusions from price formation under directions, fixed constraints, and tests (clauses 3.9.1(3A), 3.9.1(3B), 3.9.1(3C), 3.9.1(5), 3.9.2(k), 3.9.2A(d)), not a joint feasibility constraint in summation form. Labeling this as 'Consistent' in the original is incorrect since the constraint is explicitly stated to be unsupported."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{{no entitlement or obligation under clause 3.12.2}}; \\quad |\\Delta| > 5000 \\implies \\text{{adjustment claim admissible}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.12.2(b) states that in respect of a single AEMO intervention event, an Affected Participant, Affected Load Participant or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO an amount pursuant to clause 3.12.2 if such an amount is less than $5,000. Clause 3.12.2(i) states that a submission pursuant to paragraph (f) may only be made if the adjustment claim is greater than $5,000. The mathematical expression correctly captures both thresholds."
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{{r,t}} = \\min_{{u \\in U^{{\\text{{eligible}}}}_{{r,t}}}} \\left\\{{ \\text{{bid}}_{{u,t}} : \\sum_{{u' \\in U_{{r}}}} g_{{u',t}} = D_{{r,t}} \\right\\}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text does explicitly require exclusion of certain bids from spot price formation while still taking the relevant plant into account in dispatch (clauses 3.9.1(a)(3A), (5), 3.9.2(k), and 3.9.7(a),(c)). However, the mathematical expression is not consistent with the rule text because the spot price is defined as the marginal value of supply at the regional reference node determined by the dispatch algorithm (clause 3.9.2(d)), not simply the minimum eligible bid satisfying a regional balance condition. It also omits other determinants of price explicitly required in the rules, including network losses, network constraints, scheduled network services, intervention pricing, and price caps/floors."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The cited rule text is focused on price determination, ancillary service pricing, intervention pricing, reliability settings, and compensation. It does not explicitly state any ramp-rate constraint of the form limiting changes in unit output between intervals. Therefore the statement that no such constraint appears in the provided text is consistent with the rule text."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "No clause in the provided rule text introduces minimum up time requirements for generating units. The text concerns pricing, ancillary services, intervention, reliability measures, and related procedures. Hence the statement that such a constraint is absent from the provided text is consistent."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not applicable}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided rule text does not specify any minimum down time requirement. Since the text addresses spot price determination, ancillary service prices, intervention pricing, and related matters rather than unit commitment timing constraints, this statement is consistent with the rule text."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{{anc}}_{{u,t,s}} \\leq \\overline{{Q}}^{{anc}}_{{u,s}}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text does refer to market ancillary service bids, enabled quantities, and unit capability demonstration (for example clauses 3.9.2A, 3.11.2(b), and 3.12.2(c)(4)), so the general idea that provision is limited by capability is reasonable. However, the specific inequality is not explicitly stated in the provided rule text, and it does not capture the stated condition that availability status during dispatch must also be respected. The mathematical form also lacks dependence on bid quantities, enablement, and any time-varying availability. Therefore it is only partially consistent."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This is directly supported by clauses 3.9.5(a) and 3.9.6A(a), which state that spot prices at regional reference nodes must not exceed the market price cap and must not be less than the market floor price. Although the rules add more detailed treatment for linked regional prices through interconnectors, the stated bound at each regional reference node is correct."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} u_{{u,t}}^{{constrained}} = 1, \\text{{ then }} u_{{u,t}} \\text{{ does not participate in marginal price setting}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text does support exclusion from spot price setting for scheduled resources constrained-on due to network constraints (clause 3.9.7(a)) and for inertia units, system strength production units, transitional services units, and production units providing NSCAS when constrained-on, subject to the exception for dispatch above minimum loading level for inertia and system strength units (clause 3.9.7(c)). However, the expression is too broad and omits this exception. It also uses a generic constrained indicator without distinguishing the specific categories and circumstances identified in the rule text. Therefore the item is only partially consistent."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} \\delta_t = 1 \\text{{ and intervention type }} = \\text{{3.9.3(b2)}}, \\text{{ then }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from real-time dispatch}}; \\\\ \\text{{else }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from counterfactual run}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) does state that AEMO must continue to set spot prices under clause 3.9.2 and ancillary service prices under clause 3.9.2A for the specified intervention-event categories. Clause 3.9.3(b) states that otherwise, where the intervention obtains a direct substitute service, prices are to be set at the value AEMO considers would have applied had the intervention not occurred, i.e. a counterfactual basis. However, the formulation is incomplete because clause 3.9.3(c) allows AEMO to continue using normal pricing temporarily for up to the later of specified intervals before switching to clause 3.9.3(b) pricing. Thus the simplified 'else counterfactual run' statement is not fully accurate."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{u,t} \\geq 0, \\quad Q^{anc}_{u,t,s} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text provided does not expressly state a general optimization-domain constraint requiring all dispatched energy quantities and ancillary service quantities to be non-negative in this mathematical form. While dispatched quantities and enabled ancillary service quantities are typically represented as non-negative in market models, the cited clauses here focus on price determination, exclusions from price setting, and compensation mechanics rather than imposing this explicit non-negativity constraint. Therefore the statement may be operationally plausible, but it is not fully supported by the rule text as given."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{anc}_{r,t,s} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) states that if an ancillary service price is less than zero it is reset to zero, and if it is greater than the market price cap it is reset to the market price cap. This implies ancillary service prices are bounded between 0 and the market price cap. The mathematical expression is consistent with that rule outcome."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "\\text{Not supported by the rule text}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The cited rule text does not provide a mathematical constraint linking energy dispatch and ancillary service enablement through a residual-capacity inequality. Instead, it addresses pricing principles, price caps/floors, intervention pricing, exclusion of certain bids from price setting, and service qualification requirements. Therefore, the assessment that such a joint capacity constraint is not supported by this rule text is consistent."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text indeed does not state a simple mathematical feasibility constraint combining energy and ancillary services in the form described. The clauses provided mainly regulate price determination, intervention treatment, exclusions from spot-price or ancillary-price formation, and procurement/qualification arrangements. Hence the conclusion that no such constraint is supported by the provided text is consistent."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{no entitlement or obligation under clause 3.12.2}; \\quad |\\Delta| > 5000 \\implies \\text{adjustment claim admissible}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Clause 3.12.2(b) states that for a single AEMO intervention event, a person is not entitled to receive from, or obliged to pay to, AEMO an amount if such amount is less than $5,000. Clause 3.12.2(i) states a submission may only be made if the adjustment claim is greater than $5,000. However, the expression uses absolute value for both cases. The rule text does not explicitly express these thresholds using absolute value notation, and clause 3.12.2(i) uses 'greater than $5,000' rather than a symmetric absolute-value condition. This makes the formulation only partially consistent."
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{{r,t}} = \\min_{{u \\in U^{{\\text{{eligible}}}}_{{r,t}}}} \\left\\{{ \\text{{bid}}_{{u,t}} : \\sum_{{u' \\in U_{{r}}}} g_{{u',t}} = D_{{r,t}} \\right\\}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While the rule text correctly excludes certain bids from price formation, the mathematical expression is flawed. Spot prices are not simply the minimum bid of eligible units meeting demand; they are determined by the marginal cost of meeting an incremental change in load (clause 3.9.2(d)), typically via dual variables of binding constraints in a security-constrained economic dispatch. The min operator over bids subject to a single energy balance ignores network constraints, losses, and the linear programming structure underlying price formation. Thus, the expression misrepresents the actual price determination mechanism."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text focuses on price formation principles, eligibility of bids, and market interventions, and does not mention ramping capabilities or constraints. Therefore, stating that no such constraint is present in the rule is accurate and consistent."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text does not discuss unit commitment logic, start-up/shut-down dynamics, or minimum up time requirements. Its scope is limited to real-time dispatch and pricing, so the absence of such a constraint in the rule is correctly noted."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not applicable}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Similar to minimum up time, minimum down time is not addressed in the provided rule text, which deals with spot pricing and ancillary service mechanisms rather than unit commitment. The statement is factually correct."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{{anc}}_{{u,t,s}} \\leq \\overline{{Q}}^{{anc}}_{{u,s}}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While the rule implies that dispatched ancillary services must respect unit capabilities (e.g., through bids and availability), the specific mathematical form assumes a fixed upper bound \\overline{Q}^{anc}_{u,s}, which is not explicitly defined in the rule text. Clause 3.11.2(b) requires AEMO to publish performance parameters, and bids define offered quantities, but the rule does not specify a static capacity limit independent of the bid. The constraint should reference the bid quantity or availability declared for the interval, not a generic capability parameter. Thus, the expression oversimplifies the rule’s intent."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "This is directly supported by clauses 3.9.5(a) (price cap) and 3.9.6A(a) (price floor), which state that spot prices must not exceed the market price cap or fall below the market floor price. The mathematical expression accurately reflects these bounds."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} u_{{u,t}}^{{constrained}} = 1, \\text{{ then }} u_{{u,t}} \\text{{ does not participate in marginal price setting}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text (e.g., clauses 3.9.1(a)(3A), 3.9.7(a),(c)) indeed excludes certain constrained-on units from price formation. However, the mathematical expression is not a formal constraint—it is a logical statement without algebraic structure suitable for optimization. In a proper formulation, this would be handled by excluding such units from the set of price-setting offers in the objective or dual derivation, not via a conditional equality. The current form is informal and not mathematically rigorous, making it inconsistent with standard optimization modeling practice implied by the task."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} \\delta_t = 1 \\text{{ and intervention type }} = \\text{{3.9.3(b2)}}, \\text{{ then }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from real-time dispatch}}; \\\\ \\text{{else }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from counterfactual run}}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) specifies conditions under which normal pricing continues during intervention, while clause 3.9.3(b) describes counterfactual pricing otherwise. However, the mathematical expression is not a constraint but a piecewise definition using natural language within a math environment. It lacks formal variables, equations, or optimization-relevant structure. While the logic aligns with the rule, the expression fails to represent a valid mathematical constraint in an optimization model, rendering it partially inconsistent."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{u,t} \\geq 0, \\quad Q^{anc}_{u,t,s} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "While non-negativity of dispatched quantities is a standard modeling assumption in optimization, the provided rule text does not explicitly or implicitly state that dispatched energy or ancillary service quantities must be non-negative. The rules focus on price formation, dispatch instructions, and compensation mechanisms, but do not impose mathematical sign constraints on dispatch variables. Therefore, this constraint is not supported by the rule text."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{anc}_{r,t,s} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) explicitly states: 'If an ancillary service price determined using the dispatch algorithm under clause 3.9.2A(a): (1) is less than zero, then the ancillary service price is reset to zero; and (2) is greater than the market price cap, then the ancillary service price is reset to the market price cap.' This directly supports the bounded inequality constraint on ancillary service prices."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "\\text{Not supported by the rule text}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text indeed does not contain any mathematical expression or requirement that enforces a joint capacity limit between energy and ancillary service output via a summation inequality. Dispatch feasibility and technical capability are governed by performance standards and availability declarations, not by an explicit shared capacity constraint in the optimization sense. Thus, correctly identifying the absence of such a constraint is consistent with the rule text."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text focuses on procedural and pricing rules—such as when bids are excluded from price formation due to directions, tests, or fixed constraints—but does not define a mathematical feasibility region coupling energy and ancillary service outputs through an inequality. Hence, correctly noting the absence of such a constraint aligns with the rule text."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{no entitlement or obligation under clause 3.12.2}; \\quad |\\Delta| > 5000 \\implies \\text{adjustment claim admissible}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.12.2(b) states: 'In respect of a single AEMO intervention event, an Affected Participant, Affected Load Participant or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO an amount pursuant to this clause 3.12.2 if such an amount is less than $5,000.' Similarly, clause 3.12.2(i) states: 'an Affected Participant... may only make a submission... if the adjustment claim is greater than $5,000.' This directly supports the threshold condition expressed in the constraint."
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{{r,t}} = \\min_{{u \\in U^{{\\text{{eligible}}}}_{{r,t}}}} \\left\\{{ \\text{{bid}}_{{u,t}} : \\sum_{{u' \\in U_{{r}}}} g_{{u',t}} = D_{{r,t}} \\right\\}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The rule text (clause 3.9.1(a)(3)) indicates spot prices determine dispatch such that units with bids below the spot price are normally dispatched, and spot price represents the marginal value of supply (clause 3.9.2(d)). The mathematical expression incorrectly suggests spot price equals the bid price of the marginal eligible unit, which implies a simple merit-order pricing. However, the actual determination considers network losses, constraints, and other factors (clause 3.9.1(a)(4)), making the price the dual variable of the energy balance in an optimization, not simply the minimum eligible bid. Additionally, the expression uses 'min' over bids, which does not reflect that prices can be set by multiple constraints simultaneously. The rule excludes certain bids from price calculation but does not equate price to the minimum eligible bid in isolation."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text focuses on price determination, ancillary services, and market intervention, with no mention of ramp rate constraints. Therefore, stating that ramp rate constraints are not contained in the rule text is accurate."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text does not mention minimum up time constraints; it is concerned with pricing rules, not detailed unit commitment constraints. The description correctly identifies this absence."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not applicable}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text does not refer to minimum down time constraints; it focuses on pricing and market rules. The description accurately notes their absence."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{{anc}}_{{u,t,s}} \\leq \\overline{{Q}}^{{anc}}_{{u,s}}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.11.2(b) requires AEMO to publish market ancillary service specifications including performance parameters, implying units must provide within their capabilities. While not explicitly stated as a constraint, it is implicit that dispatch cannot exceed the unit's capability. The mathematical expression appropriately represents this limitation."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.5(a) states spot prices must not exceed the market price cap, and clause 3.9.6A(a) states spot prices must not be less than the market floor price. The mathematical expression correctly captures these bounds."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} u_{{u,t}}^{{constrained}} = 1, \\text{{ then }} u_{{u,t}} \\text{{ does not participate in marginal price setting}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.7(a) states that constrained-on units may not be taken into account in spot price determination. Clause 3.9.7(c) similarly excludes units constrained on to provide non-market ancillary services (e.g., inertia, system strength) from price determination. The description and logical condition align with the rule text."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} \\delta_t = 1 \\text{{ and intervention type }} = \\text{{3.9.3(b2)}}, \\text{{ then }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from real-time dispatch}}; \\\\ \\text{{else }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from counterfactual run}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) specifies that AEMO must continue to set spot prices pursuant to clause 3.9.2 and ancillary service prices pursuant to clause 3.9.2A if the intervention is for services not substitutable or in constrained parts excluding the regional reference node. Otherwise, clause 3.9.3(b) requires setting prices based on the value that would have applied had the intervention not occurred (counterfactual). The description correctly captures this distinction."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{u,t} \\geq 0, \\quad Q^{anc}_{u,t,s} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text implies that dispatch quantities (energy and ancillary services) are physical quantities that cannot be negative. Clause 3.9.1(3) and 3.9.2A refer to dispatch and enabled quantities, which are inherently non-negative. While not explicitly stated, non-negativity is a fundamental physical and mathematical requirement consistent with the market operation."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{anc}_{r,t,s} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) explicitly states: (1) if an ancillary service price determined using the dispatch algorithm is less than zero, then it is reset to zero; and (2) if it is greater than the market price cap, then it is reset to the market price cap. This establishes bounds for ancillary service prices."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "\\text{Not supported by the rule text}",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description correctly states that the rule text does not specify a joint capacity constraint in the given mathematical form. However, the evaluation label 'Consistent' is incorrect because the constraint is not present in the rule text. The description itself acknowledges the absence of such a constraint, so the label should reflect that the proposed constraint is not consistent with the rule text. The mathematical expression 'Not supported by the rule text' is not a valid constraint expression."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description correctly states that the rule text does not specify such a joint feasibility constraint. However, the evaluation label 'Consistent' is incorrect because the constraint is not present. The description itself argues against the existence of the constraint, so the label should reflect that the proposed constraint is not consistent with the rule text. The mathematical expression is empty, which is not a valid constraint expression."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{no entitlement or obligation under clause 3.12.2}; \\quad |\\Delta| > 5000 \\implies \\text{adjustment claim admissible}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.12.2(b) explicitly states: 'In respect of a single AEMO intervention event, an Affected Participant, Affected Load Participant or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO an amount pursuant to this clause 3.12.2 if such an amount is less than $5,000.' Clause 3.12.2(i) states: 'In respect of a single AEMO intervention event, an Affected Participant, Affected Load Participant or Ancillary Service Provider may only make a submission pursuant to paragraph (f) in respect of that AEMO intervention event if the adjustment claim is greater than $5,000.' The mathematical expression correctly captures these thresholds."
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{{r,t}} = \\min_{{u \\in U^{{\\text{{eligible}}}}_{{r,t}}}} \\left\\{{ \\text{{bid}}_{{u,t}} : \\sum_{{u' \\in U_{{r}}}} g_{{u',t}} = D_{{r,t}} \\right\\}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description accurately reflects the rule text requirements that ineligible units are excluded from spot price formation. However, the mathematical expression is incorrect: the spot price corresponds to the bid of the marginal eligible unit (the highest accepted eligible bid of dispatched units used to meet demand), not the minimum eligible bid as stated in the expression."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided electricity market rule text does not include any provisions related to ramp rate constraints for generating unit output changes between consecutive trading intervals, which aligns fully with the description."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided electricity market rule text does not reference minimum up time constraints for generation units in any of the covered clauses, consistent with the description."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{{Not applicable}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided electricity market rule text does not mention minimum down time constraints for generation units, which matches the description."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{{anc}}_{{u,t,s}} \\leq \\overline{{Q}}^{{anc}}_{{u,s}}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Partially inconsistent",
+                    "evaluation_reason": "The description correctly states that dispatched ancillary service quantity may not exceed the unit's bid capacity and time-varying availability status. However, the mathematical expression uses a fixed upper bound per unit and service without a time index, failing to account for time-varying bid quantities and availability status referenced in the description for each trading interval."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{{floor}} \\leq P_{{r,t}} \\leq P^{{cap}}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.9.5(a) and 3.9.6A(a) of the rule text explicitly stipulate that spot prices at regional reference nodes are bounded below by the market floor price and above by the market price cap, matching the constraint description and mathematical expression."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} u_{{u,t}}^{{constrained}} = 1, \\text{{ then }} u_{{u,t}} \\text{{ does not participate in marginal price setting}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.9.1(a)(3A), 3.9.7(a), and 3.9.7(c) of the rule text explicitly state that constrained-on units including those directed to provide non-market ancillary services like inertia and system strength are excluded from spot price formation, matching the constraint description."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{{If }} \\delta_t = 1 \\text{{ and intervention type }} = \\text{{3.9.3(b2)}}, \\text{{ then }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from real-time dispatch}}; \\\\ \\text{{else }} P_{{r,t}}, P^{{anc}}_{{r,t,s}} \\text{{ from counterfactual run}}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) explicitly requires that spot and ancillary service prices continue to be set via the standard central dispatch process for intervention events meeting the conditions of 3.9.3(b2), while other intervention events use counterfactual pricing per 3.9.3(b) that estimates prices as if the intervention did not occur, matching the constraint description."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{u,t} \\geq 0, \\quad Q^{anc}_{u,t,s} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Dispatched energy and ancillary service quantities represent physical provision amounts which are inherently non-negative, and there is no provision in the provided rule text allowing negative dispatched quantities of these services, so this constraint is consistent with implicit physical and operational requirements implied by the rules."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{anc}_{r,t,s} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) of the rule text explicitly stipulates that if an ancillary service price determined by the dispatch algorithm is less than zero, it is reset to zero, and if it exceeds the market price cap, it is reset to the market price cap, which fully matches this constraint."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "Not supported by the rule text",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided rule text does not contain any provision specifying a joint capacity constraint of the form that sums ancillary service quantities against residual unit capacity, only setting performance requirements for ancillary service units and rules for excluding certain bids from price formation, so this statement is fully consistent with the rule text."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided rule text does not include any specification of a simple summation inequality as a joint feasibility constraint between energy output and ancillary service provision, only setting rules for bid usage in price formation under different operational scenarios, so this statement is fully consistent with the rule text."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{no entitlement or obligation under clause 3.12.2}; \\quad |\\Delta| > 5000 \\implies \\text{adjustment claim admissible}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.12.2(b) explicitly states that for a single AEMO intervention event, no entitlement or obligation under clause 3.12.2 applies if the relevant amount is less than $5,000, and clause 3.12.2(i) explicitly states that an adjustment claim may only be made if it is greater than $5,000, which fully matches this constraint."
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "The electricity market rule explicitly states that the dispatch bids of certain units—such as those operating under a direction, constrained-on due to network constraints, or excluded for testing—are not used in the calculation of spot prices, even though these units are included in the central dispatch process (see clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c)). This is an explicit eligibility condition for bid inclusion in marginal price formation, not a traditional inequality or equality constraint on physical dispatch variables. However, to represent this rule in an optimization context where spot prices are derived from dual variables of energy balance constraints, the effective modeling implication is that the marginal unit setting the price must be drawn only from units whose bids are eligible for price formation. Thus, the constraint can be interpreted as: the spot price at a regional reference node equals the dispatch bid price of the marginal eligible unit, excluding ineligible (e.g., constrained-on) units.",
+                    "type": "equality",
+                    "math_expression": "\\lambda_{r,t} = \\min_{u \\in U^{\\text{eligible}}_{r,t}} \\left\\{ \\text{bid}_{u,t} : \\sum_{u' \\in U_{r}} g_{u',t} = D_{r,t} \\right\\}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.9.1(a)(3A), 3.9.1(a)(5), 3.9.2(k), and 3.9.7(a),(c) explicitly state that dispatch bids from units operating under directions, constrained-on due to network constraints, or excluded for testing are not used in spot price calculation, consistent with the mathematical representation that the spot price is determined only by eligible units' bids."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain explicit or implicit ramp rate constraints on the change in output of generating units between consecutive trading intervals. Ramp rate limits are operational characteristics that may be considered in dispatch modeling but are not stipulated in the given sections concerning spot price determination, ancillary service pricing, or market intervention.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text provided (sections 3.9, 3.11, 3.12) focuses on price determination, ancillary services, and market intervention mechanisms, and does not contain any provisions regarding ramp rate constraints on generating units."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit constraints regarding minimum up time for generation units. Minimum up time constraints are standard unit commitment modeling constraints but are not referenced in the rule text, which focuses on spot price determination, ancillary service pricing, and conditions under which bids are excluded from price formation.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided rule text does not mention minimum up time constraints for generation units; these are not part of the pricing and dispatch rules described in the text."
+                },
+                {
+                    "description": "The provided electricity market rule text does not contain any explicit or implicit minimum down time constraint for generation units. Minimum down time is a standard unit commitment modeling constraint but is not referenced in the given pricing, dispatch, or ancillary service rules.",
+                    "type": "inequality",
+                    "math_expression": "\\text{Not applicable}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The provided rule text does not contain any provisions regarding minimum down time constraints for generation units."
+                },
+                {
+                    "description": "Ancillary service provision must not exceed the capability of the ancillary service unit as defined in its market ancillary service bid and must respect its availability status during dispatch.",
+                    "type": "inequality",
+                    "math_expression": "Q^{anc}_{u,t,s} \\leq \\overline{Q}^{anc}_{u,s}, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.9.1(a)(2A), 3.9.2A, and 3.11.2 imply that ancillary service units have defined capabilities and availability specified in their bids and performance parameters, which mathematically corresponds to capacity constraints on the dispatched quantities."
+                },
+                {
+                    "description": "Spot prices at regional reference nodes are capped by the market price cap and floored by the market floor price",
+                    "type": "inequality",
+                    "math_expression": "P^{floor} \\leq P_{r,t} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clauses 3.9.4, 3.9.5, 3.9.6, and 3.9.6A explicitly establish the market price cap and market floor price, and mandate that spot prices must not exceed the cap or fall below the floor."
+                },
+                {
+                    "description": "Units constrained-on due to network constraints or directions to provide non-market ancillary services (e.g., inertia, system strength) are not eligible to set spot prices; their bids are excluded from price formation",
+                    "type": "equality",
+                    "math_expression": "\\text{If } u_{u,t}^{constrained} = 1, \\text{ then } u_{u,t} \\text{ does not participate in marginal price setting}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.7 explicitly states that units constrained-on due to network constraints or enabled to provide non-market ancillary services (inertia, system strength, transitional services, NSCAS) must comply with dispatch instructions but may not be taken into account in the determination of the spot price (except to the extent dispatched above minimum loading for some services)."
+                },
+                {
+                    "description": "During AEMO intervention events classified under clause 3.9.3(b2), spot and ancillary service prices continue to be set by the central dispatch process; otherwise, prices are set based on counterfactual dispatch runs",
+                    "type": "equality",
+                    "math_expression": "\\text{If } \\delta_t = 1 \\text{ and intervention type } = \\text{3.9.3(b2)}, \\text{ then } P_{r,t}, P^{anc}_{r,t,s} \\text{ from real-time dispatch}; \\\\ \\text{else } P_{r,t}, P^{anc}_{r,t,s} \\text{ from counterfactual run}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.3(b2) requires AEMO to continue setting spot prices pursuant to clause 3.9.2 and ancillary service prices pursuant to clause 3.9.2A (central dispatch) for specific intervention types, while clause 3.9.3(b) requires setting prices based on counterfactual estimates (intervention pricing run) for other interventions."
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "All dispatched energy and ancillary service quantities must be non-negative",
+                    "type": "inequality",
+                    "math_expression": "Q_{u,t} \\geq 0, \\quad Q^{anc}_{u,t,s} \\geq 0, \\quad \\forall u \\in U, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "While the rule text does not explicitly state a mathematical non-negativity constraint, the physical nature of dispatch quantities (energy output and ancillary service quantities) described in clauses 3.9.2, 3.9.2A, and 3.11.2 inherently requires these values to be non-negative. The central dispatch process determines dispatch levels and enabled quantities which cannot be negative in practice."
+                },
+                {
+                    "description": "Ancillary service prices are reset to zero if negative and to market price cap if exceeding it",
+                    "type": "inequality",
+                    "math_expression": "0 \\leq P^{anc}_{r,t,s} \\leq P^{cap}, \\quad \\forall r \\in R, t \\in T, s \\in S",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.9.2A(c) explicitly states: 'If an ancillary service price determined using the dispatch algorithm... is less than zero, then the ancillary service price is reset to zero; and... is greater than the market price cap, then the ancillary service price is reset to the market price cap.' This directly corresponds to the mathematical bounds 0 ≤ P^{anc} ≤ P^{cap}."
+                },
+                {
+                    "description": "The rule text does not specify a joint capacity constraint between energy dispatch and ancillary service provision in the given mathematical form. Instead, it indicates that ancillary service units must satisfy performance parameters (clause 3.11.2(b)) and that bids are considered in dispatch but may be excluded from price formation under certain conditions (e.g., clauses 3.9.1(3B), 3.9.1(5), 3.9.7). Therefore, no explicit or implicit constraint of the form summing ancillary service quantities against residual capacity is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "\\text{Not supported by the rule text}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text governs price formation and dispatch instructions through clauses 3.9.1(3B), 3.9.1(5), and 3.9.7 (constrained-on units), which specify when bids are excluded from price calculations, but does not specify a joint capacity constraint (such as P + R ≤ P_max) linking energy and ancillary service capacities in the optimization formulation. The description accurately reflects the absence of such a constraint in the rules."
+                },
+                {
+                    "description": "The rule text does not specify a joint feasibility constraint between energy output and ancillary service provision in the form of a simple summation inequality. Instead, it governs which bids are used in price formation under various operational conditions (e.g., directions, constraints, tests). Therefore, no explicit or implicit mathematical constraint of the given form is supported by the rule text.",
+                    "type": "inequality",
+                    "math_expression": "",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "The rule text focuses on operational conditions for price formation (clauses 3.9.1(3A)-(3C), 3.9.3, 3.9.7) and does not prescribe a joint feasibility constraint combining energy output and ancillary service provision as a summation inequality. The JSON description correctly identifies that such a constraint is not supported by the rule text."
+                },
+                {
+                    "description": "For a single AEMO intervention event, an Affected Participant, Affected Load Participant, or Ancillary Service Provider is not entitled to receive from, or obliged to pay to, AEMO any amount under clause 3.12.2 if the absolute value of that amount is less than AUD 5,000; similarly, an adjustment claim may only be submitted if its absolute value exceeds AUD 5,000.",
+                    "type": "inequality",
+                    "math_expression": "|\\Delta| < 5000 \\implies \\text{no entitlement or obligation under clause 3.12.2}; \\quad |\\Delta| > 5000 \\implies \\text{adjustment claim admissible}",
+                    "evaluation_label": "Consistent",
+                    "evaluation_reason": "Clause 3.12.2(b) states that an Affected Participant is not entitled to receive from, or obliged to pay to, AEMO 'if such an amount is less than $5,000.' Clause 3.12.2(i) states that a submission (adjustment claim) may only be made 'if the adjustment claim is greater than $5,000.' The mathematical expression correctly captures these monetary thresholds using absolute value to represent the magnitude of the compensation amount or claim."
+                }
+            ]
+        }
+    }
+}

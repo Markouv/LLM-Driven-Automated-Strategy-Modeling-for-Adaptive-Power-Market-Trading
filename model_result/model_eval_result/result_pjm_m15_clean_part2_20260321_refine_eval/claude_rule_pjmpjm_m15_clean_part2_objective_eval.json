@@ -1,0 +1,669 @@
+{
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly states in Section 12.7.2 that unit specific hourly forward LMPs are based on future contracts multiplied by a basis differential and an hourly volatility scalar. The revenue calculation aligns with standard market principles implied in the optimization of net revenue."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "calculation_method": "Calculated as the average of the three opportunity cost values corresponding to the three sets of forward LMPs and forward delivered fuel prices. The opportunity cost is the shadow price corresponding to the binding environmental or operational limit.",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.1 defines the opportunity cost as the shadow price corresponding to the binding environmental or operational limit. Section 12.7.6 states the opportunity cost adder is calculated as the average of the three opportunity cost values corresponding to the three sets of forward LMPs and forward delivered fuel prices."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.6.5 details the calculation of the daily unit cost using heat rate, emission rates (NOx, SO2, CO2), allowance costs, VOM & Maintenance Adder, and FMU adder, which perfectly matches the described calculation method."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.4 states start-up cost for wind is station service cost. Section 10.4 states solar start fuel and total fuel related costs are zero. Section 11.4 states battery and flywheel start fuel and total fuel related costs are zero. Section 12.6.6 describes subtracting start-up cost divided by economic maximum from the total margin of each block containing a new start for thermal units."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.5, 10.5, and 11.5 state that wind, solar, batteries, and flywheels do not have no-load costs (or are equal to zero). Attachment B provides the formula for thermal units: Performance Factor × TFRC × No-Load Fuel, and Section B.5 discusses adjusting no-load cost to ensure a monotonically increasing curve."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly supports all these fuel cost definitions: Section 10.2 for solar (zero), Section 9.2 for wind (RECs and PTCs), Section 11.2 for batteries/flywheels (charging cost), and Sections 12.7.3/12.7.4 for thermal units."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.6 defines wind maintenance cost as rolling twelve-month historic maintenance cost divided by MWh for the same period. Section 11.6 defines battery/flywheel maintenance costs exactly as described."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.6.5 lists the inputs for emission costs (SO2, CO2, NOx emission rates and allowance costs). Attachment A.2.2 mentions FERC Account 509 for SO2 allowances. Wind, solar, and batteries do not burn fuel, hence zero emissions."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 explicitly provides this exact formula and methodology for calculating Energy Storage Unit Losses for batteries and flywheels providing regulation."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 explicitly states that the cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty, calculated using the exact formula described."
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.1 and 12.7.6 state that the Opportunity Cost Calculator maximizes the generator's energy market revenue net of short run marginal cost, and Section 12.7.2 defines unit-specific hourly forward LMPs using futures prices adjusted by basis differentials and hourly volatility scalars. Representing revenue as forward bus LMP times dispatched output over operating hours is consistent with the rule text."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in Sections 12.7.1 and 12.7.6 defines opportunity cost as the shadow price corresponding to the binding environmental or operational limit, and the adder as the average of three opportunity cost values. However, this item omits the required calculation_method field and does not reflect the distinction in Section 12.7.6 that for rolling compliance periods the relevant shadow price is that of the earliest binding limit. The formula is directionally aligned but incomplete relative to the rule text."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.7.4, 12.5.6, and 12.6.5 define hourly operating cost as short run marginal cost based on forward delivered fuel price, heat rate, emissions data, VOM, emission futures prices, and FMU/maintenance adders consistent with cost-based offers. Multiplying hourly operating cost in $/MWh by output in MWh is consistent with the rule text."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Sections 9.4, 10.4, and 11.4 support that wind start-up cost is station service cost, solar start fuel and total fuel-related costs are zero, and battery/flywheel start fuel and total fuel-related costs are zero. Sections 12.5.7 and 12.6.6 also reference cold start-up costs for CC/CT and hot start-up costs for steam in block margin calculations. However, the statement that solar start-up cost is simply zero is broader than the rule text, which only specifies start fuel and total fuel-related costs are zero, not necessarily all start-up costs. Therefore the item is not fully consistent."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.5, 10.5, and 11.5 explicitly state that wind, solar, battery, and flywheel no-load costs are zero. Attachment B describes thermal no-load cost development from no-load fuel using TFRC and performance factor, with possible adjustment to maintain a monotonically increasing offer curve. The item is consistent with those provisions."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 10.2, 9.2, and 11.2 are directly reflected: solar fuel cost is zero, wind fuel cost policy must explain treatment of RECs and PTCs, and battery/flywheel fuel cost refers to charging cost determined in the Fuel Cost Policy. Sections 12.7.3 and 12.7.4 support using forward delivered fuel price and heat rate in operating cost calculations for thermal units."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 9.6 explicitly supports the wind maintenance calculation as rolling 12-month historic maintenance cost divided by MWh, and Section 11.6 supports the listed battery/flywheel inclusions and exclusions. However, the item states that battery/flywheel maintenance is applied as a VOM & Maintenance Adder in the unit cost calculation, which is not explicitly stated in Section 11.6. Also, the mathematical expression only covers wind and omits a mathematical formulation for batteries/flywheels or other applicable units. Therefore it is only partially consistent."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.5.6, 12.6.5, and 12.7.4 include emission rates and allowance futures prices as inputs to unit operating cost, and Attachment A.2.2 references SO2 allowances in FERC Account 509. Wind and solar do not burn fuel, and the cited sections for batteries/flywheels do not indicate such emission allowance costs. The expression is consistent with the rule framework."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 explicitly defines Energy Storage Unit Losses as the calculated average of seven days of rolling hourly periods using the unit's last 168-hour periods with accepted regulation offers, with the per-hour term equal to real-time bus LMP times net energy consumed divided by regulation offer. It also states that the two other regulation-cost components are zero. The item matches this rule."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 11.7 specifically provides this cap for batteries and flywheels only. Sections 9.7 and 10.7 merely note that synchronized reserve cost information relevant to all unit types may apply, but they do not establish the same capped formula for wind and solar. Because the description says the item is applicable to wind, solar, batteries, and flywheels, it extends the explicit Section 11.7 rule beyond batteries/flywheels. The battery/flywheel portion is consistent, but the broader applicability is not fully supported."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The revenue calculation aligns with Section 12.7.1 and 12.7.2 of the rule text: the objective maximizes net revenue using unit-specific forward LMPs adjusted by basis differential and hourly volatility scalar, multiplied by dispatched output for selected operating hours."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "calculation_method": "",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The item lacks a specified calculation method, which is required to confirm full compliance with the rule text. While the mathematical expression aligns with Section 12.7.6 (average of three shadow prices, floored at zero), the missing calculation method makes the item not fully consistent."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation matches Section 12.7.4 of the rule text, which specifies that hourly operating cost (short-run marginal cost) includes fuel cost, emission allowance costs, VOM, maintenance adder, and FMU adder, multiplied by dispatched output for operating hours."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation aligns with Section 9.4 (wind start-up cost is station service cost), Section 10.4 (solar start-up fuel-related costs are zero), Section 11.4 (battery/flywheel start-up fuel-related costs are zero), and Section 12.5.7/12.6.6 (thermal unit start-up costs are incurred per new start and adjusted in margin calculations)."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation matches Section 9.5 (wind no-load cost = 0), Section 10.5 (solar no-load cost = 0), Section 11.5 (battery/flywheel no-load cost = 0), and Attachment B (thermal no-load cost calculation method and adjustment for monotonically increasing incremental cost curves)."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The fuel cost calculation for each unit type fully aligns with the rule text: Section 10.2 (solar fuel cost = 0), Section 9.2 (wind fuel cost accounts for RECs/PTCs per policy), Section 11.2 (battery/flywheel fuel cost is charging cost per policy), and Sections 12.7.3/12.7.4 (thermal fuel cost calculation with delivered price adjusted by volatility scalar)."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While the wind unit maintenance cost calculation aligns with Section 9.6, and the battery/flywheel maintenance cost description aligns with Section 11.6, the mathematical expression only covers wind units and omits the calculation for battery/flywheel and thermal unit maintenance costs, making the item not fully consistent."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation aligns with Section 12.7.4 (emission costs are included in hourly operating cost for thermal units) and Attachment A.2.2 (SO2 allowance costs are tracked in FERC Account 509), with zero emission costs for non-thermal units as they do not burn fuel."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation exactly matches Section 11.8 of the rule text, which specifies the formula for Energy Storage Unit Losses as the average over the last 168 hours of accepted regulation offers, with heat rate related cost increases set to zero for storage units."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation aligns with Section 11.7 of the rule text, which specifies that synchronized reserve cost for batteries and flywheels is capped at the expected nonperformance penalty calculated as the product of average penalty, nonperformance rate, and event probability, with values posted on the specified PJM page."
+            }
+        ]
+    },
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The revenue calculation using unit-specific forward LMPs derived from futures prices adjusted by basis differential and hourly volatility scalar matches Section 12.7.2 and is used to maximize energy market revenue net of short run marginal cost as described in Section 12.7.1."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While the shadow price (lambda) calculation for the opportunity cost adder and setting to zero if negative matches Section 12.7.6, opportunity cost is the dual variable resulting from the optimization rather than a direct component of the objective function itself; the objective maximizes revenue net of costs subject to the run-hour limit per Section 12.7.1."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The short-run marginal cost comprising fuel, emissions, VOM, maintenance, and FMU matches the operating cost definition in Section 12.7.4 used in the IMM Opportunity Cost Calculator."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Start-up costs are zero or station service for wind/solar/batteries per Sections 9.4, 10.4, and 11.4; for thermal units they are included in margin calculations per Sections 12.5.7, 12.6.6, and 12.7."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "No-load costs are explicitly zero for wind, solar, batteries, and flywheels per Sections 9.5, 10.5, and 11.5; calculation for thermal units via regression or OEM data with performance factor and possible monotonicity adjustment matches Attachment B."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Fuel costs for solar (zero per 10.2), wind (per policy with RECs/PTCs per 9.2), and batteries/flywheels (charging per 11.2) are correctly referenced, but the thermal fuel component duplicates the fuel portion already included in incremental energy cost (Section 12.7.4); the math expression mixes textual policy references with formulas."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Maintenance cost for wind as rolling 12-month historic cost divided by MWh matches Section 9.6; for batteries and flywheels the includable items and exclusions match Section 11.6 and are applied as VOM/maintenance adder per Section 12.7.4."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Emission allowance costs are included in variable operating costs for thermal units per Section 12.7.4 using futures prices; SO2 tracked per FERC Account 509 in Attachment A; zero for wind, solar, batteries, and flywheels as they do not burn fuel."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The energy storage unit losses equation and 168-hour rolling average method exactly match Section 11.8, which sets other heat rate related terms to zero for batteries and flywheels."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The cap on synchronized reserve cost for batteries and flywheels at the expected penalty value using average penalty, nonperformance rate, and probability exactly matches the equation and requirements in Section 11.7."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.1 states the Opportunity Cost Calculator selects hours to maximize energy market revenue net of short-run marginal cost. Section 12.7.2 confirms forward LMPs are derived from futures contract prices multiplied by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar. The revenue formulation as forward bus LMP times dispatched output summed over operating hours and scenarios is consistent with the rule text."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 12.7.6 states the opportunity cost adder is the average of three shadow prices (one per historical scenario), and Section 12.7.1 states the shadow price is the marginal decrease in net revenue due to a one-hour equivalent decrease in the binding limit. The max(0, ...) floor is consistent with Sections 12.5.8 and 12.6.7 which set the opportunity cost to zero if negative. However, the item is labeled 'cost' (always negative in the objective), which is inconsistent: the opportunity cost adder is added to the cost-based offer as an additional cost component that increases the offer price, but in the optimization objective of the IMM Calculator it represents foregone net revenue (a shadow price), not a direct subtracted cost. Additionally, the item is missing a 'calculation_method' field, making the description incomplete relative to the rule text requirements."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.4 defines the hourly operating cost as the short-run marginal cost of generating energy, incorporating forward delivered fuel price, heat rate, emission rates, emission allowance prices (SO2, NOx, CO2), and VOM costs. Sections 12.6.5 and 12.5.6 confirm the unit cost calculation includes fuel cost, emission allowance costs, VOM & Maintenance Adder, and FMU adder. The math expression correctly represents the sum of operating cost times output over all hours and scenarios."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.4 states wind unit start-up cost is station service cost. Section 10.4 states solar unit start fuel and total fuel-related costs are zero. Section 11.4 states battery and flywheel start fuel and total fuel-related costs are zero. Sections 12.5.7 and 12.6.6 confirm that for thermal units, cold start-up costs apply to CC and CT units and hot start-up costs to steam units, incurred per new start. Section 12.6.6 also confirms start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start. The math expression correctly captures start-up cost per start event."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.5 states wind units do not have no-load costs. Section 10.5 states solar units do not have no-load costs. Section 11.5 states battery and flywheel no-load costs are zero. Attachment B confirms that for thermal units, no-load cost = Performance Factor × TFRC × No-Load Fuel, where no-load fuel is determined by regression analysis of heat input data or OEM design curves, and may be adjusted upward to maintain a monotonically increasing incremental cost curve. The math expression is consistent with these rules."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 10.2 confirms solar fuel costs are zero. Section 9.2 confirms wind fuel cost policy must account for RECs and PTCs. Section 11.2 confirms battery/flywheel fuel cost represents charging cost per the Market Seller's Fuel Cost Policy. Sections 12.7.3 and 12.7.4 confirm thermal unit fuel cost uses forward delivered fuel price (base price plus delivery charge, adjusted by daily volatility scalar) multiplied by heat rate and output. The calculation method and math expression are consistent with the rule text."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.6 states wind maintenance cost includes major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital), calculated as rolling 12-month historic maintenance cost divided by MWh for the same period. Section 11.6 confirms battery/flywheel maintenance may include cell repairs/replacements, inverter maintenance, and GSU/Interconnection Transmission maintenance, and excludes costs includable in capacity offers such as straight-time labor. The math expression for wind is consistent with the rolling 12-month calculation described in Section 9.6."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 12.6.5 and 12.7.4 confirm emission allowance costs are calculated as emission rate (lbs/MMBtu) × heat rate × output × allowance futures price ($/ton converted to $/lb) for SO2, NOx, and CO2. Attachment A.2.2 (FERC Account 509) covers SO2 allowance costs. Sections 9.1 and 10.1 confirm wind and solar units do not burn fuel, implying zero emission costs. Section 11 does not assign emission costs to batteries and flywheels. The math expression is consistent with the rule text."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Section 11.8 states Energy Storage Unit Losses ($/MW) = (Real-time bus LMP × Net energy consumed) / Regulation offer, calculated as the average of seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). The math expression divides the sum by 168 (simple average over hours), but the rule text specifies the average is over seven days of rolling hourly periods, meaning the average should be taken over the number of such periods (which could be interpreted as 168 hourly observations). More critically, the formula inside the sum computes the ratio per hour (LMP × net energy consumed / regulation offer) and then averages, whereas the rule text states the overall Energy Storage Unit Losses equals the calculated average of (real-time bus LMP × net energy consumed / regulation offer) across those periods — the structure is directionally correct but the rule text describes the result as a single average value in $/MW, not a per-hour summation divided by 168. The math expression is a reasonable interpretation but does not precisely match the rule text's description of computing the average of the quantity (RT LMP × net energy consumed / regulation offer) over the 168-hour rolling periods, as the rule text implies the numerator and denominator are aggregated differently than shown."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 states the cost to provide synchronous reserves from battery or flywheel resources shall be capped at the expected value of the penalty for failing to provide Synchronized Reserve, where the expected value is calculated as Average Penalty × Average Rate of Nonperformance × Probability an event will occur, with these values posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page. The math expression correctly represents this cap as an inequality. The description also correctly notes applicability to wind and solar if applicable, consistent with Sections 9.7 and 10.7."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 12.7.2) describes forward LMP calculation using futures contracts, basis differentials, and hourly volatility scalars. Revenue calculation as LMP times dispatched output is consistent with energy market revenue principles."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 12.7.6) states the opportunity cost adder is the average of three opportunity cost values from three sets of forward LMPs and fuel prices, but does not explicitly specify taking the maximum with zero. However, Section 12.5.8 and 12.6.7 state that if the opportunity cost component is less than zero, it is set to zero. The mathematical expression is missing the definition of λ_{g,s} as the shadow price from the optimization, which is described in Section 12.7.1 and 12.7.6."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 12.7.4) describes hourly operating cost calculation including fuel, emission allowance costs, VOM, maintenance adder, and FMU adder, consistent with the calculation method. The mathematical expression correctly sums over scenarios and hours."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 9.4, 10.4, 11.4) specifies start-up costs for different unit types: station service cost for wind, zero for solar and batteries/flywheels, and unit-specific for thermal units. Section 12.6.6 describes subtracting start-up cost divided by economic maximum from total margin in opportunity cost calculation. The mathematical expression correctly sums start-up costs over start events."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 9.5, 10.5, 11.5) states wind, solar, batteries, and flywheels have zero no-load costs. Attachment B describes no-load cost calculation for thermal units using performance factor, TFRC, and no-load fuel from regression or OEM data, with adjustments for monotonic increasing curves."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 9.2, 10.2, 11.2) specifies fuel cost treatment for each unit type: zero for solar, policy-defined for wind (including RECs/PTCs), charging cost per Fuel Cost Policy for batteries/flywheels, and forward delivered fuel price times heat rate for thermal units as described in Sections 12.7.3-12.7.4."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text (Section 9.6) specifies maintenance cost for wind units as rolling twelve-month historic maintenance cost divided by MWh for the same period, which matches the calculation method. However, the mathematical expression only provides the formula for wind units, while the description mentions batteries and flywheels but lacks corresponding mathematical expressions for those unit types. Additionally, the description mentions application as a VOM & Maintenance Adder, but the expression doesn't reflect this integration."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Sections 12.5.6, 12.6.5, 12.7.4) describes emission allowance cost calculation using emission rates, heat rate, output, and allowance futures prices. Sections 9-11 indicate wind, solar, batteries, and flywheels have zero emission costs. The mathematical expression correctly distinguishes between thermal and renewable/storage units."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 11.8) provides the exact equation for Energy Storage Unit Losses: (Real-time bus LMP × Net energy consumed when regulating) / Regulation offer, calculated as the average over seven days (168 hours) of rolling hourly periods with accepted regulation offers. The mathematical expression correctly represents this calculation."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (Section 11.7) specifies that for batteries and flywheels, synchronized reserve cost is capped at the expected value of the penalty for failing to provide synchronized reserve, calculated as Average Penalty × Average Rate of Nonperformance × Probability an event will occur. The mathematical expression correctly represents this as an inequality constraint with the product of these three factors."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This aligns with Section 12.7.2, which states that unit-specific hourly forward LMPs are based on futures prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar. Revenue is indeed the product of LMP and dispatched energy."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "calculation_method": "The opportunity cost is the shadow price corresponding to the binding environmental or operational limit, defined as the marginal decrease in net revenue due to a one-hour equivalent decrease in the limit. It is computed using the IMM Opportunity Cost Calculator based on three sets of forward LMPs and fuel prices, and the final adder is the average of the three shadow prices, floored at zero.",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.6 explicitly defines the opportunity cost as the shadow price of the binding limit and states it is the average of three values (one per scenario), set to zero if negative. The description and math expression match this definition."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.4 confirms that hourly operating cost includes forward delivered fuel price, heat rate, emission rates, allowance prices, VOM, and FMU adder, consistent with FERC accounting principles. The calculation method and expression correctly reflect the short-run marginal cost structure."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.4, 10.4, and 11.4 confirm that wind units have station service start-up cost, solar and storage units have zero start-up fuel costs, and thermal units have unit-specific start-up costs. Section 12.6.6 also describes subtracting start-up cost per economic max from block margins, matching the described treatment."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Sections 9.5, 10.5, and 11.5 explicitly state that wind, solar, and storage units have zero no-load costs. Attachment B details how thermal units calculate no-load cost using performance factor, TFRC, and no-load fuel from regression or OEM data, with possible adjustments for monotonicity—fully consistent."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 10.2 confirms solar fuel cost is zero. Section 9.2 requires wind fuel cost policy to address RECs/PTCs. Section 11.2 defines battery/flywheel 'fuel cost' as charging cost per seller’s policy. Thermal fuel cost aligns with Sections 12.7.3–12.7.4. All elements are accurately represented."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 9.6 specifies wind maintenance cost as 12-month historic cost divided by MWh, including overhauls and wear-and-tear (excluding capital). Section 11.6 lists allowable maintenance items for storage and excludes labor costs includable in capacity offers. The method and scope match the rule text."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 12.7.4 includes emission costs in operating cost using emission rates, heat rate, output, and allowance prices. FERC Account 509 (Attachment A) covers SO2 allowances. Non-thermal units (wind, solar, storage) produce no emissions, so their costs are zero—consistent with Sections 9.1, 10.1, and 11.1."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.8 provides the exact formula: (Real-time bus LMP × Net energy consumed) / Regulation offer, averaged over the last 168 hours with accepted regulation offers. It also states that other fuel cost increases are zero for storage units. The expression and method are fully aligned."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 11.7 explicitly states that for batteries and flywheels, synchronized reserve cost is capped at the expected penalty value, calculated as Average Penalty × Average Rate of Nonperformance × Probability of event. The inequality in the math expression correctly reflects the cap, and the parameters match the rule text."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Energy market revenue from electricity generation",
+                "type": "profit",
+                "calculation_method": "For each hour in the optimization period, the unit-specific forward LMP (bus price) multiplied by the unit's dispatched output (MWh) at economic maximum, summed over all selected operating hours. The forward LMP is derived from futures contract prices adjusted by a basis differential (ratio of historical bus LMP to Western Hub LMP) and an hourly volatility scalar.",
+                "math_expression": "\\text{Revenue}_g = \\sum_{s \\in S} \\sum_{h \\in H} P^{bus}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Section 12.7.2 and 12.7.6 regarding the calculation of energy market revenue using forward LMPs adjusted by basis differentials and volatility scalars."
+            },
+            {
+                "description": "Opportunity cost adder reflecting foregone revenue due to environmental or operational run-hour restrictions, calculated as the shadow price of the binding environmental or operational limit using the IMM Opportunity Cost Calculator",
+                "type": "cost",
+                "math_expression": "OC_g = \\max\\!\\left(0,\\ \\frac{1}{3}\\sum_{s=1}^{3} \\lambda_{g,s}\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Section 12.7.6 which specifies the opportunity cost adder is the average of three shadow price values (one for each historical scenario) and is set to zero if negative."
+            },
+            {
+                "description": "Incremental energy (variable) generation cost",
+                "type": "cost",
+                "calculation_method": "For each operating hour, the unit's short-run marginal cost ($/MWh) multiplied by the dispatched output (MWh). The hourly operating cost is calculated as: (forward delivered fuel price × heat rate) + (NOx emission rate × NOx allowance price) + (SO2 emission rate × SO2 allowance price) + (CO2 emission rate × CO2 allowance price) + VOM & Maintenance Adder + FMU adder. All emission rates are in lbs/MMBtu, allowance prices converted to $/lb.",
+                "math_expression": "C^{var}_g = \\sum_{s \\in S} \\sum_{h \\in H} C^{op}_{g,h,s} \\cdot Q_{g,h,s} \\cdot u_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Section 12.7.4 regarding the calculation of hourly operating cost (short-run marginal cost) using forward delivered fuel prices, heat rates, emission rates, allowance prices, and VOM costs."
+            },
+            {
+                "description": "Start-up cost",
+                "type": "cost",
+                "calculation_method": "For wind and solar units, start-up cost equals station service cost (wind) or zero (solar). For batteries and flywheels, start-up fuel and total fuel-related costs are zero. For thermal units (CT, CC, steam), start-up cost is unit-specific (cold start-up cost for CC and CT units, hot start-up cost for steam units), incurred once per new start event. In the opportunity cost calculation, the start-up cost divided by economic maximum is subtracted from the total margin of each block containing a new start.",
+                "math_expression": "C^{start}_{total,g} = \\sum_{s \\in S} \\sum_{h \\in H} C^{start}_g \\cdot v_{g,h,s}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Sections 9.4 (wind station service), 10.4 (solar zero fuel-related start-up), 11.4 (battery/flywheel zero start fuel), and 12.6.6 (thermal unit-specific start-up costs)."
+            },
+            {
+                "description": "No-load cost",
+                "type": "cost",
+                "calculation_method": "For wind units, solar units, batteries, and flywheels, no-load cost is zero. For thermal units, no-load cost ($/hr) is calculated as: Performance Factor × Total Fuel Related Cost (TFRC) × No-Load Fuel (MMBtu/hr at zero net output), where no-load fuel is determined via regression analysis of heat input vs. output data or OEM design curves. The no-load cost may be adjusted upward to ensure the unit's incremental cost offer curve is monotonically increasing.",
+                "math_expression": "C^{nl}_g = PF_g \\cdot TFRC_g \\cdot Q^{nl}_g \\quad (\\text{thermal units}); \\quad C^{nl}_g = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Sections 9.5, 10.5, and 11.5 stating no-load costs are zero for wind, solar, batteries, and flywheels, and Attachment B for thermal unit no-load cost calculation methods."
+            },
+            {
+                "description": "Fuel cost component for each unit type: zero for solar units; policy-defined (accounting for RECs and PTCs) for wind units; charging cost (electricity used to charge) per Market Seller's Fuel Cost Policy for batteries and flywheels; and forward delivered fuel price times heat rate times output for thermal units.",
+                "type": "cost",
+                "calculation_method": "For solar units, fuel cost is zero (Section 10.2). For wind units, fuel cost is determined per the Fuel Cost Policy, which must account for Renewable Energy Credits (RECs) and Production Tax Credits (PTCs) (Section 9.2). For batteries and flywheels, fuel cost represents the cost of electricity used to charge the device, calculated per the methodology specified in the Market Seller's Fuel Cost Policy (Section 11.2). For thermal units, fuel cost = forward delivered fuel price ($/MMBtu) × heat rate (MMBtu/MWh) × output (MWh), where delivered fuel price includes base fuel price plus delivery charge, adjusted by daily volatility scalar (Sections 12.7.3, 12.7.4).",
+                "math_expression": "C^{fuel}_{g,h,s} = \\begin{cases} 0 & \\text{(solar)} \\\\ \\text{per Fuel Cost Policy (RECs/PTCs)} & \\text{(wind)} \\\\ C^{charge}_{g,h,s} & \\text{(battery/flywheel, per Fuel Cost Policy)} \\\\ P^{fuel}_{g,d,s} \\cdot HR_g \\cdot Q_{g,h,s} & \\text{(thermal)} \\end{cases}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Section 10.2 (solar zero fuel), Section 9.2 (wind fuel cost per policy including RECs/PTCs), Section 11.2 (battery/flywheel charging cost), and Sections 12.7.3/12.5.5 (thermal forward delivered fuel prices)."
+            },
+            {
+                "description": "Maintenance cost",
+                "type": "cost",
+                "calculation_method": "For wind units: rolling 12-month historic maintenance cost divided by MWh for the same period ($/MWh), covering major overhauls, inspections, and short-run wear and tear (preventative and scheduled, excluding capital). For batteries and flywheels: may include cell repairs/replacements, inverter maintenance, and generation-owned GSU/Interconnection Transmission maintenance; excludes costs includable in capacity offers (e.g., straight-time labor). Applied as a VOM & Maintenance Adder ($/MWh) in the unit cost calculation.",
+                "math_expression": "C^{maint}_g = \\frac{\\sum_{d \\in D_{12}} \\text{MaintenanceCost}_{g,d}}{\\sum_{d \\in D_{12}} \\sum_{h \\in H_d} Q_{g,h}} \\quad (\\text{wind})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Section 9.6 (wind maintenance as rolling 12-month historic cost divided by MWh) and Section 11.6 (battery/flywheel maintenance inclusions/exclusions). Note: Mathematical expression reflects the wind-specific calculation method detailed in Section 9.6."
+            },
+            {
+                "description": "Emission allowance costs (SO2, NOx, CO2)",
+                "type": "cost",
+                "calculation_method": "For each pollutant (SO2, NOx, CO2): emission rate (lbs/MMBtu) × heat rate (MMBtu/MWh) × output (MWh) × allowance futures price ($/ton converted to $/lb). SO2 allowance costs are tracked per FERC Account 509. Wind and solar units have zero emission costs. Batteries and flywheels have zero emission costs.",
+                "math_expression": "C^{emit}_{g,h,s} = \\sum_{e \\in E} ER_{g,e} \\cdot HR_g \\cdot Q_{g,h,s} \\cdot P^{allow}_e \\quad (\\text{thermal}); \\quad C^{emit}_{g,h,s} = 0 \\quad (\\text{wind, solar, battery, flywheel})",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Sections 12.6.5 and 12.7.4 regarding emission allowance cost calculations for thermal units using emission rates and allowance prices, and zero for non-emitting resources (wind, solar, battery, flywheel)."
+            },
+            {
+                "description": "Energy Storage Unit Losses for regulation service (batteries and flywheels only)",
+                "type": "cost",
+                "calculation_method": "Energy Storage Unit Losses ($/MW) = (Real-time bus LMP ($/MWh) × Net energy consumed (MWh) when regulating) / Regulation offer (MW). Calculated as the average over seven (7) days of rolling hourly periods (the unit's last 168-hour periods with accepted regulation offers). This replaces the 'Cost Increase due to Heat Rate Increase during non-steady state operation' and 'Fuel Cost Increase and Unit Specific Heat Rate Degradation due to Operating at lower loads,' both of which are set to zero for energy storage units.",
+                "math_expression": "ESL_g = \\frac{1}{168} \\sum_{h \\in H^{reg}_{g,168}} \\frac{P^{RT}_{g,h} \\cdot Q^{net}_{g,h}}{Q^{reg}_{g,h}}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Matches Section 11.8 exactly regarding the calculation of Energy Storage Unit Losses for batteries and flywheels providing regulation, using the specified 168-hour rolling average formula."
+            },
+            {
+                "description": "Synchronized Reserve cost (applicable to wind, solar, batteries, and flywheels if applicable)",
+                "type": "cost",
+                "calculation_method": "For batteries and flywheels, the cost to provide synchronized reserves is capped at the expected value of the penalty for failing to provide Synchronized Reserve. The expected value = Average Penalty ($/MWh) × Average Rate of Nonperformance × Probability a qualifying Synchronized Reserve event will occur. The Average Penalty, Average Rate of Nonperformance, and Probability are posted on the PJM Markets and Operations > Ancillary Services > Synchronized Reserve page.",
+                "math_expression": "C^{SR}_g \\leq P^{SR,pen}_g \\cdot \\rho^{SR}_g \\cdot \\pi^{SR}_g",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The calculation method and mathematical expression describe the penalty-based cost cap specific to batteries and flywheels per Section 11.7. However, the description claims applicability to wind and solar units, which would instead use the general Synchronized Reserve Cost methodology from Section 2.7 (referenced in Sections 9.7 and 10.7), not the battery-specific penalty cap formula."
+            }
+        ]
+    }
+}

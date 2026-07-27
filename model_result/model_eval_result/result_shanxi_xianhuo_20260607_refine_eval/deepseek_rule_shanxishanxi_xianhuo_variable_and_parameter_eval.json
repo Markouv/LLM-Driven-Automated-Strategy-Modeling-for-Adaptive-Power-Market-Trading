@@ -1,0 +1,2554 @@
+{
+    "grok": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节中SCUC模型使用P_{i,t}表示机组i在时段t的出力，且出力由多段报价累加得到（P_{i,t}=∑P_{i,t,m}），同时需满足α_{i,t}P_{i,t}^{min}≤P_{i,t}≤α_{i,t}P_{i,t}^{max}等约束；修正后使用Q_{i,t}且未体现与启停状态变量u_{i,t}的关联，不完全符合规则描述。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节明确使用P_{i,t,m}表示第m段中标电力，且满足P_{i,m}^{min}≤P_{i,t,m}≤P_{i,m}^{max}，运行费用C_{i,t}(P_{i,t})=∑C_{i,m}P_{i,t,m}；修正后符号为Q_{i,t,m}，与规则中P_{i,t,m}的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用α_{i,t}表示启停状态（α_{i,t}=0停机，1开机），并直接用于负荷平衡、正备用、出力上下限、最小连续开停时间、爬坡等约束；修正后使用u_{i,t}，符号与规则不符。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用η_{i,t}表示启动切换变量（仅当α_{i,t}=1且α_{i,t-1}=0时为1），并用于启动费用C_{i,t}^U=η_{i,t}C_i^U及最大启停次数约束；修正后使用v_{i,t}，符号与规则定义的η_{i,t}不一致。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用γ_{i,t}表示停机切换变量（仅当α_{i,t-1}=1且α_{i,t}=0时为1），并用于最大启停次数约束；修正后使用w_{i,t}，符号与规则不符。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用SL_l^+（不带时段下标t）表示线路正向松弛变量，目标函数中为∑M[SL_l^++SL_l^-]，约束中为-P_l^{max}≤...-SL_l^++SL_l^-≤P_l^{max}；修正后增加t下标且符号为SL_{l,t}^+，与规则数学表达式不完全一致。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用SL_l^-（不带时段下标t）表示线路反向松弛变量，目标函数与线路潮流约束中均未带t；修正后增加t下标，与规则不完全符合。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用SL_s^+（不带t）表示断面正向松弛变量，目标函数与断面约束中均未带时段下标；修正后使用带t的下标形式，不完全符合规则。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用SL_s^-（不带t）表示断面反向松弛变量；修正后增加t下标，与规则数学表达式不完全一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义T_{i,t}^U=∑_{k=t-T_U}^{t-1}α_{i,k}表示连续开机时间，用于最小连续开机时间约束T_{i,t}^U-(α_{i,t}-α_{i,t-1})T_U≥0，与修正后描述和表达式一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义T_{i,t}^D=∑_{k=t-T_D}^{t-1}(1-α_{i,k})表示连续停机时间，用于最小连续停机时间约束，与修正后描述和表达式一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用C_{i,m}表示第m段能量价格，运行费用为C_{i,t}(P_{i,t})=∑C_{i,m}P_{i,t,m}；修正后使用C^{mar}_{i,m}，符号与规则中C_{i,m}不一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_{i,m}^{max}表示第m段出力上界，约束为P_{i,m}^{min}≤P_{i,t,m}≤P_{i,m}^{max}；修正后使用Q^{bid, max}_{i,m}，符号与规则不符。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_{i,m}^{min}表示第m段出力下界；修正后使用Q^{bid, min}_{i,m}，符号与规则中P_{i,m}^{min}不一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用C_i^U表示单次启动费用，启动费用项为C_{i,t}^U=η_{i,t}C_i^U，且明确冷态>温态>热态；修正后使用C^{start}_{i}，符号与规则不符。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用C_{i,t}^K表示时段t空载费用，目标函数包含∑C_{i,t}^K；修正后使用C^{nl}_{i,t}，符号与规则中C_{i,t}^K不一致。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确M为网络潮流约束松弛罚因子，目标函数中为∑M[SL_l^++SL_l^-]及∑M[SL_s^++SL_s^-]，与修正后描述和表达式一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用D_t表示时段t系统负荷，负荷平衡约束为∑P_{i,t}+∑T_{j,t}=D_t；修正后使用Q^{load}_t，符号与规则不符。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用T_{j,t}表示联络线计划功率（送入正、输出负），平衡约束中使用T_{j,t}；修正后使用Q^{tie}_{j,t}，符号与规则不一致。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用R_t^U表示系统正备用容量要求，正备用约束为∑α_{i,t}P_{i,t}^{max}≥D_t-∑T_{j,t}+R_t^U；修正后使用Q^{res, up}_t，符号与规则不符。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用R_t^D表示系统负荷备用容量要求，约束为∑α_{i,t}P_{i,t}^{min}≤D_t-∑T_{j,t}-R_t^D；修正后使用Q^{res, down}_t，符号与规则不一致。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_{i,t}^{max}表示时段t最大出力，用于出力上下限、旋转备用、爬坡等约束；修正后使用Q^{max}_{i,t}，符号与规则中P_{i,t}^{max}不符。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_{i,t}^{min}表示时段t最小出力，SCUC/SCED约束中广泛使用；修正后使用Q^{min}_{i,t}，符号与规则不一致。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用ΔP_i^U表示最大上爬坡速率，爬坡约束和旋转备用约束中均使用ΔP_i^U；修正后使用R^{up}_i，符号与规则不符。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用ΔP_i^D表示最大下爬坡速率；修正后使用R^{down}_i，符号与规则中ΔP_i^D不一致。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用ΔSR_t^U表示上调旋转备用要求，约束为∑min{ΔP_i^U,P_{i,t+1}^{max}-P_{i,t}}≥ΔSR_t^U；修正后使用Q^{reg, up}_t，符号与规则不符。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用ΔSR_t^D表示下调旋转备用要求；修正后使用Q^{reg, down}_t，符号与规则中ΔSR_t^D不一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用ΔSR_t^{U_j}表示分区上调旋转备用要求，约束为∑_{i∈S_j}min{...}≥ΔSR_t^{U_j}；修正后使用Q^{reg, up}_{j,t}，符号与规则不符。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用ΔSR_t^{D_j}表示分区下调旋转备用要求；修正后使用Q^{reg, down}_{j,t}，符号与规则不一致。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用T_U表示最小连续开机时间（煤电机组暂定24-72小时），约束为T_{i,t}^U-(α_{i,t}-α_{i,t-1})T_U≥0；修正后使用T^{on, min}_i，符号与规则中T_U不符。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用T_D表示最小连续停机时间（煤电机组暂定6-24小时）；修正后使用T^{off, min}_i，符号与规则中T_D不一致。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用η_i^{max}表示最大启动次数约束∑η_{i,t}≤η_i^{max}；修正后使用N^{start, max}_i，符号与规则不符。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用γ_i^{max}表示最大停机次数约束∑γ_{i,t}≤γ_i^{max}；修正后使用N^{stop, max}_i，符号与规则中γ_i^{max}不一致。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_l^{max}表示线路潮流传输极限，约束为-P_l^{max}≤...≤P_l^{max}；修正后使用F^{max}_l，符号与规则不符。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节使用G_{l-i}表示机组i对线路l的发电机功率转移分布因子，线路潮流约束中使用G_{l-i}P_{i,t}；修正后GSF_{l,i}为常见等价表示，描述一致，视为符合。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节使用G_{l-j}表示联络线j对线路l的转移分布因子；修正后GSF_{l,j}为等价符号，描述与规则一致。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节使用G_{l-k}表示节点k对线路l的转移分布因子，约束中使用G_{l-k}D_{k,t}；修正后GSF_{l,k}为常见等价符号，符合规则描述。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用D_{k,t}表示节点k在时段t的母线负荷，潮流约束中使用-∑G_{l-k}D_{k,t}；修正后使用Q^{load}_{k,t}，符号与规则中D_{k,t}不一致。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_s^{min}表示断面潮流下限，约束为P_s^{min}≤...≤P_s^{max}；修正后使用F^{min}_s，符号与规则不符。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_s^{max}表示断面潮流上限；修正后使用F^{max}_s，符号与规则中P_s^{max}不一致。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节使用G_{s-i}表示机组i对断面s的转移分布因子；修正后GSF_{s,i}为等价表示，描述一致，符合规则。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节使用G_{s-j}表示联络线j对断面s的转移分布因子；修正后GSF_{s,j}为等价符号，符合规则描述。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节使用G_{s-k}表示节点k对断面s的转移分布因子；修正后GSF_{s,k}为常见等价符号，符合规则。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本7.6.1节使用P_{iF,t}（SCUC）或P_{if,t}（SCED）表示新能源预测出力，约束为0≤P_{i,t}≤P_{iF,t}；修正后使用Q^{forecast}_{i,t}，符号与规则不一致。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节明确定义B(P_{i,t})为各类边界条件集合（含联络线外送、必开必停、N-1约束等），约束为P_{i,t}≥B(P_{i,t})；修正后B_{i,t}与规则描述完全一致。"
+            }
+        ]
+    },
+    "gemini": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中日前长周期安全约束机组组合（SCUC）模型中的机组出力变量定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中机组出力表达式中的中标电力变量定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中系统正备用容量约束中的机组启停状态变量定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中机组最大启停次数约束中的启动切换变量定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中机组最大启停次数约束中的停机切换变量定义完全一致。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中SCUC模型目标函数及线路潮流约束中的正向潮流松弛变量定义完全一致。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中SCUC模型目标函数及线路潮流约束中的反向潮流松弛变量定义完全一致。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中SCUC模型目标函数及断面潮流约束中的正向潮流松弛变量定义完全一致。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中SCUC模型目标函数及断面潮流约束中的反向潮流松弛变量定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中机组最小连续开停时间约束中的连续开机时间变量定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该变量的描述和类型与电力市场规则文本中机组最小连续开停时间约束中的连续停机时间变量定义完全一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组运行费用表达式中的能量价格参数定义完全一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组出力表达式中的出力区间上界参数定义完全一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组出力表达式中的出力区间下界参数定义完全一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组启动费用表达式中的单次启动费用参数定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中SCUC模型目标函数中的空载费用参数定义完全一致。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中SCUC模型目标函数中的网络潮流约束松弛罚因子定义完全一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统负荷平衡约束中的系统负荷参数定义完全一致。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统负荷平衡约束中的联络线计划功率参数定义完全一致。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统正备用容量约束中的系统正常备用容量要求参数定义完全一致。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统负荷备用容量约束中的系统负荷备用容量要求参数定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统正备用容量约束及机组出力上下限约束中的最大出力参数定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统负荷备用容量约束及机组出力上下限约束中的最小出力参数定义完全一致。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统旋转备用约束及机组爬坡约束中的最大上爬坡速率参数定义完全一致。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统旋转备用约束及机组爬坡约束中的最大下爬坡速率参数定义完全一致。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统旋转备用约束中的上调旋转备用要求参数定义完全一致。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统旋转备用约束中的下调旋转备用要求参数定义完全一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统旋转备用约束中的分区上调旋转备用要求参数定义完全一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中系统旋转备用约束中的分区下调旋转备用要求参数定义完全一致。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组最小连续开停时间约束中的最小连续开机时间参数定义完全一致。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组最小连续开停时间约束中的最小连续停机时间参数定义完全一致。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组最大启停次数约束中的最大启动次数参数定义完全一致。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中机组最大启停次数约束中的最大停机次数参数定义完全一致。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中线路潮流约束中的潮流传输极限参数定义完全一致。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中线路潮流约束中的发电机输出功率转移分布因子定义完全一致。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中线路潮流约束中的联络线输出功率转移分布因子定义完全一致。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中线路潮流约束中的节点输出功率转移分布因子定义完全一致。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中线路潮流约束中的母线负荷值参数定义完全一致。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中断面潮流约束中的潮流传输极限下限参数定义完全一致。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中断面潮流约束中的潮流传输极限上限参数定义完全一致。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中断面潮流约束中的发电机输出功率转移分布因子定义完全一致。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中断面潮流约束中的联络线输出功率转移分布因子定义完全一致。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中断面潮流约束中的节点输出功率转移分布因子定义完全一致。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中新能源机组出力约束中的预测出力参数定义完全一致。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "该参数的描述和类型与电力市场规则文本中边界条件约束集中的边界条件集合参数定义完全一致。"
+            }
+        ]
+    },
+    "gpt": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED模型中明确设置“机组i在时段t的出力”变量，原文记为P_{i,t}。此处仅符号由P改为Q，不改变物理含义和建模作用，符合规则。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本明确给出分段出力变量P_{i,t,m}，用于表示机组在第m个报价段中的中标电力，并满足P_{i,t}=∑_m P_{i,t,m}。此处仅符号替换，含义一致，符合规则。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本SCUC模型中设置机组启停状态变量α_{i,t}，且明确α_{i,t}=0表示停机、α_{i,t}=1表示开机。此处用u_{i,t}替代α_{i,t}，定义一致，符合规则。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在最大启停次数约束中定义了启动切换变量η_{i,t}，用于表征机组在时段t是否切换到启动状态。此处采用v_{i,t}表示，物理含义一致，符合规则。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在最大启停次数约束中定义了停机切换变量γ_{i,t}，用于表征机组在时段t是否切换到停机状态。此处采用w_{i,t}表示，含义一致，符合规则。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED目标函数与线路潮流约束中均包含线路正向潮流松弛变量SL_l^+。此处增加时段下标t，更符合逐时建模表达，符合规则。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED目标函数与线路潮流约束中均包含线路反向潮流松弛变量SL_l^-。此处显式加入时段下标t，与逐时出清模型一致，符合规则。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED目标函数与断面潮流约束中均设置断面正向潮流松弛变量SL_s^+。此处加上时段下标t，符合逐时优化模型需要，符合规则。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED目标函数与断面潮流约束中均设置断面反向潮流松弛变量SL_s^-。此处加上时段下标t，语义与规则一致，符合规则。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在最小连续开停时间约束中明确定义T_{i,t}^{U}为机组i在时段t已经连续开机的时间，并给出由状态变量累加表示的方式。该项与规则一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在最小连续开停时间约束中明确定义T_{i,t}^{D}为机组i在时段t已经连续停机的时间，并给出由状态变量累加表示的方式。该项与规则一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中机组运行费用表达式采用C_{i,m}表示第m个出力区间对应的能量价格。此处参数含义一致，仅记号不同，符合规则。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中分段出力变量满足P_{i,m}^{min}≤P_{i,t,m}≤P_{i,m}^{max}，其中P_{i,m}^{max}为第m个出力区间上界。此处采用Q^{bid,max}_{i,m}表示，含义一致，符合规则。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中分段出力变量满足P_{i,m}^{min}≤P_{i,t,m}≤P_{i,m}^{max}，其中P_{i,m}^{min}为第m个出力区间下界。此处采用Q^{bid,min}_{i,m}表示，定义一致，符合规则。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中启动费用表达式为C_{i,t}^U=η_{i,t}C_i^U，其中C_i^U为机组i申报的单次启动费用。此处参数表达与规则一致。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本在SCUC目标函数中使用C_{i,t}^K表示时段t空载费用，但交易申报部分明确空载费用的单位为“元/小时”，表示机组在开机状态每个小时需要付出的成本，通常应作为机组参数而非逐时独立申报参数。若写成C^{nl}_{i,t}并视为逐时变化参数，需要额外说明与5个时段、小时费用或15分钟折算的关系，否则与规则描述不完全一致。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED目标函数中明确设置M为网络潮流约束松弛罚因子。该项与规则一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在系统负荷平衡约束中使用D_t表示时段t的系统负荷，并在边界条件中明确日前、实时均需使用系统负荷预测曲线。此处仅符号替换，符合规则。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在系统平衡约束中明确使用T_{j,t}表示联络线j在时段t的计划功率，并注明送入为正、输出为负。此处符号不同但含义完全一致，符合规则。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC模型中明确设置R_t^U为时段t的系统正常备用容量要求，并要求日前出清满足正备用约束。此处参数含义与规则一致。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC模型中明确设置R_t^D为时段t的系统负荷备用容量要求，并要求满足低谷下旋备、负备用等约束。此处参数与规则一致。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在机组出力上下限约束、旋转备用约束、爬坡约束中均明确使用机组在时段t的最大出力P_{i,t}^{max}。此处仅符号替换，符合规则。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在机组出力上下限约束、旋转备用约束、爬坡约束中均明确使用机组在时段t的最小出力P_{i,t}^{min}。此处仅符号替换，符合规则。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED中使用ΔP_i^U表示机组i最大上爬坡速率，并在申报规则中规定火电、燃气机组可按5个时段申报爬坡速率。此处将其概括为参数，基本符合规则文本。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在SCUC/SCED中使用ΔP_i^D表示机组i最大下爬坡速率，并在申报规则中允许机组申报。此处参数定义与规则一致。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在系统旋转备用约束中明确设置ΔSR_t^U为时段t上调旋转备用要求。此处仅符号替换，符合规则。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在系统旋转备用约束中明确设置ΔSR_t^D为时段t下调旋转备用要求。此处与规则一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在分区旋转备用约束中明确设置ΔSR_t^{U_j}或ΔSR_{j,t}^U表示第j分区在时段t的上调旋转备用要求。此处表达与规则一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在分区旋转备用约束中明确设置ΔSR_t^{D_j}或ΔSR_{j,t}^D表示第j分区在时段t的下调旋转备用要求。此处定义一致，符合规则。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在最小连续开停时间约束和申报规则中均明确设置机组最小连续开机时间参数，火电机组可申报24-72小时，燃气机组可申报1-4小时。此处参数定义符合规则。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在最小连续开停时间约束和申报规则中均明确设置机组最小连续停机时间参数，火电机组可申报6-24小时，燃气机组可申报1-3小时。此处参数定义符合规则。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在机组运行参数中明确包含“日内允许的最大启停次数”，并在SCUC约束中通过η_i^{max}限制最大启动次数。此处参数与规则一致。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在机组运行参数中明确包含“日内允许的最大启停次数”，并在SCUC约束中通过γ_i^{max}限制最大停机次数。此处参数与规则一致。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在线路潮流约束中明确设置P_l^{max}为线路l的潮流传输极限。此处仅符号替换，符合规则。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在线路潮流约束中使用G_{l-i}表示机组i所在节点对线路l的功率转移分布因子。此处改记为GSF_{l,i}，含义一致，符合规则。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在线路潮流约束中使用G_{l-j}表示联络线j所在节点对线路l的功率转移分布因子。此处表达与规则一致。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本在线路潮流约束中G_{l-k}对应的是“节点k对线路l的发电机输出功率转移分布因子”的写法，但实际该项是用于节点负荷D_{k,t}进入潮流方程的系数。若参数描述成“发电机输出功率转移分布因子”，容易与负荷节点注入的PTDF含义混淆。描述不够准确，因此不完全符合。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在线路和断面潮流约束中均明确使用D_{k,t}表示节点k在时段t的母线负荷值，并在边界条件中规定220kV母线负荷预测。此处表达符合规则。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在断面潮流约束中明确设置P_s^{min}为断面s的潮流传输极限下限。此处仅符号不同，符合规则。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在断面潮流约束中明确设置P_s^{max}为断面s的潮流传输极限上限。此处与规则一致。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在断面潮流约束中使用G_{s-i}表示机组i所在节点对断面s的功率转移分布因子。此处表达一致，符合规则。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在断面潮流约束中使用G_{s-j}表示联络线j所在节点对断面s的功率转移分布因子。此处表达一致，符合规则。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本在断面潮流约束中G_{s-k}用于节点负荷D_{k,t}对断面潮流的影响系数。若将其描述为“发电机输出功率转移分布因子”，会与负荷节点系数的实际用途不完全一致，表述存在偏差，因此不完全符合。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本在新能源机组出力约束中明确设置P_{iF,t}或P_{if,t}为新能源机组i在时段t的预测出力，并规定新能源出力不超过申报预测值。此处参数定义符合规则。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本确实在SCUC/SCED中给出边界条件约束集B(P_{i,t})，且包含联络线外送曲线、必开必停机组、N-1安全约束等。但B(P_{i,t})本质上是约束集合或函数映射，而不是单一“已知参数”B_{i,t}。将其简化为一个参数会弱化其集合约束属性，数学表达不够准确，因此不完全符合。"
+            }
+        ]
+    },
+    "claude": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为P_{i,t}，修正后使用Q_{i,t}，符号与规则文本不一致，但描述和类型正确。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为P_{i,t,m}，修正后使用Q_{i,t,m}，符号与规则文本不一致，但描述和类型正确。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为α_{i,t}，修正后使用u_{i,t}，符号与规则文本不一致，但描述、类型及0/1含义正确。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为η_{i,t}，修正后使用v_{i,t}，符号与规则文本不一致，但描述和类型正确。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为γ_{i,t}，修正后使用w_{i,t}，符号与规则文本不一致，但描述和类型正确。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为SL_l^+，无时段下标t，修正后增加了时段下标t，与规则文本符号不完全一致，但描述和类型正确。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为SL_l^-，无时段下标t，修正后增加了时段下标t，与规则文本符号不完全一致，但描述和类型正确。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为SL_s^+，无时段下标t，修正后增加了时段下标t，与规则文本符号不完全一致，但描述和类型正确。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该变量符号为SL_s^-，无时段下标t，修正后增加了时段下标t，与规则文本符号不完全一致，但描述和类型正确。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节中明确定义了T_{i,t}^U为机组i在时段t时已经连续开机的时间，符号、描述和类型均与规则文本一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节中明确定义了T_{i,t}^D为机组i在时段t时已经连续停机的时间，符号、描述和类型均与规则文本一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为C_{i,m}，修正后使用C^{mar}_{i,m}，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节中机组i申报的第m个出力区间对应的能量价格。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_{i,m}^{max}，修正后使用Q^{bid,max}_{i,m}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_{i,m}^{min}，修正后使用Q^{bid,min}_{i,m}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为C_i^U，修正后使用C^{start}_{i}，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节中机组i申报的单次启动费用。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中空载费用符号为C_{i,t}^K，修正后使用C^{nl}_{i,t}，符号与规则文本不一致，但描述正确，规则文本7.6.1节定义了C_{i,t}^K为机组i在时段t的空载费用。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节中明确定义M为网络潮流约束松弛罚因子，符号、描述均与规则文本完全一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为D_t，修正后使用Q^{load}_t，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节负荷平衡约束中的时段t系统负荷。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为T_{j,t}，修正后使用Q^{tie}_{j,t}，符号与规则文本不一致，但描述（含送入为正、输出为负的方向约定）正确，与规则文本7.6.1节一致。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为R_t^U，修正后使用Q^{res,up}_t，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节系统正备用容量约束中的正备用容量要求。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为R_t^D，修正后使用Q^{res,down}_t，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节系统负荷备用容量约束中的负备用容量要求。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_{i,t}^{max}，修正后使用Q^{max}_{i,t}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_{i,t}^{min}，修正后使用Q^{min}_{i,t}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为ΔP_i^U，修正后使用R^{up}_i，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节中机组i最大上爬坡速率。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为ΔP_i^D，修正后使用R^{down}_i，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节中机组i最大下爬坡速率。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为ΔSR_t^U，修正后使用Q^{reg,up}_t，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节系统旋转备用约束中时段t上调旋转备用要求。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为ΔSR_t^D，修正后使用Q^{reg,down}_t，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节系统旋转备用约束中时段t下调旋转备用要求。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为ΔSR_t^{U_j}（SCUC节）或ΔSR_{j,t}^U（SCED节），修正后使用Q^{reg,up}_{j,t}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为ΔSR_t^{D_j}（SCUC节）或ΔSR_{j,t}^D（SCED节），修正后使用Q^{reg,down}_{j,t}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为T_U，修正后使用T^{on,min}_i并增加了机组下标i，符号与规则文本有所不同，但描述正确，与规则文本7.6.1节最小连续开停时间约束中的T_U对应。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为T_D，修正后使用T^{off,min}_i并增加了机组下标i，符号与规则文本有所不同，但描述正确，与规则文本7.6.1节最小连续开停时间约束中的T_D对应。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为η_i^{max}，修正后使用N^{start,max}_i，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节机组最大启停次数约束中的最大启动次数限制。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为γ_i^{max}，修正后使用N^{stop,max}_i，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节机组最大启停次数约束中的最大停机次数限制。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_l^{max}，修正后使用F^{max}_l，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节线路潮流约束中线路l的潮流传输极限。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为G_{l-i}，修正后使用GSF_{l,i}，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节线路潮流约束中机组i所在节点对线路l的发电机输出功率转移分布因子。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为G_{l-j}，修正后使用GSF_{l,j}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为G_{l-k}，修正后使用GSF_{l,k}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为D_{k,t}，修正后使用Q^{load}_{k,t}，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节线路潮流约束中节点k在时段t的母线负荷值。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_s^{min}，修正后使用F^{min}_s，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节断面潮流约束中断面s潮流传输极限下限。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_s^{max}，修正后使用F^{max}_s，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节断面潮流约束中断面s潮流传输极限上限。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为G_{s-i}，修正后使用GSF_{s,i}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为G_{s-j}，修正后使用GSF_{s,j}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为G_{s-k}，修正后使用GSF_{s,k}，符号与规则文本不一致，但描述正确。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为P_{iF,t}（SCUC节）或P_{if,t}（SCED节），修正后使用Q^{forecast}_{i,t}，符号与规则文本不一致，但描述正确，对应规则文本7.6.1节新能源机组出力约束中的新能源机组预测出力。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中该参数符号为B(P_{i,t})，是以机组出力为自变量的函数形式，修正后改写为B_{i,t}参数形式，与规则文本的函数表达形式不一致；但描述内容与规则文本7.6.1节边界条件约束集的说明基本一致，需注意规则文本中SCED的边界条件约束仅包含省间中长期交易形成的联络线外送电曲线，而SCUC还包含必开必停机组及N-1安全约束，描述中混合了两个模型的边界条件。"
+            }
+        ]
+    },
+    "kimi": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$P_{i,t}$表示机组$i$在时段$t$的出力，该变量数学含义与之一致，仅符号表示不同。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$P_{i,t,m}$为机组$i$在时段$t$第$m$个出力区间中的中标电力，该变量数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$\\alpha_{i,t}$表示机组启停状态，$\\alpha_{i,t}=0$表示停机，$\\alpha_{i,t}=1$表示开机，该变量数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$\\eta_{i,t}$表示机组$i$在时段$t$是否切换到启动状态（仅当$\\alpha_{i,t}=1$且$\\alpha_{i,t-1}=0$时为1），该变量数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$\\gamma_{i,t}$表示机组$i$在时段$t$是否切换到停机状态（仅当$\\alpha_{i,t-1}=1$且$\\alpha_{i,t}=0$时为1），该变量数学含义与之一致。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节目标函数和线路潮流约束中定义$SL_l^+$为线路$l$的正向潮流松弛变量，该变量数学含义与之一致。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$SL_l^-$为线路$l$的反向潮流松弛变量，该变量数学含义与之一致。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节目标函数和断面潮流约束中定义$SL_s^+$为断面$s$的正向潮流松弛变量，该变量数学含义与之一致。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$SL_s^-$为断面$s$的反向潮流松弛变量，该变量数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节最小连续开停时间约束中定义$T_{i,t}^{U}$为机组$i$在时段$t$时已经连续开机的时间，可用状态变量累加表示，类型为离散变量符合要求。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$T_{i,t}^{D}$为机组$i$在时段$t$时已经连续停机的时间，可用状态变量累加表示，类型为离散变量符合要求。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节机组运行费用表达式中定义$C_{i,m}$为机组$i$申报的第$m$个出力区间对应的能量价格，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$P_{i,m}^{\\max}$为机组$i$申报的第$m$个出力区间上界，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$P_{i,m}^{\\min}$为机组$i$申报的第$m$个出力区间下界，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节机组启动费用表达式中定义$C_i^U$为机组$i$申报的单次启动费用，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节SCUC目标函数中定义$C_{i,t}^K$为机组$i$在时段$t$的空载费用，该参数数学含义与之一致。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节SCUC/SCED目标函数中均定义$M$为网络潮流约束松弛罚因子，该参数与规则完全一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节系统负荷平衡约束中定义$D_t$为时段$t$的系统负荷，该参数数学含义与之一致。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$T_{j,t}$为联络线$j$在时段$t$的计划功率（送入为正、输出为负），该参数数学含义与之一致。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节系统正备用容量约束中定义$R_t^U$为时段$t$的系统正备用容量要求，该参数数学含义与之一致。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节系统负荷备用容量约束中定义$R_t^D$为时段$t$的系统负荷备用容量要求，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节系统正备用约束和机组出力上下限约束中定义$P_{i,t}^{\\max}$为机组$i$在时段$t$的最大出力，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节系统负荷备用约束和机组出力上下限约束中定义$P_{i,t}^{\\min}$为机组$i$在时段$t$的最小出力，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节系统旋转备用约束和机组爬坡约束中定义$\\Delta P_i^U$为机组$i$最大上爬坡速率，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$\\Delta P_i^D$为机组$i$最大下爬坡速率，该参数数学含义与之一致。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节系统旋转备用约束中定义$\\Delta SR_t^U$为时段$t$上调旋转备用要求，该参数数学含义与之一致。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$\\Delta SR_t^D$为时段$t$下调旋转备用要求，该参数数学含义与之一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节旋转备用约束中定义$\\Delta SR_t^{U_j}$（或$\\Delta SR_{j,t}^U$）为第$j$个分区旋转备用区域内时段$t$上调旋转备用要求，该参数数学含义与之一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节定义$\\Delta SR_t^{D_j}$（或$\\Delta SR_{j,t}^D$）为第$j$个分区旋转备用区域内时段$t$下调旋转备用要求，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节最小连续开停时间约束中定义$T_U$为机组的最小连续开机时间，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$T_D$为机组的最小连续停机时间，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节机组最大启停次数约束中定义$\\eta_{i}^{\\max}$为机组$i$日内允许的最大启动次数，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$\\gamma_{i}^{\\max}$为机组$i$日内允许的最大停机次数，该参数数学含义与之一致。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节线路潮流约束中定义$P_{l}^{\\max}$为线路$l$的潮流传输极限，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节线路潮流约束中定义$G_{l-i}$为机组$i$所在节点对线路$l$的发电机输出功率转移分布因子，该参数数学含义与之一致。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$G_{l-j}$为联络线$j$所在节点对线路$l$的发电机输出功率转移分布因子，该参数数学含义与之一致。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$G_{l-k}$为节点$k$对线路$l$的发电机输出功率转移分布因子，该参数数学含义与之一致。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节线路潮流约束中定义$D_{k,t}$为节点$k$在时段$t$的母线负荷值，该参数数学含义与之一致。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节断面潮流约束中定义$P_{s}^{\\min}$为断面$s$的潮流传输极限下限，该参数数学含义与之一致。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节定义$P_{s}^{\\max}$为断面$s$的潮流传输极限上限，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节断面潮流约束中定义$G_{s-i}$为机组$i$所在节点对断面$s$的发电机输出功率转移分布因子，该参数数学含义与之一致。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$G_{s-j}$为联络线$j$所在节点对断面$s$的发电机输出功率转移分布因子，该参数数学含义与之一致。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节定义$G_{s-k}$为节点$k$对断面$s$的发电机输出功率转移分布因子，该参数数学含义与之一致。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节新能源机组出力约束中定义$P_{iF,t}$（或$P_{if,t}$）为新能源机组$i$在时段$t$的预测出力，该参数数学含义与之一致。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本7.6.1节和7.6.2节边界条件约束中定义$B(P_{i,t})$为机组$i$在时段$t$的各类边界条件的集合，该参数数学含义与之一致。"
+            }
+        ]
+    },
+    "deepseek": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的变量符号为P_{i,t}，表示机组出力。此处使用Q_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的变量符号为P_{i,t,m}，表示机组i在时段t第m个出力区间中的中标电力。此处使用Q_{i,t,m}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的变量符号为α_{i,t}，表示机组i在时段t的启停状态。此处使用u_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的变量符号为η_{i,t}，表示机组i在时段t是否切换到启动状态。此处使用v_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的变量符号为γ_{i,t}，表示机组i在时段t是否切换到停机状态。此处使用w_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中线路潮流约束使用了松弛变量SL_{l}^{+}和SL_{l}^{-}，此处增加了时段下标t，符合模型的一般表示，且含义与规则一致。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中线路潮流约束使用了松弛变量SL_{l}^{+}和SL_{l}^{-}，此处增加了时段下标t，符合模型的一般表示，且含义与规则一致。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中断面潮流约束使用了松弛变量SL_{s}^{+}和SL_{s}^{-}，此处增加了时段下标t，符合模型的一般表示，且含义与规则一致。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中断面潮流约束使用了松弛变量SL_{s}^{+}和SL_{s}^{-}，此处增加了时段下标t，符合模型的一般表示，且含义与规则一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中定义了T_{i,t}^{U}和T_{i,t}^{D}，分别表示机组i在时段t已经连续开机的时间和连续停机的时间，并给出了用状态变量α_{i,t}表示的公式。此处仅列出变量，未提供其与状态变量α_{i,t}的关系定义，数学表达式不完整。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中定义了T_{i,t}^{U}和T_{i,t}^{D}，分别表示机组i在时段t已经连续开机的时间和连续停机的时间，并给出了用状态变量α_{i,t}表示的公式。此处仅列出变量，未提供其与状态变量α_{i,t}的关系定义，数学表达式不完整。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为C_{i,m}，表示机组i申报的第m个出力区间对应的能量价格。此处使用C^{mar}_{i,m}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{i,m}^{max}，表示机组i申报的第m个出力区间的上界。此处使用Q^{bid, max}_{i,m}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{i,m}^{min}，表示机组i申报的第m个出力区间的下界。此处使用Q^{bid, min}_{i,m}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为C_i^U，表示机组i申报的单次启动费用。此处使用C^{start}_{i}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为C_{i,t}^K，表示机组i在时段t的空载费用。此处使用C^{nl}_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则文本中目标函数使用了M作为网络潮流约束松弛罚因子，符号一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为D_t，表示时段t的系统负荷。此处使用Q^{load}_t，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为T_{j,t}，表示联络线j在时段t的计划功率。此处使用Q^{tie}_{j,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为R_t^U，表示时段t的系统正备用容量要求。此处使用Q^{res, up}_t，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为R_t^D，表示时段t的系统负荷备用容量要求。此处使用Q^{res, down}_t，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{i,t}^{max}，表示机组i在时段t的最大出力。此处使用Q^{max}_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{i,t}^{min}，表示机组i在时段t的最小出力。此处使用Q^{min}_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为ΔP_i^U，表示机组i最大上爬坡速率。此处使用R^{up}_i，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为ΔP_i^D，表示机组i最大下爬坡速率。此处使用R^{down}_i，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为ΔSR_t^U，表示时段t上调旋转备用要求。此处使用Q^{reg, up}_t，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为ΔSR_t^D，表示时段t下调旋转备用要求。此处使用Q^{reg, down}_t，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为ΔSR_t^{U_j}，表示第j个分区旋转备用区域内时段t上调旋转备用要求。此处使用Q^{reg, up}_{j,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为ΔSR_t^{D_j}，表示第j个分区旋转备用区域内时段t下调旋转备用要求。此处使用Q^{reg, down}_{j,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为T_U，表示机组的最小连续开机时间。此处使用T^{on, min}_i，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为T_D，表示机组的最小连续停机时间。此处使用T^{off, min}_i，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为η_{i}^{max}，表示机组i日内允许的最大启动次数。此处使用N^{start, max}_i，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为γ_{i}^{max}，表示机组i日内允许的最大停机次数。此处使用N^{stop, max}_i，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{l}^{max}，表示线路l的潮流传输极限。此处使用F^{max}_l，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为G_{l-i}，表示机组i所在节点对线路l的发电机输出功率转移分布因子。此处使用GSF_{l,i}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为G_{l-j}，表示联络线j所在节点对线路l的发电机输出功率转移分布因子。此处使用GSF_{l,j}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为G_{l-k}，表示节点k对线路l的发电机输出功率转移分布因子。此处使用GSF_{l,k}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为D_{k,t}，表示节点k在时段t的母线负荷值。此处使用Q^{load}_{k,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{s}^{min}，表示断面s的潮流传输极限下限。此处使用F^{min}_s，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{s}^{max}，表示断面s的潮流传输极限上限。此处使用F^{max}_s，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为G_{s-i}，表示机组i所在节点对断面s的发电机输出功率转移分布因子。此处使用GSF_{s,i}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为G_{s-j}，表示联络线j所在节点对断面s的发电机输出功率转移分布因子。此处使用GSF_{s,j}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为G_{s-k}，表示节点k对断面s的发电机输出功率转移分布因子。此处使用GSF_{s,k}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的参数符号为P_{iF,t}，表示新能源机组i在时段t的预测出力。此处使用Q^{forecast}_{i,t}，与规则文本的数学表达式不一致。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "不完全符合",
+                "evaluation_reason": "规则文本中使用的符号为B(P_{i,t})，表示机组i在时段t的各类边界条件的集合。此处使用B_{i,t}，虽然符号略有不同，但含义基本一致。然而，规则中B(P_{i,t})是一个函数或约束集合，此处定义为参数，其数学表达式的形式与规则不完全一致。"
+            }
+        ]
+    },
+    "seed": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1日前SCUC模型和7.6.2日前SCED模型中均明确机组i在时段t的出力为连续型优化变量，该项定义与规则一致，变量符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组出力按申报的多段报价区间分解，第m个出力区间的中标电力为连续型变量，该项定义与规则一致，变量符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中定义机组i在时段t的启停状态为0-1变量（0表示停机，1表示开机），用于机组组合优化，该项定义与规则一致，变量符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中定义机组i在时段t的启动切换状态为0-1变量，仅当该时段机组由停机转为开机时取1，其余取0，该项定义与规则一致，变量符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中定义机组i在时段t的停机切换状态为0-1变量，仅当该时段机组由开机转为停机时取1，其余取0，该项定义与规则一致，变量符号命名不影响定义有效性。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中定义线路l的正向潮流松弛变量为连续型变量，用于松弛线路潮流约束，该项新增时段下标t更贴合分时段优化的要求，定义与规则一致。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中定义线路l的反向潮流松弛变量为连续型变量，用于松弛线路潮流约束，该项新增时段下标t更贴合分时段优化的要求，定义与规则一致。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中定义断面s的正向潮流松弛变量为连续型变量，用于松弛断面潮流约束，该项新增时段下标t更贴合分时段优化的要求，定义与规则一致。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中定义断面s的反向潮流松弛变量为连续型变量，用于松弛断面潮流约束，该项新增时段下标t更贴合分时段优化的要求，定义与规则一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1最小连续开停时间约束部分明确T_{i,t}^U为机组i在时段t已经连续开机的时间，属于离散型变量（以时段为计数单位），该项定义与规则完全一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1最小连续开停时间约束部分明确T_{i,t}^D为机组i在时段t已经连续停机的时间，属于离散型变量（以时段为计数单位），该项定义与规则完全一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i申报的第m个出力区间对应的能量价格为已知输入参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i申报的第m个出力区间的上界为已知输入参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i申报的第m个出力区间的下界为已知输入参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i申报的单次启动费用为已知输入参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i在时段t的空载费用为已知输入参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确网络潮流约束松弛罚因子M为给定的已知参数，该项定义与规则完全一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确时段t的系统负荷为预测得到的已知边界参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确联络线j在时段t的计划功率为省间中长期交易形成的已知边界参数，送入为正、输出为负，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确时段t的系统正备用容量要求为给定的已知约束参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确时段t的系统负荷备用容量要求为给定的已知约束参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i在时段t的最大出力为已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i在时段t的最小出力为已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i最大上爬坡速率为机组申报的已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i最大下爬坡速率为机组申报的已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确时段t上调旋转备用要求为给定的已知约束参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确时段t下调旋转备用要求为给定的已知约束参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确第j个分区旋转备用区域内时段t上调旋转备用要求为给定的已知约束参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确第j个分区旋转备用区域内时段t下调旋转备用要求为给定的已知约束参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组的最小连续开机时间为机组申报的已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组的最小连续停机时间为机组申报的已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i日内允许的最大启动次数为已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i日内允许的最大停机次数为已知运行参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确线路l的潮流传输极限为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i所在节点对线路l的发电机输出功率转移分布因子为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确联络线j所在节点对线路l的发电机输出功率转移分布因子为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确节点k对线路l的发电机输出功率转移分布因子为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确节点k在时段t的母线负荷值为预测得到的已知边界参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确断面s的潮流传输极限下限为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确断面s的潮流传输极限上限为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i所在节点对断面s的发电机输出功率转移分布因子为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确联络线j所在节点对断面s的发电机输出功率转移分布因子为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确节点k对断面s的发电机输出功率转移分布因子为已知电网参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确新能源机组i在时段t的预测出力为申报得到的已知边界参数，该项定义与规则一致，参数符号命名不影响定义有效性。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "规则7.6.1中明确机组i在时段t的各类边界条件集合为已知输入参数，包含省间中长期联络线曲线、必开必停机组约束、电网安全约束等，该项定义与规则完全一致。"
+            }
+        ]
+    },
+    "qwen": {
+        "variables_and_parameters": [
+            {
+                "description": "机组i在时段t的出力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "概念与类型完全符合规则文本第7.6.1节SCUC模型定义，数学表达式正确表征机组出力（规则文本符号为$P_{i,t}$，符号差异不影响模型逻辑）。"
+            },
+            {
+                "description": "机组i在时段t第m个出力区间中的中标电力",
+                "type": "连续变量",
+                "math_expression": "Q_{i,t,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节分段报价中标电力定义，连续变量类型正确（规则文本符号为$P_{i,t,m}$）。"
+            },
+            {
+                "description": "机组i在时段t的启停状态，0表示停机，1表示开机",
+                "type": "0-1变量",
+                "math_expression": "u_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节机组启停状态定义，0-1变量类型与逻辑正确（规则文本符号为$\\alpha_{i,t}$）。"
+            },
+            {
+                "description": "机组i在时段t是否切换到启动状态",
+                "type": "0-1变量",
+                "math_expression": "v_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节启动切换变量定义，0-1变量类型正确（规则文本符号为$\\eta_{i,t}$）。"
+            },
+            {
+                "description": "机组i在时段t是否切换到停机状态",
+                "type": "0-1变量",
+                "math_expression": "w_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节停机切换变量定义，0-1变量类型正确（规则文本符号为$\\gamma_{i,t}$）。"
+            },
+            {
+                "description": "线路l在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节线路正向潮流松弛变量定义，连续变量类型正确（规则文本符号为$SL_l^+$，增加时段下标t使模型更严谨）。"
+            },
+            {
+                "description": "线路l在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{l,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节线路反向潮流松弛变量定义，连续变量类型正确（规则文本符号为$SL_l^-$）。"
+            },
+            {
+                "description": "断面s在时段t的正向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^+",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节断面正向潮流松弛变量定义，连续变量类型正确（规则文本符号为$SL_s^+$）。"
+            },
+            {
+                "description": "断面s在时段t的反向潮流松弛变量",
+                "type": "连续变量",
+                "math_expression": "SL_{s,t}^-",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节断面反向潮流松弛变量定义，连续变量类型正确（规则文本符号为$SL_s^-$）。"
+            },
+            {
+                "description": "机组i在时段t已经连续开机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{U}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节连续开机时间定义，离散/整数变量类型正确，数学表达式与规则文本一致。"
+            },
+            {
+                "description": "机组i在时段t已经连续停机的时间",
+                "type": "离散变量",
+                "math_expression": "T_{i,t}^{D}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节连续停机时间定义，离散/整数变量类型正确，数学表达式与规则文本一致。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间对应的能量价格",
+                "type": "已知参数",
+                "math_expression": "C^{mar}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节分段能量价格参数定义，已知参数类型正确（规则文本符号为$C_{i,m}$）。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的上界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, max}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节出力区间上界参数定义，已知参数类型正确（规则文本符号为$P_{i,m}^{\\max}$）。"
+            },
+            {
+                "description": "机组i申报的第m个出力区间的下界",
+                "type": "已知参数",
+                "math_expression": "Q^{bid, min}_{i,m}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节出力区间下界参数定义，已知参数类型正确（规则文本符号为$P_{i,m}^{\\min}$）。"
+            },
+            {
+                "description": "机组i申报的单次启动费用",
+                "type": "已知参数",
+                "math_expression": "C^{start}_{i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节单次启动费用参数定义，已知参数类型正确（规则文本符号为$C_i^U$）。"
+            },
+            {
+                "description": "机组i在时段t的空载费用",
+                "type": "已知参数",
+                "math_expression": "C^{nl}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节空载费用参数定义，已知参数类型正确（规则文本符号为$C_{i,t}^K$）。"
+            },
+            {
+                "description": "网络潮流约束松弛罚因子",
+                "type": "已知参数",
+                "math_expression": "M",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则文本第7.6.1节网络潮流约束松弛罚因子定义，符号、类型与规则文本完全一致。"
+            },
+            {
+                "description": "时段t的系统负荷",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节系统负荷参数定义，已知参数类型正确（规则文本符号为$D_t$）。"
+            },
+            {
+                "description": "联络线j在时段t的计划功率（送入为正、输出为负）",
+                "type": "已知参数",
+                "math_expression": "Q^{tie}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节联络线计划功率参数定义，已知参数类型正确（规则文本符号为$T_{j,t}$）。"
+            },
+            {
+                "description": "时段t的系统正备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节系统正备用容量要求参数定义，已知参数类型正确（规则文本符号为$R_t^U$）。"
+            },
+            {
+                "description": "时段t的系统负荷备用容量要求",
+                "type": "已知参数",
+                "math_expression": "Q^{res, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节系统负荷备用容量要求参数定义，已知参数类型正确（规则文本符号为$R_t^D$）。"
+            },
+            {
+                "description": "机组i在时段t的最大出力",
+                "type": "已知参数",
+                "math_expression": "Q^{max}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节机组最大出力参数定义，已知参数类型正确（规则文本符号为$P_{i,t}^{\\max}$）。"
+            },
+            {
+                "description": "机组i在时段t的最小出力",
+                "type": "已知参数",
+                "math_expression": "Q^{min}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节机组最小出力参数定义，已知参数类型正确（规则文本符号为$P_{i,t}^{\\min}$）。"
+            },
+            {
+                "description": "机组i最大上爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{up}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节最大上爬坡速率参数定义，已知参数类型正确（规则文本符号为$\\Delta P_i^U$）。"
+            },
+            {
+                "description": "机组i最大下爬坡速率",
+                "type": "已知参数",
+                "math_expression": "R^{down}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节最大下爬坡速率参数定义，已知参数类型正确（规则文本符号为$\\Delta P_i^D$）。"
+            },
+            {
+                "description": "时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节上调旋转备用要求参数定义，已知参数类型正确（规则文本符号为$\\Delta SR_t^U$）。"
+            },
+            {
+                "description": "时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_t",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节下调旋转备用要求参数定义，已知参数类型正确（规则文本符号为$\\Delta SR_t^D$）。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t上调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, up}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节分区上调旋转备用要求参数定义，已知参数类型正确（规则文本符号为$\\Delta SR_t^{U_j}$）。"
+            },
+            {
+                "description": "第j个分区旋转备用区域内时段t下调旋转备用要求",
+                "type": "已知参数",
+                "math_expression": "Q^{reg, down}_{j,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节分区下调旋转备用要求参数定义，已知参数类型正确（规则文本符号为$\\Delta SR_t^{D_j}$）。"
+            },
+            {
+                "description": "机组的最小连续开机时间",
+                "type": "已知参数",
+                "math_expression": "T^{on, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节及7.1.2.1节最小连续开机时间参数定义，已知参数类型正确（规则文本符号为$T_U$，增加机组下标i符合实际分机组建模需求）。"
+            },
+            {
+                "description": "机组的最小连续停机时间",
+                "type": "已知参数",
+                "math_expression": "T^{off, min}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节及7.1.2.1节最小连续停机时间参数定义，已知参数类型正确（规则文本符号为$T_D$，增加机组下标i符合实际分机组建模需求）。"
+            },
+            {
+                "description": "机组i日内允许的最大启动次数",
+                "type": "已知参数",
+                "math_expression": "N^{start, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节最大启停次数约束参数定义，已知参数类型正确（规则文本符号为$\\eta_i^{\\max}$）。"
+            },
+            {
+                "description": "机组i日内允许的最大停机次数",
+                "type": "已知参数",
+                "math_expression": "N^{stop, max}_i",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节最大停机次数约束参数定义，已知参数类型正确（规则文本符号为$\\gamma_i^{\\max}$）。"
+            },
+            {
+                "description": "线路l的潮流传输极限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_l",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节线路潮流传输极限参数定义，已知参数类型正确（规则文本符号为$P_l^{\\max}$）。"
+            },
+            {
+                "description": "机组i所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节机组对线路功率转移分布因子参数定义，已知参数类型正确（规则文本符号为$G_{l-i}$）。"
+            },
+            {
+                "description": "联络线j所在节点对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节联络线对线路功率转移分布因子参数定义，已知参数类型正确（规则文本符号为$G_{l-j}$）。"
+            },
+            {
+                "description": "节点k对线路l的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{l,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节节点对线路功率转移分布因子参数定义，已知参数类型正确（规则文本符号为$G_{l-k}$）。"
+            },
+            {
+                "description": "节点k在时段t的母线负荷值",
+                "type": "已知参数",
+                "math_expression": "Q^{load}_{k,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节节点母线负荷值参数定义，已知参数类型正确（规则文本符号为$D_{k,t}$）。"
+            },
+            {
+                "description": "断面s的潮流传输极限下限",
+                "type": "已知参数",
+                "math_expression": "F^{min}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节断面潮流传输极限下限参数定义，已知参数类型正确（规则文本符号为$P_s^{\\min}$）。"
+            },
+            {
+                "description": "断面s的潮流传输极限上限",
+                "type": "已知参数",
+                "math_expression": "F^{max}_s",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节断面潮流传输极限上限参数定义，已知参数类型正确（规则文本符号为$P_s^{\\max}$）。"
+            },
+            {
+                "description": "机组i所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,i}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节机组对断面功率转移分布因子参数定义，已知参数类型正确（规则文本符号为$G_{s-i}$）。"
+            },
+            {
+                "description": "联络线j所在节点对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,j}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节联络线对断面功率转移分布因子参数定义，已知参数类型正确（规则文本符号为$G_{s-j}$）。"
+            },
+            {
+                "description": "节点k对断面s的发电机输出功率转移分布因子",
+                "type": "已知参数",
+                "math_expression": "GSF_{s,k}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节节点对断面功率转移分布因子参数定义，已知参数类型正确（规则文本符号为$G_{s-k}$）。"
+            },
+            {
+                "description": "新能源机组i在时段t的预测出力",
+                "type": "已知参数",
+                "math_expression": "Q^{forecast}_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "符合规则文本第7.6.1节新能源机组预测出力参数定义，已知参数类型正确（规则文本符号为$P_{iF,t}$）。"
+            },
+            {
+                "description": "机组i在时段t的各类边界条件的集合，包括省间中长期交易形成的联络线外送电曲线，因安全约束、电压支撑、供热民生或政府要求的必开、必停机组，220kV及以上电压等级的主变、断面、线路的N-1安全约束等",
+                "type": "已知参数",
+                "math_expression": "B_{i,t}",
+                "evaluation_label": "符合",
+                "evaluation_reason": "完全符合规则文本第7.6.1节边界条件约束集参数定义，描述详尽且与规则文本第7.1节边界条件要求一致，已知参数类型正确（规则文本符号为$B(P_{i,t})$）。"
+            }
+        ]
+    }
+}

@@ -1,0 +1,882 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{{P}}_{{t}}^{{bid}} \\le P_{{i,t}}^{{bid, reg}} \\le \\overline{{P}}_{{t}}^{{bid}}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{{步长 }} \\Delta P = 0.1)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定了各时段申报价格范围（凌晨、早高峰、后夜降负荷为5-15元/兆瓦，中午低谷、晚高峰为10-15元/兆瓦），申报价格最小单位为0.1元/兆瓦，且系统对超出限值的申报自动识别为无效，完全一致。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{peak}} \\ge \\gamma_{{i}}^{{peak}} Q_{{i}}^{{cap}} \\implies u_{{i,t}}^{{clear}} \\in \\{{0,1\\}}; \\quad \\text{{否则 }} u_{{i,t}}^{{clear}} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确要求：非供热机组和不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于25%，且基本调峰能力不达标的机组不得参与调频辅助市场，与约束描述和逻辑完全一致。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} \\le \\mathbb{{I}}(K_{{i,t}}^{{p}} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5(2)和3.6(2)节明确规定，当调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用，需待性能测试符合标准后方可再次进入市场，约束表述与规则完全一致。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{i,t}} = \\begin{{cases}} 1, & K_{{i,t}}^{{p}} \\ge 6 \\\\ 0.5 + 0.1(K_{{i,t}}^{{p}} - 1), & 1 \\le K_{{i,t}}^{{p}} < 6 \\\\ 0.1, & K_{{i,t}}^{{p}} < 1 \\end{{cases}}, \\quad \\forall i,t",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本3.5(3)和3.6(3)节给出的归一化公式为：当Kp≥6时λ=1；当1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；当Kp<1时λ=0.1。数学表达式中第二段写成0.5+0.1(Kp-1)是错误的，应为0.5+0.5×(Kp-1)/5，数学表达式不正确。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{{i,t}}^{{sort}} = \\frac{{P_{{i,t}}^{{bid, reg}}}}{{\\lambda_{{i,t}}}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5(4)和3.6(4)节明确规定排序价格计算公式为C_sort = C_R / λ（其中λ为归一化后的性能指标），与约束的数学表达式完全一致。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{t}}^{{settle}} = \\frac{{2}}{{\\max_{{i}} (K_{{i,t}}^{{actual}})}}; \\quad K_{{i,t}}^{{settle}} = \\begin{{cases}} 0.25, & K_{{i,t}}^{{actual}} \\le \\alpha \\lambda_{{t}}^{{settle}} \\\\ \\frac{{K_{{i,t}}^{{actual}}}}{{\\lambda_{{t}}^{{settle}}}} \\cdot \\beta, & K_{{i,t}}^{{actual}} > \\alpha \\lambda_{{t}}^{{settle}} \\end{{cases}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本4.1.1节明确给出了以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)，以及当K_actual≤αλ时K结算=0.25，当K_actual>αλ时K结算=(K_actual/λ)×β的折算方法（α暂定0.5，β暂定0.8），完全一致。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{{|\\overline{{Q}}_{{i,t}}^{{reg, act}} - \\overline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{\\overline{{Q}}_{{i,t}}^{{reg, bid}}}} \\le 0.1 \\quad \\land \\quad \\frac{{|\\underline{{Q}}_{{i,t}}^{{reg, act}} - \\underline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{|\\underline{{Q}}_{{i,t}}^{{reg, bid}}|}} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.11节明确规定，中标调频机组性能不达标包括实际最大可调节范围与申报的可调节上下限范围偏差超过10%的情况，此类机组当日不获得调频收益，约束与规则描述完全一致。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}}^{{res, up}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad Q_{{i,t}}^{{res, down}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad \\forall i \\in I^{{clear}}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.9节明确要求，日前现货市场SCED在对调频机组保留必要的上调容量和下调容量（初期暂定为装机容量5%，调度机构可根据实际调整），与约束描述完全一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{bid}} \\le P_{{t}}^{{\\max}}, \\quad DR_{{i,t,j}} \\ge 0, \\quad Q_{{i,t}}^{{clear}} \\ge 0, \\quad \\forall i,t,j \\n \\text{{其中：}} (P_{{t}}^{{\\min}}, P_{{t}}^{{\\max}}) = \\begin{{cases}} (5, 15), & t \\in \\{{00:00-06:00, 06:00-12:00, 21:00-24:00\\}} \\\\ (10, 15), & t \\in \\{{12:00-16:00, 16:00-21:00\\}} \\end{{cases}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了各时段申报价格范围（凌晨、早高峰、后夜为5-15元/兆瓦，中午低谷和晚高峰为10-15元/兆瓦），超出限值视为无效申报；同时规则3.1、3.5及4.1.1隐含实际调节深度DR和中标容量Qclear必须非负，数学表达式与规则描述完全一致。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} = 1 \\iff C_{{i,t}}^{{sort}} \\le C_{{t}}^{{marginal}}; \\quad \\sum_{{i \\in I}} u_{{i,t}}^{{clear}} \\overline{{Q}}_{{i,t}}^{{reg, bid}} \\ge Q_{{t}}^{{demand, reg}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.4、3.5和3.6条明确规定按排序价格由低到高排序确定中标顺序，直至满足调频需求，边际资源定义为排序价格满足累积容量首次覆盖需求的机组，且当排序价格相同时优先调用调节性能好或容量大的资源，数学逻辑与规则完全一致。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{\\min}} \\le Q_{{i,t}}^{{base}} \\pm DR_{{i,t,j}} \\le Q_{{i}}^{{\\max}}; \\quad \\frac{{|DR_{{i,t,j}} - DR_{{i,t,j-1}}|}}{{\\Delta \\tau}} \\le R_{{i}}^{{up/down}}, \\quad \\forall i,t,j",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第2.1.2条要求提供调频服务时不得影响基本调峰能力且必须满足技术标准，3.10条要求跟踪AGC指令，4.1.1条定义调节深度计算方式，隐含调节深度必须在机组出力上下限和爬坡速率限制内，数学表达式符合规则隐含的物理可行性要求。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{{i}}^{{SOC, \\min}} \\le S_{{i,t}}^{{SOC}} \\le S_{{i}}^{{SOC, \\max}} \\quad (\\text{{储能}}); \\quad Q_{{i,t}}^{{base}} \\in [Q_{{i}}^{{stable\\_min}}, Q_{{i}}^{{stable\\_max}}] \\quad (\\text{{火电}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第1.4条规定供热机组不得影响居民供热质量，第2.1.2条要求保障设备安全和电网安全稳定标准，第3.10条要求全时段跟踪AGC指令，隐含储能SOC必须维持在安全区间、火电机组必须处于稳定运行工况以持续提供调节能力，约束符合规则隐含要求。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{{i,t}} = u_{{i,t}}^{{clear}} \\cdot \\mathbb{{I}}(\\text{{ACE}}_{{i,t}}) \\cdot \\left( \\sum_{{j \\in J_t}} DR_{{i,t,j}} \\right) \\cdot K_{{i,t}}^{{settle}} \\cdot P_{{i,t}}^{{bid, reg}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第4.1.1条明确调频收益=实际调节深度×性能指标折算值×结算价格，仅中标且实际提供调节的资源才能获得收益；第3.10条规定不跟踪AGC指令或被退出ACE模式的机组取消收益，数学表达式准确反映了规则的结算逻辑。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{\\text{{bid}}}} \\le P_{{t}}^{{\\max}}, \\quad \\forall i \\in \\mathcal{{N}}, \\forall t \\in \\mathcal{{T}} \\quad (\\text{{其中 }} P_{{t}}^{{\\min}} \\text{{ 与 }} P_{{t}}^{{\\max}} \\text{{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了各交易时段的申报价格上下限及无效申报的处理方式，市场力滥用监管属于第6.1条的事后干预条款，不属于优化模型的数学约束，表达式与规则完全一致。"
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{P}_{t}^{bid} \\le P_{i,t}^{bid, reg} \\le \\overline{P}_{t}^{bid}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{步长 } \\Delta P = 0.1)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了五个交易时段的申报价格范围：00:00-06:00、06:00-12:00、21:00-24:00为5-15元/兆瓦，12:00-16:00、16:00-21:00为10-15元/兆瓦；并规定申报价格最小单位为0.1元/兆瓦，超出上下限的申报为无效申报。该约束准确表达了分时段报价上下界及报价步长要求，与规则一致。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{i}^{peak} \\ge \\gamma_{i}^{peak} Q_{i}^{cap} \\implies u_{i,t}^{clear} \\in \\{0,1\\}; \\quad \\text{否则 } u_{i,t}^{clear} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第2.1.2条明确规定：非供热机组、不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于25%，且基本调峰能力不达标的机组不得参与调频辅助市场。该约束用达标与否决定是否允许出清，符合规则含义。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t}^{clear} \\le \\mathbb{I}(K_{i,t}^{p} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.5(2)、第3.6(2)明确规定：当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用，待性能测试试验符合标准后方可再次进入调频市场。该约束将历史性能指标大于1作为准入调用条件，符合规则要求。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{i,t} = \\begin{cases} 1, & K_{i,t}^{p} \\ge 6 \\\\ 0.5 + 0.1(K_{i,t}^{p} - 1), & 1 \\le K_{i,t}^{p} < 6 \\\\ 0.1, & K_{i,t}^{p} < 1 \\end{cases}, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.5(3)、第3.6(3)给出了归一化公式：当Kp≥saturationKp时取1；当minKp≤Kp<saturationKp时取0.5+0.5×(Kp-minKp)/(saturationKp-minKp)；当Kp<minKp时取0.1，且暂定minKp=1、saturationKp=6。代入参数后，中间段化简为0.5+0.1(Kp-1)，与该数学表达式一致。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{i,t}^{sort} = \\frac{P_{i,t}^{bid, reg}}{\\lambda_{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.5(4)、第3.6(4)明确规定：将各调频服务供应商的申报价格除以其归一化的历史调频性能指标，得到排序价格。该约束与规则中的“Ci^R/λ(Kpi)”一致，正确表达了排序价格定义。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{t}^{settle} = \\frac{2}{\\max_{i} (K_{i,t}^{actual})}; \\quad K_{i,t}^{settle} = \\begin{cases} 0.25, & K_{i,t}^{actual} \\le \\alpha \\lambda_{t}^{settle} \\\\ \\frac{K_{i,t}^{actual}}{\\lambda_{t}^{settle}} \\cdot \\beta, & K_{i,t}^{actual} > \\alpha \\lambda_{t}^{settle} \\end{cases}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第4.1.1条规定：先按“2=max(K实际)×λ”计算折算比例，即λ=2/max(K实际)；随后当“λ≤α”时，K结算=K实际/λ；当“λ>α”时，K结算=(K实际/λ)×β。规则中判断条件针对的是折算比例λ与考核系数α的比较，而不是K实际与αλ的比较；且规则未规定低于阈值时K结算固定为0.25。虽然折算比例的计算部分正确，但分段结算表达与原文公式不一致。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{|\\overline{Q}_{i,t}^{reg, act} - \\overline{Q}_{i,t}^{reg, bid}|}{\\overline{Q}_{i,t}^{reg, bid}} \\le 0.1 \\quad \\land \\quad \\frac{|\\underline{Q}_{i,t}^{reg, act} - \\underline{Q}_{i,t}^{reg, bid}|}{|\\underline{Q}_{i,t}^{reg, bid}|} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第3.11条规定：实际最大可调节范围与申报的可调节上下限范围偏差超过10%时，视为性能不达标。该表述强调的是“实际最大可调节范围”相对于“申报的可调节上下限范围”的整体偏差判定，而本约束将上限和下限分别构造相对误差约束，属于一种可能的数学化方式，但规则文本并未明确要求上下限分别按此公式计算，尤其对下限采用绝对值分母的写法也非原文表述。因此含义基本接近，但数学表达并非规则中的明确公式，属于不完全符合。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t}^{res, up} \\ge \\eta^{res} Q_{i}^{cap}, \\quad Q_{i,t}^{res, down} \\ge \\eta^{res} Q_{i}^{cap}, \\quad \\forall i \\in I^{clear}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.9条明确规定：运行日调频机组序列确定后，日前现货市场SCED对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量5%。该约束准确表达了上、下调容量预留不得低于装机容量5%的要求，符合规则。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{t}^{\\min} \\le P_{i,t}^{bid} \\le P_{t}^{\\max}, \\quad DR_{i,t,j} \\ge 0, \\quad Q_{i,t}^{clear} \\ge 0, \\quad \\forall i,t,j \\n \\text{其中：} (P_{t}^{\\min}, P_{t}^{\\max}) = \\begin{cases} (5, 15), & t \\in \\{00:00-06:00, 06:00-12:00, 21:00-24:00\\} \\\\ (10, 15), & t \\in \\{12:00-16:00, 16:00-21:00\\} \\end{cases}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了五个时段的申报价格范围，并指出高于上限或低于下限的申报价格为无效申报，因此分时段价格上下限约束与规则一致。规则第4.1.1条中调节深度按各次调节深度求和定义，本质上作为深度量参与结算，采用非负表示与文本口径一致。中标容量作为可调容量配置结果，取非负也符合市场出清的物理含义。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t}^{clear} = 1 \\iff C_{i,t}^{sort} \\le C_{t}^{marginal}; \\quad \\sum_{i \\in I} u_{i,t}^{clear} \\overline{Q}_{i,t}^{reg, bid} \\ge Q_{t}^{demand, reg}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第3.5条和第3.6条明确出清逻辑为：按排序价格由低到高依次选取，直到满足需求，并以满足“前M-1个累计容量小于需求、前M个累计容量大于等于需求”的边际资源确定中标集合；价格相同时，再按性能优先、容量优先。该表达式只用“排序价格不高于边际价格”刻画中标，未充分体现按累计容量逐个选取形成边际资源的核心条件；当存在与边际价格相同但位于边际资源之后的资源时，该式可能错误地判为中标。因此逻辑方向基本接近规则，但数学表达不完整。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{i}^{\\min} \\le Q_{i,t}^{base} \\pm DR_{i,t,j} \\le Q_{i}^{\\max}; \\quad \\frac{|DR_{i,t,j} - DR_{i,t,j-1}|}{\\Delta \\tau} \\le R_{i}^{up/down}, \\quad \\forall i,t,j",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第1.3条、第2.1.2条强调调频服务应在申报的出力调整范围内跟踪AGC指令，并满足调节性能、设备安全和技术标准要求；第3.11条也提到实际最大可调节范围与申报上下限偏差超过10%属于不达标。但规则并未明确给出以机组最小/最大出力、爬坡速率、响应时间写成的出清优化硬约束表达式，也未给出“Q_base ± DR”的具体数学形式。该约束符合电力系统物理常识和规则精神，但超出了文本的明确表述，且“累计调节深度”并未在公式中体现。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{i}^{SOC, \\min} \\le S_{i,t}^{SOC} \\le S_{i}^{SOC, \\max} \\quad (\\text{储能}); \\quad Q_{i,t}^{base} \\in [Q_{i}^{stable\\_min}, Q_{i}^{stable\\_max}] \\quad (\\text{火电})",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第2.1.2条仅原则性要求调频辅助服务供应方在提供调频服务时保障设备安全、符合技术标准和能力要求，第1.3条要求在申报出力调整范围内跟踪AGC指令。文本中没有明确提出储能SOC边界、火电燃烧稳定区间等数学约束，也没有给出相应变量定义。因此该项属于合理工程补充，但不能认定为与规则文本完全一致。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{i,t} = u_{i,t}^{clear} \\cdot \\mathbb{I}(\\text{ACE}_{i,t}) \\cdot \\left( \\sum_{j \\in J_t} DR_{i,t,j} \\right) \\cdot K_{i,t}^{settle} \\cdot P_{i,t}^{bid, reg}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第4.1.1条明确调频收益=实际调节深度×性能指标折算值×该时段调频市场结算价格；第3.4条和第3.5条又明确中标调频服务供应商按照其申报价格结算，因此对中标资源而言价格取申报价格是符合规则的。规则第3.10条也规定强制退出调频状态的机组取消当日调频收益及相关补偿。但该公式增加了“必须处于ACE模式”的指示函数作为必要条件，而规则中收益条件并非如此直接写成；同时规则规定被实时退出时通常是取消当日收益，不仅是该时段收益为零，因此该表达式与文本存在简化和偏差。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{t}^{\\min} \\le P_{i,t}^{\\text{bid}} \\le P_{t}^{\\max}, \\quad \\forall i \\in \\mathcal{N}, \\forall t \\in \\mathcal{T} \\quad (\\text{其中 } P_{t}^{\\min} \\text{ 与 } P_{t}^{\\max} \\text{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了各时段报价上下限，并说明系统自动审核，超出范围的报价识别为无效申报，因此该数学约束与规则一致。关于第6.1条市场力滥用、串谋等内容，确属市场干预和监管条款，不属于日前/日内出清优化中的直接数学可行域约束，这一说明也符合规则结构。"
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{P}_{t}^{bid} \\le P_{i,t}^{bid, reg} \\le \\overline{P}_{t}^{bid}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{步长 } \\Delta P = 0.1)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定了5个交易时段的报价范围（5-15元/兆瓦或10-15元/兆瓦），以及申报价格的最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报。数学表达式准确反映了该约束。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{i}^{peak} \\ge \\gamma_{i}^{peak} Q_{i}^{cap} \\implies u_{i,t}^{clear} \\in \\{0,1\\}; \\quad \\text{否则 } u_{i,t}^{clear} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定了非供热机组/不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于25%，且基本调峰能力不达标的机组不得参与调频辅助市场。数学表达式准确反映了该准入条件。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t}^{clear} \\le \\mathbb{I}(K_{i,t}^{p} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节（2）明确规定，当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用。数学表达式通过指示函数准确表达了该逻辑。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{i,t} = \\begin{cases} 1, & K_{i,t}^{p} \\ge 6 \\\\ 0.5 + 0.1(K_{i,t}^{p} - 1), & 1 \\le K_{i,t}^{p} < 6 \\\\ 0.1, & K_{i,t}^{p} < 1 \\end{cases}, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节（3）给出了历史调频性能指标的归一化调整公式，且暂定Kp_min=1，Kp_saturation=6。代入公式计算1≤Kp<6时的系数为0.5/5=0.1，数学表达式完全正确。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{i,t}^{sort} = \\frac{P_{i,t}^{bid, reg}}{\\lambda_{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节（4）明确规定，将各调频服务供应商的申报价格，除以其归一化的历史调频性能指标，得到其排序价格。数学表达式准确反映了该计算方法。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{t}^{settle} = \\frac{2}{\\max_{i} (K_{i,t}^{actual})}; \\quad K_{i,t}^{settle} = \\begin{cases} 0.25, & K_{i,t}^{actual} \\le \\alpha \\lambda_{t}^{settle} \\\\ \\frac{K_{i,t}^{actual}}{\\lambda_{t}^{settle}} \\cdot \\beta, & K_{i,t}^{actual} > \\alpha \\lambda_{t}^{settle} \\end{cases}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本4.1.1节明确给出了结算时性能指标的折算方法和分段计算公式。数学表达式与文本中的公式完全一致。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{|\\overline{Q}_{i,t}^{reg, act} - \\overline{Q}_{i,t}^{reg, bid}|}{\\overline{Q}_{i,t}^{reg, bid}} \\le 0.1 \\quad \\land \\quad \\frac{|\\underline{Q}_{i,t}^{reg, act} - \\underline{Q}_{i,t}^{reg, bid}|}{|\\underline{Q}_{i,t}^{reg, bid}|} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.11节明确规定，实际最大可调节范围与申报的可调节上下限范围偏差超过10%属于性能不达标。数学表达式准确反映了该偏差考核约束。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t}^{res, up} \\ge \\eta^{res} Q_{i}^{cap}, \\quad Q_{i,t}^{res, down} \\ge \\eta^{res} Q_{i}^{cap}, \\quad \\forall i \\in I^{clear}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.9节明确规定，日前现货市场安全约束经济调度（SCED）在对调频机组保留必要的上调容量和下调容量（初期暂定为装机容量5%）。数学表达式准确反映了该容量预留要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{t}^{\\min} \\le P_{i,t}^{bid} \\le P_{t}^{\\max}, \\quad DR_{i,t,j} \\ge 0, \\quad Q_{i,t}^{clear} \\ge 0, \\quad \\forall i,t,j \\n \\text{其中：} (P_{t}^{\\min}, P_{t}^{\\max}) = \\begin{cases} (5, 15), & t \\in \\{00:00-06:00, 06:00-12:00, 21:00-24:00\\} \\\\ (10, 15), & t \\in \\{12:00-16:00, 16:00-21:00\\} \\end{cases}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定了各时段的报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），且超出限值范围系统自动识别为无效申报。实际调节深度及中标容量均为非负值是物理量的基本属性，符合电力市场实际。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t}^{clear} = 1 \\iff C_{i,t}^{sort} \\le C_{t}^{marginal}; \\quad \\sum_{i \\in I} u_{i,t}^{clear} \\overline{Q}_{i,t}^{reg, bid} \\ge Q_{t}^{demand, reg}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5（5）和（6）明确规定了按各调频资源的排序价格由低到高确定中标优先次序，直到满足调频市场需求。排序价格相同时，优先调用调节性能好的调频资源；调节性能指标相同时，选取调节容量大的调频资源。数学表达式准确反映了这一中标逻辑。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{i}^{\\min} \\le Q_{i,t}^{base} \\pm DR_{i,t,j} \\le Q_{i}^{\\max}; \\quad \\frac{|DR_{i,t,j} - DR_{i,t,j-1}|}{\\Delta \\tau} \\le R_{i}^{up/down}, \\quad \\forall i,t,j",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2要求调频辅助服务供应方必须确保其在提供调频服务时，能够保障自身设备安全，并且符合电网安全稳定相关标准和技术规范。机组的实际技术出力上下限和爬坡速率限制是保障设备安全和电网稳定的基本物理边界约束。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{i}^{SOC, \\min} \\le S_{i,t}^{SOC} \\le S_{i}^{SOC, \\max} \\quad (\\text{储能}); \\quad Q_{i,t}^{base} \\in [Q_{i}^{stable\\_min}, Q_{i}^{stable\\_max}] \\quad (\\text{火电})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2要求调频辅助服务供应方必须确保其在提供调频服务时，能够保障自身设备安全。对于独立储能，SOC安全运行区间是保障设备安全的基本要求；对于火电机组，稳定运行区间是保障其跟踪AGC指令能力和设备安全的基本要求。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{i,t} = u_{i,t}^{clear} \\cdot \\mathbb{I}(\\text{ACE}_{i,t}) \\cdot \\left( \\sum_{j \\in J_t} DR_{i,t,j} \\right) \\cdot K_{i,t}^{settle} \\cdot P_{i,t}^{bid, reg}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.1.1明确了调频收益的计算公式为“实际的调节深度 × 当日的性能指标折算值 × 调频市场结算价格”，且规则3.4指出中标调频服务供应商按照其申报价格结算。规则3.10规定退出ACE模式的机组取消当日调频收益。数学表达式准确反映了这一结算逻辑。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{t}^{\\min} \\le P_{i,t}^{\\text{bid}} \\le P_{t}^{\\max}, \\quad \\forall i \\in \\mathcal{N}, \\forall t \\in \\mathcal{T} \\quad (\\text{其中 } P_{t}^{\\min} \\text{ 与 } P_{t}^{\\max} \\text{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定了各时段的报价范围，并指出系统将对各调频服务供应商的申报价格进行自动审核，超出限值范围的系统自动识别为无效申报价格。规则6.1属于市场干预条款，确实不直接构成出清优化模型中的数学约束。"
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{{P}}_{{t}}^{{bid}} \\le P_{{i,t}}^{{bid, reg}} \\le \\overline{{P}}_{{t}}^{{bid}}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{{步长 }} \\Delta P = 0.1)",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则明确规定各时段报价上下限及申报价格最小单位为0.1元/兆瓦，且超出上下限为无效申报。该约束表达了上下限范围，但“步长ΔP=0.1”只是注记，未严格表达申报价格必须为0.1元/兆瓦的整数倍，因此数学表达不完全严谨。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{peak}} \\ge \\gamma_{{i}}^{{peak}} Q_{{i}}^{{cap}} \\implies u_{{i,t}}^{{clear}} \\in \\{{0,1\\}}; \\quad \\text{{否则 }} u_{{i,t}}^{{clear}} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则规定申报调频辅助服务的常规火电机组基本调峰能力需满足非供热或不承担供热任务机组不低于装机容量35%、承担供热任务机组不低于25%，基本调峰能力不达标的机组不得参与调频辅助市场。该表达用达标阈值控制是否允许出清，不达标时强制u为0，符合规则含义。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} \\le \\mathbb{{I}}(K_{{i,t}}^{{p}} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则规定当某调频资源某时段历史调频性能指标小于等于1时，调度机构在该时段不予调用，待性能测试符合标准后方可再次进入调频市场。该约束通过指示函数要求Kp大于1时才可能中标或被调用，符合规则要求。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{i,t}} = \\begin{{cases}} 1, & K_{{i,t}}^{{p}} \\ge 6 \\\\ 0.5 + 0.1(K_{{i,t}}^{{p}} - 1), & 1 \\le K_{{i,t}}^{{p}} < 6 \\\\ 0.1, & K_{{i,t}}^{{p}} < 1 \\end{{cases}}, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则规定历史调频性能指标需归一化处理，暂定Kp_min=1、Kp_saturation=6，分段为Kp≥6时λ=1，1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)，Kp<1时λ=0.1。该数学表达与规则给出的分段函数一致。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{{i,t}}^{{sort}} = \\frac{{P_{{i,t}}^{{bid, reg}}}}{{\\lambda_{{i,t}}}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则规定各调频服务供应商的申报价格除以归一化的历史调频性能指标得到排序价格。该表达用申报价格除以λ计算排序价格，符合规则中的排序价格计算方法。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{t}}^{{settle}} = \\frac{{2}}{{\\max_{{i}} (K_{{i,t}}^{{actual}})}}; \\quad K_{{i,t}}^{{settle}} = \\begin{{cases}} 0.25, & K_{{i,t}}^{{actual}} \\le \\alpha \\lambda_{{t}}^{{settle}} \\\\ \\frac{{K_{{i,t}}^{{actual}}}}{{\\lambda_{{t}}^{{settle}}}} \\cdot \\beta, & K_{{i,t}}^{{actual}} > \\alpha \\lambda_{{t}}^{{settle}} \\end{{cases}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则表述为以当日单个时段最大实际性能系数为基准，将该最大性能折算至2来计算折算比例，即应满足max(K实际)/λ=2，通常对应λ=max(K实际)/2，而不是λ=2/max(K实际)。同时规则说明当日折算比例λ大于考核系数α时，对当日所有机组调频收益按β结算考核系数结算，该约束却用单个机组K_actual与αλ比较，判定条件与规则含义不一致。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{{|\\overline{{Q}}_{{i,t}}^{{reg, act}} - \\overline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{\\overline{{Q}}_{{i,t}}^{{reg, bid}}}} \\le 0.1 \\quad \\land \\quad \\frac{{|\\underline{{Q}}_{{i,t}}^{{reg, act}} - \\underline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{|\\underline{{Q}}_{{i,t}}^{{reg, bid}}|}} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则规定中标调频机组性能不达标包括实际最大可调节范围与申报的可调节上下限范围偏差超过10%，且被抽查性能不达标的中标机组当日不获得调频收益。该约束将上下限偏差均限制在10%以内，符合该考核要求。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}}^{{res, up}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad Q_{{i,t}}^{{res, down}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad \\forall i \\in I^{{clear}}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则规定运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量5%，调度机构可根据实际运行情况调整。该约束对中标调频机组分别设置上、下调容量不低于装机容量一定比例，符合规则要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{bid}} \\le P_{{t}}^{{\\max}}, \\quad DR_{{i,t,j}} \\ge 0, \\quad Q_{{i,t}}^{{clear}} \\ge 0, \\quad \\forall i,t,j \\n \\text{{其中：}} (P_{{t}}^{{\\min}}, P_{{t}}^{{\\max}}) = \\begin{{cases}} (5, 15), & t \\in \\{{00:00-06:00, 06:00-12:00, 21:00-24:00\\}} \\\\ (10, 15), & t \\in \\{{12:00-16:00, 16:00-21:00\\}} \\end{{cases}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "申报价格上下限部分符合规则第3.2条的分时段报价范围规定。但将调节深度DR约束为非负(DR≥0)不完全准确：规则第1.3条明确调频服务是'实时、往复调整发电出力'，AGC调节包含上调和下调两个方向，调节深度的计量是按每次AGC动作的调节量累加（规则4.1.1条），调节深度本身代表的是调节量的绝对值或累计值，其非负性虽在物理上合理，但规则文本中并无此显式规定。此外，Q_clear（中标容量）非负也是合理的物理推断，但并非规则文本直接规定的约束。将多个不同性质的约束混合在一条中，且部分内容为物理推断而非规则明文，故标记为不完全符合。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} = 1 \\iff C_{{i,t}}^{{sort}} \\le C_{{t}}^{{marginal}}; \\quad \\sum_{{i \\in I}} u_{{i,t}}^{{clear}} \\overline{{Q}}_{{i,t}}^{{reg, bid}} \\ge Q_{{t}}^{{demand, reg}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第3.5条第(5)(6)步明确：按排序价格由低到高确定中标优先次序，累计中标容量满足调频需求即止。数学表达式中用u=1当且仅当排序价格≤边际价格的逻辑基本正确，但存在不完全之处：(1)规则明确边际调频资源的定义是累计容量首次满足需求的那个资源，其排序价格即为边际价格，表达式未精确体现边际资源本身的中标条件（边际资源也中标）；(2)排序价格相同时的优先调用规则（性能优先、容量优先）未在数学表达式中体现；(3)规则中各调频服务供应商按申报价格结算而非统一边际价格结算，表达式未涉及结算逻辑但描述中暗示了中标逻辑，整体表述基本合理但不够精确。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{\\min}} \\le Q_{{i,t}}^{{base}} \\pm DR_{{i,t,j}} \\le Q_{{i}}^{{\\max}}; \\quad \\frac{{|DR_{{i,t,j}} - DR_{{i,t,j-1}}|}}{{\\Delta \\tau}} \\le R_{{i}}^{{up/down}}, \\quad \\forall i,t,j",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中并未直接给出出力上下限约束和爬坡速率约束的数学表达式。规则第3.2条提到'各调频资源的容量按照其现货市场申报的可调范围上、下限确定'，第3.9条提到'对调频机组保留必要的上调容量和下调容量（初期暂定为装机容量5%）'，第2.1.2条要求机组提供调频服务时不得影响其基本调峰能力。这些条款隐含了出力边界约束的概念，但爬坡速率限制作为数学约束在规则文本中未明确提及。规则中的性能指标（调节速率指标K）是用于评价和排序的，而非作为硬约束限制调节深度。因此该约束属于合理的工程推断，但并非完全源自规则文本。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{{i}}^{{SOC, \\min}} \\le S_{{i,t}}^{{SOC}} \\le S_{{i}}^{{SOC, \\max}} \\quad (\\text{{储能}}); \\quad Q_{{i,t}}^{{base}} \\in [Q_{{i}}^{{stable\\_min}}, Q_{{i}}^{{stable\\_max}}] \\quad (\\text{{火电}})",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本中未直接提及储能SOC约束或火电锅炉燃烧稳定性约束。规则第2.1.2条仅提到'调频辅助服务供应方必须确保其在提供调频服务时，能够保障自身设备安全'，这是一个总括性的安全要求，并未给出SOC区间或稳定燃烧区间的具体数学约束。虽然从工程角度这些约束合理，但作为优化模型约束，其具体参数和形式在规则文本中无据可依。此外，火电的'stable_min/stable_max'概念在规则中对应的是基本调峰能力要求（非供热机组35%、供热机组25%），而非'锅炉燃烧稳定性'的表述。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{{i,t}} = u_{{i,t}}^{{clear}} \\cdot \\mathbb{{I}}(\\text{{ACE}}_{{i,t}}) \\cdot \\left( \\sum_{{j \\in J_t}} DR_{{i,t,j}} \\right) \\cdot K_{{i,t}}^{{settle}} \\cdot P_{{i,t}}^{{bid, reg}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第4.1.1条明确调频收益公式为：调频收益 = 调节深度DR × 性能指标折算值K结算 × 调频市场结算价格。表达式中加入u_clear和ACE指示函数来表达'中标且实际执行'的条件，与规则第3.10条（退出ACE模式取消收益）的精神一致。但存在以下不完全之处：(1)规则4.1.1条中的'调频市场结算价格'是各供应商的申报价格（规则3.5条第6步明确'各调频服务供应商按照申报价格进行结算'），表达式中用P_bid表示基本正确；(2)K_settle的折算逻辑较为复杂（规则4.1.1条有详细的折算公式，包含λ、α、β参数及分段函数），表达式中仅用K_settle简化表示，未完整反映折算逻辑；(3)规则还规定了性能抽查不达标、事后筛查不满足要求等情况也取消收益，表达式未涵盖这些情形。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{\\text{{bid}}}} \\le P_{{t}}^{{\\max}}, \\quad \\forall i \\in \\mathcal{{N}}, \\forall t \\in \\mathcal{{T}} \\quad (\\text{{其中 }} P_{{t}}^{{\\min}} \\text{{ 与 }} P_{{t}}^{{\\max}} \\text{{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了各时段的报价范围：凌晨时段(00:00-06:00)为5-15元/兆瓦，早高峰时段(06:00-12:00)为5-15元/兆瓦，中午低谷时段(12:00-16:00)为10-15元/兆瓦，晚高峰时段(16:00-21:00)为10-15元/兆瓦，后夜降负荷时段(21:00-24:00)为5-15元/兆瓦。并明确'对于申报高于报价上限的或低于下限的发电机组，系统自动识别为无效申报价格'。该约束的数学表达式准确反映了规则要求，描述中关于市场力滥用条款不构成优化模型约束的说明也是合理的。"
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{{P}}_{{t}}^{{bid}} \\le P_{{i,t}}^{{bid, reg}} \\le \\overline{{P}}_{{t}}^{{bid}}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{{步长 }} \\Delta P = 0.1)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定了各交易时段的调频申报价格范围、最小申报单位为0.1元/兆瓦，超出限值的申报为无效申报，该约束与规则要求完全一致。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{peak}} \\ge \\gamma_{{i}}^{{peak}} Q_{{i}}^{{cap}} \\implies u_{{i,t}}^{{clear}} \\in \\{{0,1\\}}; \\quad \\text{{否则 }} u_{{i,t}}^{{clear}} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2明确要求申报调频辅助服务的常规火电机组需满足对应基本调峰能力要求，不达标的机组不得参与调频辅助市场，该约束与规则要求完全一致。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} \\le \\mathbb{{I}}(K_{{i,t}}^{{p}} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5、3.6均明确规定调频资源某时段的历史调频性能指标≤1时，调度机构不予调用，待性能测试合格后方可再次进入调频市场，该约束与规则要求完全一致。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{i,t}} = \\begin{{cases}} 1, & K_{{i,t}}^{{p}} \\ge 6 \\\\ 0.5 + 0.1(K_{{i,t}}^{{p}} - 1), & 1 \\le K_{{i,t}}^{{p}} < 6 \\\\ 0.1, & K_{{i,t}}^{{p}} < 1 \\end{{cases}}, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5、3.6明确规定了调频历史性能指标归一化的分段计算方法，暂定minKp=1、saturationKp=6，该约束的数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{{i,t}}^{{sort}} = \\frac{{P_{{i,t}}^{{bid, reg}}}}{{\\lambda_{{i,t}}}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5、3.6明确排序价格为调频服务供应商原始申报价格除以归一化的历史调频性能指标，该约束与规则要求完全一致。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{t}}^{{settle}} = \\frac{{2}}{{\\max_{{i}} (K_{{i,t}}^{{actual}})}}; \\quad K_{{i,t}}^{{settle}} = \\begin{{cases}} 0.25, & K_{{i,t}}^{{actual}} \\le \\alpha \\lambda_{{t}}^{{settle}} \\\\ \\frac{{K_{{i,t}}^{{actual}}}}{{\\lambda_{{t}}^{{settle}}}} \\cdot \\beta, & K_{{i,t}}^{{actual}} > \\alpha \\lambda_{{t}}^{{settle}} \\end{{cases}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.1.1明确规定了调频结算性能指标的折算方法，α暂定为0.5，β暂定为0.8，该约束的数学表达式与规则完全一致。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{{|\\overline{{Q}}_{{i,t}}^{{reg, act}} - \\overline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{\\overline{{Q}}_{{i,t}}^{{reg, bid}}}} \\le 0.1 \\quad \\land \\quad \\frac{{|\\underline{{Q}}_{{i,t}}^{{reg, act}} - \\underline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{|\\underline{{Q}}_{{i,t}}^{{reg, bid}}|}} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.11明确中标调频机组实际最大可调节范围与申报的可调节上下限范围偏差超过10%视为性能不达标，取消当日调频收益，该约束与规则要求完全一致。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}}^{{res, up}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad Q_{{i,t}}^{{res, down}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad \\forall i \\in I^{{clear}}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.9明确运行日调频机组序列确定后，日前现货市场安全约束经济调度（SCED）需为调频机组保留不低于装机容量5%的上调、下调容量，该约束与规则要求完全一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{bid}} \\le P_{{t}}^{{\\max}}, \\quad DR_{{i,t,j}} \\ge 0, \\quad Q_{{i,t}}^{{clear}} \\ge 0, \\quad \\forall i,t,j \\n \\text{{其中：}} (P_{{t}}^{{\\min}}, P_{{t}}^{{\\max}}) = \\begin{{cases}} (5, 15), & t \\in \\{{00:00-06:00, 06:00-12:00, 21:00-24:00\\}} \\\\ (10, 15), & t \\in \\{{12:00-16:00, 16:00-21:00\\}} \\end{{cases}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《山西电力二次调频辅助服务市场交易实施细则》第3.2条分时段报价范围的明确规定，实际调节深度、中标容量为非负是该类物理量的固有属性，属于合理隐含约束，数学表达式表述正确。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} = 1 \\iff C_{{i,t}}^{{sort}} \\le C_{{t}}^{{marginal}}; \\quad \\sum_{{i \\in I}} u_{{i,t}}^{{clear}} \\overline{{Q}}_{{i,t}}^{{reg, bid}} \\ge Q_{{t}}^{{demand, reg}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《山西电力二次调频辅助服务市场交易实施细则》第3.5、3.6条调频市场集中出清的排序、中标规则，按排序价格由低到高选取中标资源直至满足系统调频需求，排序价格相同时优先调用性能优、容量大的资源，数学表达式正确。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{\\min}} \\le Q_{{i,t}}^{{base}} \\pm DR_{{i,t,j}} \\le Q_{{i}}^{{\\max}}; \\quad \\frac{{|DR_{{i,t,j}} - DR_{{i,t,j-1}}|}}{{\\Delta \\tau}} \\le R_{{i}}^{{up/down}}, \\quad \\forall i,t,j",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束为调频资源运行的物理隐含约束，单次AGC调节深度不得超出设备实际出力上下限及爬坡速率限制，符合电力系统运行基本规律及细则对调频资源满足调控能力要求的规定，数学表达式正确。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{{i}}^{{SOC, \\min}} \\le S_{{i,t}}^{{SOC}} \\le S_{{i}}^{{SOC, \\max}} \\quad (\\text{{储能}}); \\quad Q_{{i,t}}^{{base}} \\in [Q_{{i}}^{{stable\\_min}}, Q_{{i}}^{{stable\\_max}}] \\quad (\\text{{火电}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "该约束为调频资源持续提供调频服务的隐含要求，储能需满足荷电状态安全运行区间，火电机组需满足锅炉燃烧等稳定运行出力区间，符合细则第2.1.2条调频服务供应方需保障自身设备安全、具备持续调频能力的要求，数学表达式正确。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{{i,t}} = u_{{i,t}}^{{clear}} \\cdot \\mathbb{{I}}(\\text{{ACE}}_{{i,t}}) \\cdot \\left( \\sum_{{j \\in J_t}} DR_{{i,t,j}} \\right) \\cdot K_{{i,t}}^{{settle}} \\cdot P_{{i,t}}^{{bid, reg}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《山西电力二次调频辅助服务市场交易实施细则》第4.1.1条调频收益的计算规则，以及第3.10条被强制退出ACE模式的调频资源取消对应时段调频收益的规定，仅中标且正常执行调频指令的资源可获得对应收益，数学表达式正确。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{\\text{{bid}}}} \\le P_{{t}}^{{\\max}}, \\quad \\forall i \\in \\mathcal{{N}}, \\forall t \\in \\mathcal{{T}} \\quad (\\text{{其中 }} P_{{t}}^{{\\min}} \\text{{ 与 }} P_{{t}}^{{\\max}} \\text{{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "符合《山西电力二次调频辅助服务市场交易实施细则》第3.2条申报价格需处于对应时段报价范围、超出限值为无效申报的规定，同时明确市场力滥用等事后监管条款不直接构成出清模型约束，表述及数学表达式正确。"
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{{P}}_{{t}}^{{bid}} \\le P_{{i,t}}^{{bid, reg}} \\le \\overline{{P}}_{{t}}^{{bid}}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{{步长 }} \\Delta P = 0.1)",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本3.2节明确规定了五个时段的报价范围，但数学表达式使用了通用符号，未体现不同时段（t）对应的不同上下限（如凌晨、早高峰、后夜为5-15，中午低谷、晚高峰为10-15）。表达式中的步长ΔP=0.1是规则中申报价格最小单位0.1元/兆瓦的正确体现。因此，约束描述符合规则，但数学表达式未精确反映时段差异，不完全符合。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{peak}} \\ge \\gamma_{{i}}^{{peak}} Q_{{i}}^{{cap}} \\implies u_{{i,t}}^{{clear}} \\in \\{{0,1\\}}; \\quad \\text{{否则 }} u_{{i,t}}^{{clear}} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定了不同类型机组的基本调峰能力下限（35%或25%），并指出不达标者不得参与调频市场。数学表达式使用了参数γ_i^peak来区分机组类型，逻辑上正确。但表达式“u_{i,t}^{clear} ∈ {0,1}; 否则 u_{i,t}^{clear} = 0”在数学上不严谨，它试图表达一个条件逻辑（如果满足调峰能力，则u可为0或1；否则u必须为0），但通常此类约束应直接表述为：若Q_i^{peak} < γ_i^{peak} Q_i^{cap}，则u_{i,t}^{clear} = 0。当前表达式可能引起歧义，不完全符合数学表达的清晰性要求。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} \\le \\mathbb{{I}}(K_{{i,t}}^{{p}} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节（2）和3.6节（2）明确规定，当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用。数学表达式使用指示函数I(K_{i,t}^p > 1)，当K_{i,t}^p > 1时为1，否则为0。约束u_{i,t}^{clear} ≤ I(...)确保了只有当性能指标大于1时，u_{i,t}^{clear}才可能为1（表示中标/调用），否则必须为0。这完全符合规则要求。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{i,t}} = \\begin{{cases}} 1, & K_{{i,t}}^{{p}} \\ge 6 \\\\ 0.5 + 0.1(K_{{i,t}}^{{p}} - 1), & 1 \\le K_{{i,t}}^{{p}} < 6 \\\\ 0.1, & K_{{i,t}}^{{p}} < 1 \\end{{cases}}, \\quad \\forall i,t",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本3.5节（3）和3.6节（3）给出了归一化公式：当Kp ≥ Kp_saturation时λ=1；当Kp_min ≤ Kp < Kp_saturation时λ=0.5+0.5×(Kp - Kp_min)/(Kp_saturation - Kp_min)；当Kp < Kp_min时λ=0.1。暂定Kp_min=1，Kp_saturation=6。数学表达式中，对于1≤Kp<6的情况，公式写为0.5+0.1(Kp-1)。而根据规则，系数应为0.5/(6-1)=0.1，因此0.5+0.1(Kp-1)是正确的。然而，描述中写的是“0.5+0.5×(Kp-1)/(6-1)”，这与数学表达式中的0.1系数不一致。数学表达式本身正确，但描述与表达式不完全匹配，且描述中的“0.5×”可能引起误解。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{{i,t}}^{{sort}} = \\frac{{P_{{i,t}}^{{bid, reg}}}}{{\\lambda_{{i,t}}}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节（4）和3.6节（4）明确规定，排序价格C_i^sort = C_i^R / λ(Kp_i)，其中C_i^R为原始报价。数学表达式C_{i,t}^{sort} = P_{i,t}^{bid, reg} / λ_{i,t}与此完全一致，只是用P_{i,t}^{bid, reg}表示原始报价。这完全符合规则。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{{t}}^{{settle}} = \\frac{{2}}{{\\max_{{i}} (K_{{i,t}}^{{actual}})}}; \\quad K_{{i,t}}^{{settle}} = \\begin{{cases}} 0.25, & K_{{i,t}}^{{actual}} \\le \\alpha \\lambda_{{t}}^{{settle}} \\\\ \\frac{{K_{{i,t}}^{{actual}}}}{{\\lambda_{{t}}^{{settle}}}} \\cdot \\beta, & K_{{i,t}}^{{actual}} > \\alpha \\lambda_{{t}}^{{settle}} \\end{{cases}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本4.1.1节给出了结算性能指标折算公式：λ = 2 / max(K_实际)，K_结算 = { 0.25, 如果 K_实际 ≤ αλ； (K_实际/λ) × β, 如果 K_实际 > αλ }。数学表达式与此基本一致。然而，规则中明确说明“以当日调频机组每个时段的最大实际性能系数为基准，将该性能折算至2计算折算比例”，这意味着λ_t^settle = 2 / max_i(K_{i,t}^actual)。表达式正确。但描述中写的是“λ=2/max(K_actual)”，而数学表达式是λ_t^settle = 2 / max_i(K_{i,t}^actual)，两者在符号上一致。主要问题在于，规则中α暂定为0.5，β暂定为0.8，但表达式和描述中未体现这些暂定值，不过这不影响约束的逻辑正确性。约束本身符合规则。但考虑到描述中的“K_actual”与表达式中的“K_{i,t}^{actual}”指代一致，且公式正确，因此评估为不完全符合，因为描述与表达式在严格符号对应上可以更精确，但核心逻辑正确。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{{|\\overline{{Q}}_{{i,t}}^{{reg, act}} - \\overline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{\\overline{{Q}}_{{i,t}}^{{reg, bid}}}} \\le 0.1 \\quad \\land \\quad \\frac{{|\\underline{{Q}}_{{i,t}}^{{reg, act}} - \\underline{{Q}}_{{i,t}}^{{reg, bid}}|}}{{|\\underline{{Q}}_{{i,t}}^{{reg, bid}}|}} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.11节规定，实际最大可调节范围与申报的可调节上下限范围偏差超过10%视为性能不达标。数学表达式分别对上调和下调范围（用上横线和下横线表示）的绝对偏差相对于申报值的比例设置了≤10%的约束，使用逻辑与（∧）连接，完全符合规则要求。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i,t}}^{{res, up}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad Q_{{i,t}}^{{res, down}} \\ge \\eta^{{res}} Q_{{i}}^{{cap}}, \\quad \\forall i \\in I^{{clear}}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.9节规定，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%。数学表达式Q_{i,t}^{res, up} ≥ η^{res} Q_i^{cap}和Q_{i,t}^{res, down} ≥ η^{res} Q_i^{cap}，其中η^{res}可设置为0.05，且约束针对中标机组集合I^{clear}，完全符合规则要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{bid}} \\le P_{{t}}^{{\\max}}, \\quad DR_{{i,t,j}} \\ge 0, \\quad Q_{{i,t}}^{{clear}} \\ge 0, \\quad \\forall i,t,j \\n \\text{{其中：}} (P_{{t}}^{{\\min}}, P_{{t}}^{{\\max}}) = \\begin{{cases}} (5, 15), & t \\in \\{{00:00-06:00, 06:00-12:00, 21:00-24:00\\}} \\\\ (10, 15), & t \\in \\{{12:00-16:00, 16:00-21:00\\}} \\end{{cases}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第3.2条明确规定了各时段的报价范围，并指出系统将对申报价格进行自动审核，确认是否在限值范围内，超出范围的为无效申报。因此，申报价格上下限约束是符合规则的。然而，规则中并未明确要求‘实际调节深度及中标容量均为非负值’作为出清模型的约束条件。调节深度DR是实际运行中根据AGC指令产生的物理量，其非负性由物理过程决定，而非市场出清模型中的决策变量约束。中标容量Q_clear是出清结果，其非负性也是结果属性。因此，将这两者作为模型约束不完全符合规则文本的明确描述。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} = 1 \\iff C_{{i,t}}^{{sort}} \\le C_{{t}}^{{marginal}}; \\quad \\sum_{{i \\in I}} u_{{i,t}}^{{clear}} \\overline{{Q}}_{{i,t}}^{{reg, bid}} \\ge Q_{{t}}^{{demand, reg}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第3.5条和第3.6条详细描述了出清逻辑：按排序价格由低到高排序，直至满足调频需求。边际调频资源M_i满足累计中标容量首次大于等于需求。因此，中标逻辑（排序价格低者优先）和满足总需求（∑Q_i_clear ≥ Q_demand）是符合规则的。但是，数学表达式‘u_i_clear = 1 ⇔ C_i_sort ≤ C_t_marginal’将中标条件简化为排序价格小于等于边际价格，这忽略了‘直至满足调频需求’这一关键步骤。一个资源即使排序价格低于边际价格，如果在其之前排序的资源已满足需求，它也可能不中标。此外，表达式中的‘≥ Q_t_demand’与规则中边际资源定义（累计容量首次≥需求）的精确数学描述不完全一致。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{\\min}} \\le Q_{{i,t}}^{{base}} \\pm DR_{{i,t,j}} \\le Q_{{i}}^{{\\max}}; \\quad \\frac{{|DR_{{i,t,j}} - DR_{{i,t,j-1}}|}}{{\\Delta \\tau}} \\le R_{{i}}^{{up/down}}, \\quad \\forall i,t,j",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第2.1.2条要求调频服务供应方需满足调节性能、计量精度等方面的要求，并符合电网安全稳定相关标准和技术规范。第3.9条提到日前现货市场SCED需为调频机组保留必要的上调/下调容量。第3.11条提到性能抽查包含‘实际最大可调节范围与申报的可调节上下限范围偏差超过10%’的情况。这些条款隐含了调频资源在执行AGC指令时，其调节行为应受自身物理技术能力（如出力范围、爬坡率）约束，以确保设备安全和电网稳定。因此，该约束的意图是符合规则精神的。然而，规则文本并未以明确的数学形式给出这些具体的上下限和爬坡率约束表达式，它们是隐含在技术标准和运行要求中的。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{{i}}^{{SOC, \\min}} \\le S_{{i,t}}^{{SOC}} \\le S_{{i}}^{{SOC, \\max}} \\quad (\\text{{储能}}); \\quad Q_{{i,t}}^{{base}} \\in [Q_{{i}}^{{stable\\_min}}, Q_{{i}}^{{stable\\_max}}] \\quad (\\text{{火电}})",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第2.1.2条要求调频服务供应方‘必须确保其在提供调频服务时，能够保障自身设备安全’，第1.4条要求‘供热机组不得以参与调频市场交易为由影响居民供热质量’。这些条款隐含了调频资源在提供服务时，其运行状态（如储能的SOC、火电的稳定出力区间）必须维持在安全、可行的范围内，以确保服务的可持续性和设备/供热安全。因此，该约束的意图是符合规则隐含要求的。但是，规则文本完全没有提及‘SOC’、‘稳定出力区间’等具体技术参数或数学模型，这些是工程实现层面的隐含约束，而非规则直接表述的数学条件。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{{i,t}} = u_{{i,t}}^{{clear}} \\cdot \\mathbb{{I}}(\\text{{ACE}}_{{i,t}}) \\cdot \\left( \\sum_{{j \\in J_t}} DR_{{i,t,j}} \\right) \\cdot K_{{i,t}}^{{settle}} \\cdot P_{{i,t}}^{{bid, reg}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第4.1.1条明确给出了调频收益的计算公式：收益 = 调节深度 × 性能指标折算值 × 结算价格。第3.10条指出，当机组不跟踪AGC指令、性能不合格等时，实时退出并取消当日收益。第4.1.2条指出，调频试验期间不获得补偿。这些规则共同隐含了收益结算的前提条件：1) 资源被调用（中标）；2) 实际执行了AGC指令（产生了调节深度）；3) 未被强制退出或处于试验状态。因此，该约束的逻辑（通过指示函数和出清变量来体现这些前提）是符合规则精神的。然而，规则中结算价格是‘调频市场结算价格’，而数学表达式中使用了‘P_i_t_bid,reg’（申报价格）。根据规则第3.5条和第3.6条，各调频服务供应商按照其申报价格进行结算，因此使用申报价格作为结算价格是符合规则的。但指示函数‘I(ACE_i,t)’的严格数学定义在规则中未给出，它是从规则描述中推断出的逻辑条件。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{\\text{{bid}}}} \\le P_{{t}}^{{\\max}}, \\quad \\forall i \\in \\mathcal{{N}}, \\forall t \\in \\mathcal{{T}} \\quad (\\text{{其中 }} P_{{t}}^{{\\min}} \\text{{ 与 }} P_{{t}}^{{\\max}} \\text{{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了五个交易时段各自的报价范围（如凌晨时段5-15元/兆瓦，中午低谷时段10-15元/兆瓦），并明确指出‘系统将对各调频服务供应商的申报价格进行自动审核，确认申报价格是否在限值范围以内。对于申报高于报价上限的或低于下限的发电机组，系统自动识别为无效申报价格。’这构成了对申报价格的明确、刚性的上下限约束。该数学表达式准确地反映了这一规则要求。同时，描述中正确指出市场力滥用等条款是事后监管，不直接构成出清模型的数学约束。"
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{P}_{t}^{bid} \\le P_{i,t}^{bid, reg} \\le \\overline{P}_{t}^{bid}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{步长 } \\Delta P = 0.1)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定了各时段报价范围（凌晨、早高峰、后夜为5-15元/兆瓦，中午低谷、晚高峰为10-15元/兆瓦），申报价格最小单位为0.1元/兆瓦，且超出限值的申报系统自动识别为无效。数学表达式正确反映了价格上下限约束及步长要求。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{i}^{peak} \\ge \\gamma_{i}^{peak} Q_{i}^{cap} \\implies u_{i,t}^{clear} \\in \\{0,1\\}; \\quad \\text{否则 } u_{i,t}^{clear} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定了非供热/不承担供热任务机组基本调峰能力不低于装机容量35%，承担供热任务机组不低于25%，且明确不达标机组不得参与调频市场。数学表达式通过逻辑蕴含正确刻画了该准入条件与中标状态的关系。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t}^{clear} \\le \\mathbb{I}(K_{i,t}^{p} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节第（2）款明确规定历史调频性能指标小于等于1时不予调用，数学表达式使用指示函数正确表达了该准入阈值约束。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{i,t} = \\begin{cases} 1, & K_{i,t}^{p} \\ge 6 \\\\ 0.5 + 0.1(K_{i,t}^{p} - 1), & 1 \\le K_{i,t}^{p} < 6 \\\\ 0.1, & K_{i,t}^{p} < 1 \\end{cases}, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节第（3）款给出了历史调频性能指标的归一化调整公式，代入暂定参数Kp_min=1和Kp_saturation=6后，中间段计算式简化为0.5+0.1×(Kp-1)，与提供的数学表达式完全一致，正确反映了性能指标归一化至0-1区间的规则。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{i,t}^{sort} = \\frac{P_{i,t}^{bid, reg}}{\\lambda_{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节第（4）款明确规定排序价格等于调频服务供应商的原始申报价格除以其归一化的历史调频性能指标λ，数学表达式准确对应了该计算规则。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{t}^{settle} = \\frac{2}{\\max_{i} (K_{i,t}^{actual})}; \\quad K_{i,t}^{settle} = \\begin{cases} 0.25, & K_{i,t}^{actual} \\le \\alpha \\lambda_{t}^{settle} \\\\ \\frac{K_{i,t}^{actual}}{\\lambda_{t}^{settle}} \\cdot \\beta, & K_{i,t}^{actual} > \\alpha \\lambda_{t}^{settle} \\end{cases}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本4.1.1节明确规定了性能指标结算折算比例λ=2/max(K_实际)，并给出了分段结算公式：当K_实际≤αλ时K_结算=0.25，当K_实际>αλ时K_结算=(K_实际/λ)×β。数学表达式与规则文本描述完全一致。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{|\\overline{Q}_{i,t}^{reg, act} - \\overline{Q}_{i,t}^{reg, bid}|}{\\overline{Q}_{i,t}^{reg, bid}} \\le 0.1 \\quad \\land \\quad \\frac{|\\underline{Q}_{i,t}^{reg, act} - \\underline{Q}_{i,t}^{reg, bid}|}{|\\underline{Q}_{i,t}^{reg, bid}|} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.11节明确指出性能不达标的情况包含“实际最大可调节范围与申报的可调节上下限范围偏差超过10%”，数学表达式正确将其转化为上下限偏差率均不超过10%的不等式约束。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t}^{res, up} \\ge \\eta^{res} Q_{i}^{cap}, \\quad Q_{i,t}^{res, down} \\ge \\eta^{res} Q_{i}^{cap}, \\quad \\forall i \\in I^{clear}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.9节明确规定日前现货市场SCED需对中标调频机组保留必要的上调和下调容量，初期暂定为装机容量的5%。数学表达式准确刻画了该容量预留要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{bid}} \\le P_{{t}}^{{\\max}}, \\quad DR_{{i,t,j}} \\ge 0, \\quad Q_{{i,t}}^{{clear}} \\ge 0, \\quad \\forall i,t,j \\n \\text{{其中：}} (P_{{t}}^{{\\min}}, P_{{t}}^{{\\max}}) = \\begin{{cases}} (5, 15), & t \\in \\{{00:00-06:00, 06:00-12:00, 21:00-24:00\\}} \\\\ (10, 15), & t \\in \\{{12:00-16:00, 16:00-21:00\\}} \\end{{cases}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确规定了五个交易时段的申报价格范围及超限自动识别为无效申报的机制；调节深度与中标容量作为物理出清变量，其非负约束符合电力系统物理特性与市场交易基本逻辑，与规则要求完全一致。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{{i,t}}^{{clear}} = 1 \\iff C_{{i,t}}^{{sort}} \\le C_{{t}}^{{marginal}}; \\quad \\sum_{{i \\in I}} u_{{i,t}}^{{clear}} \\overline{{Q}}_{{i,t}}^{{reg, bid}} \\ge Q_{{t}}^{{demand, reg}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.4条及3.5条第(5)(6)款明确规定按排序价格由低到高依次排序直至满足调频市场需求，并明确了排序价格相同时的优先调用原则（性能优者优先，性能相同则容量大者优先）。数学表达式准确反映了边际出清逻辑与总需求平衡约束。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{{i}}^{{\\min}} \\le Q_{{i,t}}^{{base}} \\pm DR_{{i,t,j}} \\le Q_{{i}}^{{\\max}}; \\quad \\frac{{|DR_{{i,t,j}} - DR_{{i,t,j-1}}|}}{{\\Delta \\tau}} \\le R_{{i}}^{{up/down}}, \\quad \\forall i,t,j",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第1.3条明确调频服务是在申报的出力调整范围内跟踪AGC指令实时往复调整出力，第2.1.2条要求供应方满足调节性能等技术标准并保障设备安全。该约束体现了响应AGC指令时必须遵守的出力边界与爬坡速率物理限制，属于规则技术能力要求的合理隐含。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{{i}}^{{SOC, \\min}} \\le S_{{i,t}}^{{SOC}} \\le S_{{i}}^{{SOC, \\max}} \\quad (\\text{{储能}}); \\quad Q_{{i,t}}^{{base}} \\in [Q_{{i}}^{{stable\\_min}}, Q_{{i}}^{{stable\\_max}}] \\quad (\\text{{火电}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第2.1.2条明确要求调频辅助服务供应方必须确保在提供调频服务时保障自身设备安全，且符合电网安全稳定相关标准和技术规范。储能SOC安全区间与火电稳定燃烧工况是维持持续调频能力、防止设备损坏的底层物理约束，符合规则对技术标准与设备安全的隐含要求。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{{i,t}} = u_{{i,t}}^{{clear}} \\cdot \\mathbb{{I}}(\\text{{ACE}}_{{i,t}}) \\cdot \\left( \\sum_{{j \\in J_t}} DR_{{i,t,j}} \\right) \\cdot K_{{i,t}}^{{settle}} \\cdot P_{{i,t}}^{{bid, reg}}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第4.1.1条明确调频收益计算公式为实际调节深度×性能指标折算值×市场结算价格，第3.4条明确按申报价格结算，第3.10条规定不跟踪AGC指令或性能不合格时实时退出ACE模式并取消当日收益。该表达式完整准确地映射了中标前提、ACE运行状态、调节深度累计、性能折算及申报价格结算逻辑。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{{t}}^{{\\min}} \\le P_{{i,t}}^{{\\text{{bid}}}} \\le P_{{t}}^{{\\max}}, \\quad \\forall i \\in \\mathcal{{N}}, \\forall t \\in \\mathcal{{T}} \\quad (\\text{{其中 }} P_{{t}}^{{\\min}} \\text{{ 与 }} P_{{t}}^{{\\max}} \\text{{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦}})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条严格规定了分时段申报价格上下限及系统自动审核机制。描述中正确指出该价格边界为出清模型的硬约束，而规则第6.1条的市场力监管属于事后行政干预条款，不直接参与日前/日内出清优化建模，逻辑划分准确且完全符合规则本意与市场建模惯例。"
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "申报价格范围约束：凌晨、早高峰、后夜降负荷时段报价范围为5-15元/兆瓦；中午低谷、晚高峰时段报价范围为10-15元/兆瓦；申报价格最小单位为0.1元/兆瓦，超出限值系统自动识别为无效申报",
+                    "type": "不等式",
+                    "math_expression": "\\underline{P}_{t}^{bid} \\le P_{i,t}^{bid, reg} \\le \\overline{P}_{t}^{bid}, \\quad \\forall i \\in I, t \\in T \\quad (\\text{步长 } \\Delta P = 0.1)",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2条明确了五个交易时段的报价上下限（凌晨/早高峰/后夜降负荷5-15元/兆瓦，中午低谷/晚高峰10-15元/兆瓦）及最小申报单位0.1元/兆瓦，并规定系统自动识别超限值为无效申报。该约束的数学表达式准确描述了分时段价格边界与步长要求。"
+                },
+                {
+                    "description": "基本调峰能力约束：申报调频服务的常规火电机组，非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%；承担供热任务的供热机组不低于25%。不达标者不得参与调频市场",
+                    "type": "不等式",
+                    "math_expression": "Q_{i}^{peak} \\ge \\gamma_{i}^{peak} Q_{i}^{cap} \\implies u_{i,t}^{clear} \\in \\{0,1\\}; \\quad \\text{否则 } u_{i,t}^{clear} = 0, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2条规定非供热机组及不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于25%，且基本调峰能力不达标者不得参与调频辅助市场。该约束通过逻辑条件确保不达标机组中标变量为0，符合准入要求。"
+                },
+                {
+                    "description": "历史调频性能指标准入约束：调频资源某时段的历史调频性能指标必须大于1，小于等于1时调度机构在该时段不予调用，需待性能测试试验符合标准后方可再次进入",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t}^{clear} \\le \\mathbb{I}(K_{i,t}^{p} > 1), \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5条及3.6条规定当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用。表达式通过指示函数在性能指标不大于1时强制中标变量为0，准确体现了该准入限制。"
+                },
+                {
+                    "description": "归一化性能指标计算约束：历史性能指标Kp经分段函数归一化处理至0-1之间，暂定Kp_min=1，Kp_saturation=6。Kp≥6时λ=1；1≤Kp<6时λ=0.5+0.5×(Kp-1)/(6-1)；Kp<1时λ=0.1",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{i,t} = \\begin{cases} 1, & K_{i,t}^{p} \\ge 6 \\\\ 0.5 + 0.1(K_{i,t}^{p} - 1), & 1 \\le K_{i,t}^{p} < 6 \\\\ 0.1, & K_{i,t}^{p} < 1 \\end{cases}, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5条给出归一化分段公式，明确当Kp≥6时λ=1，1≤Kp<6时λ=0.5+0.5×(Kp−1)/(6−1)（即0.5+0.1(Kp−1)），Kp<1时λ=0.1，且暂定minKp=1、saturationKp=6。表达式与规则完全一致。"
+                },
+                {
+                    "description": "排序价格计算约束：排序价格等于原始申报价格除以归一化的历史调频性能指标，即C_sort_i,t = C_R_i,t / λ_i,t",
+                    "type": "等式",
+                    "math_expression": "C_{i,t}^{sort} = \\frac{P_{i,t}^{bid, reg}}{\\lambda_{i,t}}, \\quad \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5条及3.6条均明确排序价格为各调频服务供应商的申报价格除以其归一化的历史调频性能指标。该等式准确反映了排序价格的计算定义。"
+                },
+                {
+                    "description": "结算性能指标折算约束：以当日该时段最大实际性能系数为基准计算折算比例λ=2/max(K_actual)。若K_actual≤αλ，则K结算=0.25；若K_actual>αλ，则K结算=(K_actual/λ)×β",
+                    "type": "等式",
+                    "math_expression": "\\lambda_{t}^{settle} = \\frac{2}{\\max_{i} (K_{i,t}^{actual})}; \\quad K_{i,t}^{settle} = \\begin{cases} 0.25, & K_{i,t}^{actual} \\le \\alpha \\lambda_{t}^{settle} \\\\ \\frac{K_{i,t}^{actual}}{\\lambda_{t}^{settle}} \\cdot \\beta, & K_{i,t}^{actual} > \\alpha \\lambda_{t}^{settle} \\end{cases}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.1.1条规定以当日单个时段最大实际性能系数为基准折算至2计算折算比例，并给出了基于α、β系数（暂定0.5、0.8）的分段结算性能指标计算方式。表达式准确建立了折算比例与分段结算性能的关系，符合结算规则。"
+                },
+                {
+                    "description": "调节范围偏差考核约束：实际最大可调节范围与申报的可调节上下限范围偏差不得超过10%，否则视为性能不达标，取消当日调频收益",
+                    "type": "不等式",
+                    "math_expression": "\\frac{|\\overline{Q}_{i,t}^{reg, act} - \\overline{Q}_{i,t}^{reg, bid}|}{\\overline{Q}_{i,t}^{reg, bid}} \\le 0.1 \\quad \\land \\quad \\frac{|\\underline{Q}_{i,t}^{reg, act} - \\underline{Q}_{i,t}^{reg, bid}|}{|\\underline{Q}_{i,t}^{reg, bid}|} \\le 0.1, \\quad \\forall i,t",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.11条规定中标调频机组实际最大可调节范围与申报的可调节上下限范围偏差超过10%视为性能不达标。该约束分别对实际上下调节限与申报上下调节限的相对偏差施加10%上限，符合性能抽查的考核要求。"
+                },
+                {
+                    "description": "现货市场容量预留约束：运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%",
+                    "type": "不等式",
+                    "math_expression": "Q_{i,t}^{res, up} \\ge \\eta^{res} Q_{i}^{cap}, \\quad Q_{i,t}^{res, down} \\ge \\eta^{res} Q_{i}^{cap}, \\quad \\forall i \\in I^{clear}, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.9条明确运行日调频机组序列确定后，日前现货市场SCED需对调频机组保留必要的上调容量和下调容量，初期暂定为装机容量的5%。该不等式组准确描述了上调与下调容量预留的下限要求。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "申报价格上下限及物理量非负约束：各时段申报价格需严格满足规则规定的分时段报价范围（凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦），超出限值范围系统自动识别为无效申报；实际调节深度及中标容量均为非负值",
+                    "type": "不等式",
+                    "math_expression": "P_{t}^{\\min} \\le P_{i,t}^{\\text{bid}} \\le P_{t}^{\\max}, \\quad DR_{i,t,j} \\ge 0, \\quad Q_{i,t}^{\\text{clear}} \\ge 0, \\quad \\forall i,t,j \\n \\text{其中：} (P_{t}^{\\min}, P_{t}^{\\max}) = \\begin{cases} (5, 15), & t \\in \\{00:00-06:00, 06:00-12:00, 21:00-24:00\\} \\\\ (10, 15), & t \\in \\{12:00-16:00, 16:00-21:00\\} \\end{cases}",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条以表格形式明确划分了五个交易时段的申报价格上下限，凌晨、早高峰、后夜降负荷时段为5-15元/兆瓦，中午低谷、晚高峰时段为10-15元/兆瓦，且规定超出上下限的申报将被系统自动识别为无效；实际调节深度及中标容量非负属于物理隐含要求。"
+                },
+                {
+                    "description": "中标逻辑与出清顺序约束：企业资源中标的前提是其排序价格低于或等于市场边际调频资源的排序价格；排序价格相同时，调节性能优者优先，性能相同时调节容量大者优先",
+                    "type": "不等式",
+                    "math_expression": "u_{i,t}^{\\text{clear}} = 1 \\iff C_{i,t}^{\\text{sort}} \\le C_{t}^{\\text{marginal}}; \\quad \\sum_{i \\in I} u_{i,t}^{\\text{clear}} \\overline{Q}_{i,t}^{\\text{reg, bid}} \\ge Q_{t}^{\\text{demand, reg}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第3.4条及第3.5条第(5)(6)款规定按排序价格由低到高依次出清直至满足调频市场需求，但当多个资源排序价格相同且等于边际调频资源排序价格时，需依据调节性能和调节容量进一步排序择优，并非所有排序价格低于或等于边际价格的资源均中标；数学表达式使用双向逻辑蕴含（\\iff）将排序价格条件作为中标的充分必要条件，未能准确反映同排序价格下的择优录取及边际容量约束机制。"
+                },
+                {
+                    "description": "实际调节深度物理边界约束：单次AGC调节深度及累计调节深度不得超过机组/储能的实际技术出力上下限、爬坡速率限制及响应时间能力",
+                    "type": "不等式",
+                    "math_expression": "Q_{i}^{\\min} \\le Q_{i,t}^{\\text{base}} \\pm DR_{i,t,j} \\le Q_{i}^{\\max}; \\quad \\frac{|DR_{i,t,j} - DR_{i,t,j-1}|}{\\Delta \\tau} \\le R_{i}^{\\text{up/down}}, \\quad \\forall i,t,j",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第1.3条、第2.1.2条及第3.9条隐含要求机组在提供调频服务时须在申报的出力调整范围及技术出力上下限内运行，且不得影响基本调峰能力，需保留必要的上调和下调容量；爬坡速率限制与响应时间能力为调频辅助服务相关技术标准隐含的物理边界约束。"
+                },
+                {
+                    "description": "调节能力可持续性约束（储能SOC/火电运行工况）：独立储能在提供往复调频服务时需满足荷电状态(SOC)安全运行区间约束；火电机组需满足燃料供应与锅炉燃烧稳定性约束，确保全时段具备跟踪AGC指令的能力",
+                    "type": "不等式",
+                    "math_expression": "S_{i}^{\\text{SOC, min}} \\le S_{i,t}^{\\text{SOC}} \\le S_{i}^{\\text{SOC, max}} \\quad (\\text{储能}); \\quad Q_{i,t}^{\\text{base}} \\in [Q_{i}^{\\text{stable\\_min}}, Q_{i}^{\\text{stable\\_max}}] \\quad (\\text{火电})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第2.1.2条要求调频服务供应方在提供调频服务时保障自身设备安全并符合电网安全稳定标准，第1.4条要求供热机组不得影响居民供热质量，隐含要求火电机组须维持稳定运行工况，储能（作为独立调频资源）须维持荷电状态在安全运行区间，以确保全时段具备持续跟踪AGC指令的能力。"
+                },
+                {
+                    "description": "调频收益结算逻辑约束：仅当资源中标且实际执行AGC指令产生有效调节深度时，方可按申报价格与折算性能指标计算收益；未中标或被调度强制退出ACE模式的时段收益为零",
+                    "type": "等式",
+                    "math_expression": "R_{i,t} = u_{i,t}^{\\text{clear}} \\cdot \\mathbb{I}(\\text{ACE}_{i,t}) \\cdot \\left( \\sum_{j \\in J_t} DR_{i,t,j} \\right) \\cdot K_{i,t}^{\\text{settle}} \\cdot P_{i,t}^{\\text{bid, reg}}",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则第4.1.1条明确调频收益按实际调节深度、性能指标折算值与结算价格（第3.4条明确中标者按申报价格结算）计算，但第3.10条规定机组被强制退出ACE模式时取消的是该机组“当日”全部调频收益，第3.11条及事后筛查机制亦规定性能不达标机组“当日不获得调频收益”；约束描述将其误作“时段收益为零”，数学表达式按时段独立建模收益并仅通过单一时段ACE指示函数置零，未能准确反映规则取消当日全部收益的结算机制。"
+                },
+                {
+                    "description": "调频申报价格上下限约束：各调频服务供应商在各交易时段的申报价格必须严格处于规则第3.2条规定的对应时段报价范围内，超出上下限的申报将被系统自动识别为无效。规则第6.1条所述的市场力滥用与串谋监管属于事后市场干预与行政管理条款，不直接构成出清优化模型中的数学约束。",
+                    "type": "不等式",
+                    "math_expression": "P_{t}^{\\min} \\le P_{i,t}^{\\text{bid}} \\le P_{t}^{\\max}, \\quad \\forall i \\in \\mathcal{N}, \\forall t \\in \\mathcal{T} \\quad (\\text{其中 } P_{t}^{\\min} \\text{ 与 } P_{t}^{\\max} \\text{ 为规则第3.2条分时段设定的报价下限与上限，如凌晨时段为5-15元/兆瓦，中午低谷时段为10-15元/兆瓦})",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则第3.2条明确各交易时段的申报价格上下限，并规定系统自动审核申报价格是否在规定限值范围内，高于上限或低于下限的申报将被识别为无效申报；该约束准确反映了规则明确的报价范围限制，且对第6.1条市场力滥用条款不属于出清模型数学约束的说明符合规则定位。"
+                }
+            ]
+        }
+    }
+}

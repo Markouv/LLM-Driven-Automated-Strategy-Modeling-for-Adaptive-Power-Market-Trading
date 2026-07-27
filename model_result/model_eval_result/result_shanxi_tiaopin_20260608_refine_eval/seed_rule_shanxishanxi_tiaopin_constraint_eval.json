@@ -1,0 +1,882 @@
+{
+    "grok": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{{bid,min}}_{{t,s}} \\leq P^{{bid,reg}}_{{i,t,s}} \\leq P^{{bid,max}}_{{t,s}}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定申报价格范围按时段分为5-15元/兆瓦或10-15元/兆瓦，系统对高于上限或低于下限的申报自动识别为无效，数学表达式准确描述了该价格上下限约束。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{{bid,reg}}_{{i,t,s}} = 0.1 \\cdot n_{{i,t,s}}, n_{{i,t,s}} \\in \\mathbb{{Z}}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{{Z}}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定申报价格的最小单位是0.1元/兆瓦，数学表达式正确体现了该精度要求。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{coal}}_{{i}}=1 \\ \\text{{且}} \\ x^{{valid,bid}}_{{i,t,s}}=0, \\text{{则}} P^{{bid,reg}}_{{i,t,s}}=P^{{bid,max}}_{{t,s}}$，其中$x^{{coal}}_i \\in \\{{0,1\\}}$为煤电容量电价机组标识，$x^{{valid,bid}}_{{i,t,s}} \\in \\{{0,1\\}}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清，数学表达式准确捕捉了该强制申报及缺省处理规则。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{peak,min}}_{{i}} \\geq (0.35 \\cdot (1-x^{{heat}}_i) + 0.25 \\cdot x^{{heat}}_i) \\cdot Q^{{cap}}_i, \\forall i \\in I$，其中$x^{{heat}}_i \\in \\{{0,1\\}}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定非供热机组、不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于25%，且基本调峰能力不达标的机组不得参与调频辅助市场，数学表达式正确反映了该准入条件。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ K^{{perf,avg}}_{{i,t,s}} \\leq 1, \\text{{则}} u^{{reg}}_{{i,t,s}}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5和3.6节明确规定当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用，待性能测试试验符合标准后方可再次进入调频市场，数学表达式准确描述了该隐含的准入禁止条件。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{heat}}_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\forall i \\ \\text{{为供热机组}}, t \\in T$，其中$Q^{{heat}}_{{i,t}}$为实际供热出力，$Q^{{heat,min}}_{{i,t}}$为最低供热出力要求",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本1.4节明确规定供热机组不得以参与调频市场交易为由影响居民供热质量，数学表达式通过最低供热出力约束正确体现了该要求。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{{reg,act,max}}_{{i,t,s}} - Q^{{reg,act,min}}_{{i,t,s}}) - (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}) \\right| \\leq 0.1 \\cdot (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{{penalty}}_{{i,t,s}}=1$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.11节明确规定实际最大可调节范围与申报的可调节上下限范围偏差超过10%视为性能不达标，当日不获得调频收益，数学表达式准确描述了该10%偏差限制及处罚逻辑。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{follow}}_{{i,t,s}}=0, \\text{{则}} \\ x^{{revenue}}_{{i,t,s}}=0 \\ \\text{{且}} \\ u^{{reg}}_{{i,t',s}}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{{follow}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段的合格标识（1=正常跟踪AGC指令、调频性能合格且满足基本调峰能力要求，0=存在不跟踪AGC指令、性能不合格或不满足基本调峰能力情况），$x^{{revenue}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段获得调频收益标识（1=可获得收益，0=取消收益），$u^{{reg}}_{{i,t',s}} \\in \\{{0,1\\}}$为调频资源i在t'日s时段的调频市场准入资格标识（1=具备准入资格，0=不具备准入资格）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.10节明确规定当值调度员发现某调频机组不跟踪AGC指令、调频性能指标不合格、不满足调频机组基本调峰能力要求时，实时退出该机组调频状态，取消该机组当日调频收益及相关补偿，并从次日起连续十天将该机组退出该时段调频市场准入，数学表达式完整且正确地表述了该处罚机制。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg,cap}}_{{i,t,s}} \\leq Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}, \\forall i \\in I, t \\in T, s \\in S$，其中$Q^{{reg,cap}}_{{i,t,s}}$为可提供的调频容量",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，2.1.2节要求提供调频服务时不得影响基本调峰能力，隐含可提供的调频容量不得超过申报可调范围上下限的差值，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg}}_{{i,t,s}} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本1.3节定义调频服务为实时、往复调整发电出力，4.1.1节计量调节深度时隐含调节深度非负，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "$\\left| Q_{{i,t+1}} - Q_{{i,t}} \\right| \\leq R^{{up/down}}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T$，其中$R^{{up/down}}_i$为机组上下爬坡速率，$\\Delta t$为调节步长",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本2.1.2节要求满足调控信息接入、调节性能等技术标准，3.5节性能指标包含调节速率指标，隐含速率限制；但规则中调节速率通过性能指标K计算而非直接硬约束最大爬坡速率，且未明确使用Δt步长，数学表达式与规则描述不完全一致。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "$\\left| F_{{l,t}} \\right| \\leq F^{{max}}_l, \\forall l \\in L, t \\in T$，其中$F_{{l,t}}$为线路$l$在$t$时段的潮流，$F^{{max}}_l$为线路潮流限额",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节要求符合电网安全稳定相关标准，3.7节结果审核需满足电网安全约束要求，3.10节明确电网出现断面越限或阻塞时退出调频机组，隐含出力调整不得导致断面越限，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{{reg,allocate}}_{{i,m}} \\geq 0, \\forall i \\in I$，其中$C^{{reg,allocate}}_{{i,m}}$为调频资源$i$月度$m$需分摊的费用",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本4.2.1节规定调频市场费用在发电侧和用户侧按比例分摊，发电侧由未参与现货的经营主体按月度上网电量比例分摊，隐含各主体分摊费用非负，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{min}}_i \\leq Q_{{i,t}} \\leq Q^{{max}}_i, \\forall i \\in I, t \\in T$，其中$Q^{{min}}_i、Q^{{max}}_i$为机组技术出力上下限",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确调频辅助服务供应方必须确保提供调频服务时保障自身设备安全，2.3.3节要求加强设备维护并执行调度计划，隐含出力需在安全运行范围内，数学表达式正确。"
+                }
+            ]
+        }
+    },
+    "gpt": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{bid,min}_{t,s} \\leq P^{bid,reg}_{i,t,s} \\leq P^{bid,max}_{t,s}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本3.2明确申报按5个交易时段进行，报价范围仅与时段有关；若主体未提交报价的交易时段，除煤电容量电价适用名单机组外，不纳入该时段出清。因此并非对所有主体、所有时段都必须满足该不等式。该表达式使用了日维度t和时段维度s，维度设置也与规则按时段申报的表述不完全一致。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{bid,reg}_{i,t,s} = 0.1 \\cdot n_{i,t,s}, n_{i,t,s} \\in \\mathbb{Z}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{Z}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2明确规定“申报价格的最小单位是0.1元/兆瓦”。将报价表示为0.1与整数的乘积，能够正确刻画报价步长要求，数学表达与规则一致。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{若} \\ x^{coal}_{i}=1 \\ \\text{且} \\ x^{valid,bid}_{i,t,s}=0, \\text{则} P^{bid,reg}_{i,t,s}=P^{bid,max}_{t,s}$，其中$x^{coal}_i \\in \\{0,1\\}$为煤电容量电价机组标识，$x^{valid,bid}_{i,t,s} \\in \\{0,1\\}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2明确规定“所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清”。该条件逻辑与默认上限报价的处理一致。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{peak,min}_{i} \\geq (0.35 \\cdot (1-x^{heat}_i) + 0.25 \\cdot x^{heat}_i) \\cdot Q^{cap}_i, \\forall i \\in I$，其中$x^{heat}_i \\in \\{0,1\\}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2规定：非供热机组、不承担供热任务的供热机组基本调峰能力不低于装机容量35%，承担供热任务的供热机组不低于装机容量25%，且基本调峰能力不达标的机组不得参与调频辅助市场。该分段系数表达正确反映了规则要求。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{若} \\ K^{perf,avg}_{i,t,s} \\leq 1, \\text{则} u^{reg}_{i,t,s}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5（2）明确指出“当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用”；3.6（2）也有同类规定。该约束将历史性能不达标与该时段不可参与出清对应起来，符合规则核心要求。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{heat}_{i,t} \\geq Q^{heat,min}_{i,t}, \\forall i \\ \\text{为供热机组}, t \\in T$，其中$Q^{heat}_{i,t}$为实际供热出力，$Q^{heat,min}_{i,t}$为最低供热出力要求",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本1.4仅规定“供热机组不得以参与调频市场交易为由影响居民供热质量”，并未直接表述为“不得降低供热出力”，也未给出最低供热出力这一明确量化约束。用最低供热出力不等式可作为一种建模近似，但属于对规则的扩展解释，不是规则文本中的明确数学要求。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{reg,act,max}_{i,t,s} - Q^{reg,act,min}_{i,t,s}) - (Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}) \\right| \\leq 0.1 \\cdot (Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{penalty}_{i,t,s}=1$",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本3.11规定的原文是“实际最大可调节范围与申报的可调节上下限范围偏差超过10%”，其含义更接近对实际上下限边界与申报上下限边界的偏差校核，而该表达式比较的是“实际范围宽度”与“申报范围宽度”的差值，可能掩盖上下边界同时偏移但宽度相同的情形，因此与规则含义不完全一致。另规则表述为“当日不获得调频收益”，不是仅限对应时段收益。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{若} \\ x^{follow}_{i,t,s}=0, \\text{则} \\ x^{revenue}_{i,t,s}=0 \\ \\text{且} \\ u^{reg}_{i,t',s}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{follow}_{i,t,s} \\in \\{0,1\\}$为调频资源i在t日s时段的合格标识（1=正常跟踪AGC指令、调频性能合格且满足基本调峰能力要求，0=存在不跟踪AGC指令、性能不合格或不满足基本调峰能力情况），$x^{revenue}_{i,t,s} \\in \\{0,1\\}$为调频资源i在t日s时段获得调频收益标识（1=可获得收益，0=取消收益），$u^{reg}_{i,t',s} \\in \\{0,1\\}$为调频资源i在t'日s时段的调频市场准入资格标识（1=具备准入资格，0=不具备准入资格）",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本3.10明确规定：若出现不跟踪AGC指令、性能不合格或不满足基本调峰能力要求，则“取消该机组当日调频收益及相关补偿，并从次日起连续十天将该机组退出该时段调频市场准入”。该表达式只取消t日s时段收益，而规则要求取消“当日”调频收益，范围更大，因此不完全符合。其关于次日起连续10天退出该时段准入的部分是符合的。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{reg,cap}_{i,t,s} \\leq Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}, \\forall i \\in I, t \\in T, s \\in S$，其中$Q^{reg,cap}_{i,t,s}$为可提供的调频容量",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第3.2条明确规定“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”，因此调频容量不应超过可调上限与下限之差。该约束准确体现了容量上界限制，与规则一致。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{reg}_{i,t,s} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第4.1.1条将调节深度定义为各次调节深度之和，但未明确要求调节量只能取非负值；同时二次调频服务根据第1.3条是“实时、往复调整发电出力”，实际包含上调和下调两个方向。若$Q^{reg}_{i,t,s}$表示带方向的实际调节量，则应允许正负；若表示单次调节深度绝对值，则需在定义中说明。当前表达缺少与规则一致的变量定义，因此不完全符合。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "$\\left| Q_{i,t+1} - Q_{i,t} \\right| \\leq R^{up/down}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T$，其中$R^{up/down}_i$为机组上下爬坡速率，$\\Delta t$为调节步长",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本第3.5和3.6中确实涉及AGC调节速率指标$K_{ij}$，表明机组调节能力与速率相关；但文本并未明确给出一个用于市场出清的硬性爬坡/下坡速率约束，也未规定以相邻时段出力差形式建模。该约束可视为合理的工程性隐含约束，但并非规则文本中直接或充分明确支持的数学约束，因此只能评价为不完全符合。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "$\\left| F_{l,t} \\right| \\leq F^{max}_l, \\forall l \\in L, t \\in T$，其中$F_{l,t}$为线路$l$在$t$时段的潮流，$F^{max}_l$为线路潮流限额",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第3.7条审核内容明确包括“是否满足电网安全约束要求”，第3.10条又规定当电网出现断面越限或阻塞时应退出相关调频机组，说明市场出清与执行均不能破坏电网安全。用线路潮流不超过限额表示该类安全约束，符合规则的内在要求。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{reg,allocate}_{i,m} \\geq 0, \\forall i \\in I$，其中$C^{reg,allocate}_{i,m}$为调频资源$i$月度$m$需分摊的费用",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第4.2.1和第4.2.2条规定调频辅助服务费用按规则进行月度分摊，经营主体承担的“分摊费用”本身应为非负金额。该约束表达了费用分摊金额的基本非负性，与规则相符。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{min}_i \\leq Q_{i,t} \\leq Q^{max}_i, \\forall i \\in I, t \\in T$，其中$Q^{min}_i、Q^{max}_i$为机组技术出力上下限",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本第2.1.2条明确要求调频辅助服务供应方在提供调频服务时“能够保障自身设备安全，并且符合电网安全稳定相关标准和技术规范”；第1.3条也说明调频应在其申报的出力调整范围内进行。因此，机组出力需受安全运行上下限约束，该数学表达与规则一致。"
+                }
+            ]
+        }
+    },
+    "claude": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{bid,min}_{t,s} \\leq P^{bid,reg}_{i,t,s} \\leq P^{bid,max}_{t,s}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定各时段申报价格范围：凌晨/早高峰/后夜降负荷时段5-15元/兆瓦，中午低谷/晚高峰时段10-15元/兆瓦，系统对申报价格自动审核，超出范围的申报视为无效申报。该约束正确捕捉了各时段申报价格的上下限约束。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{bid,reg}_{i,t,s} = 0.1 \\cdot n_{i,t,s}, n_{i,t,s} \\in \\mathbb{Z}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{Z}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定\"申报价格的最小单位是0.1元/兆瓦\"，该数学表达式将申报价格表示为0.1的整数倍，与规则一致。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{若} \\ x^{coal}_{i}=1 \\ \\text{且} \\ x^{valid,bid}_{i,t,s}=0, \\text{则} P^{bid,reg}_{i,t,s}=P^{bid,max}_{t,s}$，其中$x^{coal}_i \\in \\{0,1\\}$为煤电容量电价机组标识，$x^{valid,bid}_{i,t,s} \\in \\{0,1\\}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定\"所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清\"，该约束的逻辑与规则完全一致。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{peak,min}_{i} \\geq (0.35 \\cdot (1-x^{heat}_i) + 0.25 \\cdot x^{heat}_i) \\cdot Q^{cap}_i, \\forall i \\in I$，其中$x^{heat}_i \\in \\{0,1\\}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则2.1.2规定非供热机组和不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于25%。该数学表达式用单一标识$x^{heat}_i$将\"非供热机组\"和\"不承担供热任务的供热机组\"合并为同一类（x=0），而规则原文将其明确列为两类机组但赋予相同要求，逻辑上尚可接受；但更关键的问题是：规则原文强调\"基本调峰能力不达标的机组不得参与调频辅助市场\"，即该约束应当是参与市场的前提条件，而非对调频资源可调容量$Q^{peak,min}_i$自身的约束，约束表达的对象应为参与资格而非可调容量下界，数学表达不够准确。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{若} \\ K^{perf,avg}_{i,t,s} \\leq 1, \\text{则} u^{reg}_{i,t,s}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5第(2)步和3.6第(2)步均明确规定\"当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用\"，即退出该时段调频市场出清。该约束与规则完全一致。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{heat}_{i,t} \\geq Q^{heat,min}_{i,t}, \\forall i \\ \\text{为供热机组}, t \\in T$，其中$Q^{heat}_{i,t}$为实际供热出力，$Q^{heat,min}_{i,t}$为最低供热出力要求",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则1.4明确规定\"供热机组不得以参与调频市场交易为由影响居民供热质量\"，该约束以供热出力不低于最低供热出力要求的不等式表达了这一要求，逻辑上与规则一致。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{reg,act,max}_{i,t,s} - Q^{reg,act,min}_{i,t,s}) - (Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}) \\right| \\leq 0.1 \\cdot (Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{penalty}_{i,t,s}=1$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.11明确规定\"实际最大可调节范围与申报的可调节上下限范围偏差超过10%\"为性能不达标情形之一，当日不获得调频收益。该约束以绝对偏差不超过申报可调范围10%的不等式表达，与规则一致。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{若} \\ x^{follow}_{i,t,s}=0, \\text{则} \\ x^{revenue}_{i,t,s}=0 \\ \\text{且} \\ u^{reg}_{i,t',s}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{follow}_{i,t,s} \\in \\{0,1\\}$为调频资源i在t日s时段的合格标识，$x^{revenue}_{i,t,s} \\in \\{0,1\\}$为调频资源i在t日s时段获得调频收益标识，$u^{reg}_{i,t',s} \\in \\{0,1\\}$为调频资源i在t'日s时段的调频市场准入资格标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.10明确规定\"当值调度员发现某调频（ACE）机组不跟踪AGC指令、调频性能指标不合格、不满足调频机组基本调峰能力要求时，实时退出该机组调频状态，取消该机组当日调频收益及相关补偿，并从次日起连续十天将该机组退出该时段调频市场准入\"，该约束完整捕捉了上述三个后果，与规则完全一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{reg,cap}_{i,t,s} \\leq Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}, \\forall i \\in I, t \\in T, s \\in S$，其中$Q^{reg,cap}_{i,t,s}$为可提供的调频容量",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2条规定\"各调频资源的容量按照其现货市场申报的可调范围上、下限确定\"，即调频资源可提供的调频容量由申报可调上下限之差决定，不得超过该范围，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{reg}_{i,t,s} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.1.1条定义调节深度$D^R_{i,j}$为调频资源第j次的调节深度（单位MW），并以累加方式计算总调节深度，物理意义上调节深度不可为负值，数学表达式合理。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "$\\left| Q_{i,t+1} - Q_{i,t} \\right| \\leq R^{up/down}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T$，其中$R^{up/down}_i$为机组上下爬坡速率，$\\Delta t$为调节步长",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则1.3条要求经营主体\"实时、往复调整发电出力\"跟踪AGC指令，3.5条性能指标中包含调节速率指标$K_\\alpha$（实际调节速率与标准速率之比），隐含了爬坡速率约束的存在。但规则文本并未给出爬坡速率上限的具体数值或计算方式，仅通过性能指标间接体现，数学表达式中$R^{up/down}_i$的定义依据在规则文本中无明确对应，约束形式不完全准确。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "$\\left| F_{l,t} \\right| \\leq F^{max}_l, \\forall l \\in L, t \\in T$，其中$F_{l,t}$为线路$l$在$t$时段的潮流，$F^{max}_l$为线路潮流限额",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.7条审核内容明确包含\"是否满足电网安全约束要求\"，3.10条规定\"电网出现断面越限或事故处理时，调度机构根据电网实际情况退出相关调频机组的ACE控制模式\"，\"对于引起断面阻塞频发的关键机组，视阻塞严重程度按照机组灵敏度大小排序退出调频市场\"，表明线路潮流不得超过限额是隐含的安全约束，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{reg,allocate}_{i,m} \\geq 0, \\forall i \\in I$，其中$C^{reg,allocate}_{i,m}$为调频资源$i$月度$m$需分摊的费用",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则4.2.1条规定调频市场费用按比例分摊至发电侧和用户侧，且\"用户侧居民生活、农业生产电量，以及发电侧光伏扶贫项目上网电量暂免承担调频辅助服务费用\"，说明部分主体分摊费用可为0，但不会为负值，非负约束在逻辑上成立。然而，该约束的主体应为分摊费用的经营主体（未参与现货市场的发电企业或用户），而非调频资源本身，将其赋予调频资源$i$的表述与规则中分摊主体的定义不完全对应。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{min}_i \\leq Q_{i,t} \\leq Q^{max}_i, \\forall i \\in I, t \\in T$，其中$Q^{min}_i、Q^{max}_i$为机组技术出力上下限",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2条明确要求\"调频辅助服务供应方必须确保其在提供调频服务时，能够保障自身设备安全\"，3.9条规定SCED需为调频机组保留必要的上调和下调容量，隐含出力须在技术上下限范围内运行，数学表达式正确。"
+                }
+            ]
+        }
+    },
+    "gemini": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{bid,min}_{t,s} \\leq P^{bid,reg}_{i,t,s} \\leq P^{bid,max}_{t,s}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定了各时段的报价范围，并指出系统将对各调频服务供应商的申报价格进行自动审核，确认申报价格是否在限值范围以内。对于申报高于报价上限的或低于下限的发电机组，系统自动识别为无效申报价格。该约束准确表达了这一规则。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{bid,reg}_{i,t,s} = 0.1 \\cdot n_{i,t,s}, n_{i,t,s} \\in \\mathbb{Z}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{Z}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定：“调频服务的申报价格单位为（元/兆瓦），申报价格的最小单位是 0.1 元/兆瓦”。该数学表达式通过整数倍的形式准确限制了申报价格的最小单位。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{若} \\ x^{coal}_{i}=1 \\ \\text{且} \\ x^{valid,bid}_{i,t,s}=0, \\text{则} P^{bid,reg}_{i,t,s}=P^{bid,max}_{t,s}$，其中$x^{coal}_i \\in \\{0,1\\}$为煤电容量电价机组标识，$x^{valid,bid}_{i,t,s} \\in \\{0,1\\}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定：“所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清。”该约束逻辑与文本完全一致。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{peak,min}_{i} \\geq (0.35 \\cdot (1-x^{heat}_i) + 0.25 \\cdot x^{heat}_i) \\cdot Q^{cap}_i, \\forall i \\in I$，其中$x^{heat}_i \\in \\{0,1\\}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定：“非供热机组、不承担供热任务的供热机组的基本调峰能力不低于其装机容量的 35%；承担供热任务的供热机组的基本调峰能力需不低于装机容量的 25%。...基本调峰能力不达标的机组不得参与调频辅助市场。”该数学表达式准确反映了不同类型机组的基本调峰能力下限要求。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{若} \\ K^{perf,avg}_{i,t,s} \\leq 1, \\text{则} u^{reg}_{i,t,s}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节（2）明确规定：“当某调频资源某时段的历史调频性能指标小于等于 1 时，调度机构在该时段不予调用”。该约束准确表达了性能指标不达标时的市场准入限制。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{heat}_{i,t} \\geq Q^{heat,min}_{i,t}, \\forall i \\ \\text{为供热机组}, t \\in T$，其中$Q^{heat}_{i,t}$为实际供热出力，$Q^{heat,min}_{i,t}$为最低供热出力要求",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本1.4节明确规定：“供热机组不得以参与调频市场交易为由影响居民供热质量。”该约束通过设定最低供热出力要求，准确表达了保障供热质量的限制条件。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{reg,act,max}_{i,t,s} - Q^{reg,act,min}_{i,t,s}) - (Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}) \\right| \\leq 0.1 \\cdot (Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{penalty}_{i,t,s}=1$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.11节明确规定：“中标调频机组性能不达标包含两种情况：...二是实际最大可调节范围与申报的可调节上下限范围偏差超过 10%。”且“当日被抽查性能不达标的中标调频机组，当日不获得调频收益。”该约束准确表达了偏差考核标准。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{若} \\ x^{follow}_{i,t,s}=0, \\text{则} \\ x^{revenue}_{i,t,s}=0 \\ \\text{且} \\ u^{reg}_{i,t',s}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{follow}_{i,t,s} \\in \\{0,1\\}$为调频资源i在t日s时段的合格标识（1=正常跟踪AGC指令、调频性能合格且满足基本调峰能力要求，0=存在不跟踪AGC指令、性能不合格或不满足基本调峰能力情况），$x^{revenue}_{i,t,s} \\in \\{0,1\\}$为调频资源i在t日s时段获得调频收益标识（1=可获得收益，0=取消收益），$u^{reg}_{i,t',s} \\in \\{0,1\\}$为调频资源i在t'日s时段的调频市场准入资格标识（1=具备准入资格，0=不具备准入资格）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.10节明确规定：“运行日中，当值调度员发现某调频（ACE）机组不跟踪AGC指令、调频性能指标不合格、不满足调频机组基本调峰能力要求时，实时退出该机组调频状态，取消该机组当日调频收益及相关补偿，并从次日起连续十天将该机组退出该时段调频市场准入”。该约束逻辑与文本完全一致。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{reg,cap}_{i,t,s} \\leq Q^{bid,max}_{i,t} - Q^{bid,min}_{i,t}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定调频资源的容量按照其现货市场申报的可调范围上、下限确定，因此调频容量不能超过上下限之差。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{reg}_{i,t,s} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.1.1中定义了调节深度，作为实际调节的物理量大小，其值在物理意义上必然大于等于0。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "\\left| Q_{i,t+1} - Q_{i,t} \\right| \\leq R^{up/down}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2要求调频服务供应方在提供服务时必须保障自身设备安全并符合技术规范，机组的出力调整速率受其最大爬坡/下坡速率限制是设备安全运行的基本物理约束。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "\\left| F_{l,t} \\right| \\leq F^{max}_l, \\forall l \\in L, t \\in T",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.7要求出清结果审核需满足电网安全约束要求，且规则3.10明确指出电网出现断面越限或阻塞时会采取相应措施，因此调频资源的出力调整必须满足线路潮流限额等电网安全约束。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{reg,allocate}_{i,m} \\geq 0, \\forall i \\in I$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.2.1规定了调频市场费用的分摊方式，按比例分摊的费用金额在数学和实际结算意义上均应大于等于0。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{min}_i \\leq Q_{i,t} \\leq Q^{max}_i, \\forall i \\in I, t \\in T$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2明确要求调频服务供应方必须保障自身设备安全，因此机组的实际出力必须在其技术出力的上下限安全范围内。"
+                }
+            ]
+        }
+    },
+    "seed": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{{bid,min}}_{{t,s}} \\leq P^{{bid,reg}}_{{i,t,s}} \\leq P^{{bid,max}}_{{t,s}}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定各交易时段调频申报价格设有对应上下限，申报价格超出限值范围的视为无效申报，该约束与规则表述一致，数学表达式正确。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{{bid,reg}}_{{i,t,s}} = 0.1 \\cdot n_{{i,t,s}}, n_{{i,t,s}} \\in \\mathbb{{Z}}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{{Z}}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定调频服务申报价格的最小单位是0.1元/兆瓦，该约束与规则表述一致，数学表达式正确。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{coal}}_{{i}}=1 \\ \\text{{且}} \\ x^{{valid,bid}}_{{i,t,s}}=0, \\text{{则}} P^{{bid,reg}}_{{i,t,s}}=P^{{bid,max}}_{{t,s}}$，其中$x^{{coal}}_i \\in \\{{0,1\\}}$为煤电容量电价机组标识，$x^{{valid,bid}}_{{i,t,s}} \\in \\{{0,1\\}}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用市场申报价格上限作为申报信息参与出清，该约束与规则表述一致，逻辑正确。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{peak,min}}_{{i}} \\geq (0.35 \\cdot (1-x^{{heat}}_i) + 0.25 \\cdot x^{{heat}}_i) \\cdot Q^{{cap}}_i, \\forall i \\in I$，其中$x^{{heat}}_i \\in \\{{0,1\\}}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2明确规定申报调频辅助服务的常规火电机组，非供热机组、不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%，基本调峰能力不达标的机组不得参与调频辅助市场，该约束与规则表述一致，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ K^{{perf,avg}}_{{i,t,s}} \\leq 1, \\text{{则}} u^{{reg}}_{{i,t,s}}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5、3.6均明确规定当某调频资源对应时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用，不得参与出清，该约束与规则表述一致，逻辑正确。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{heat}}_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\forall i \\ \\text{{为供热机组}}, t \\in T$，其中$Q^{{heat}}_{{i,t}}$为实际供热出力，$Q^{{heat,min}}_{{i,t}}$为最低供热出力要求",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则1.4明确规定供热机组不得以参与调频市场交易为由影响居民供热质量，约束供热出力不低于最低供热要求符合该规则要求，数学表达式正确。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{{reg,act,max}}_{{i,t,s}} - Q^{{reg,act,min}}_{{i,t,s}}) - (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}) \\right| \\leq 0.1 \\cdot (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{{penalty}}_{{i,t,s}}=1$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.11明确规定中标调频机组实际最大可调节范围与申报的可调节上下限范围偏差超过10%视为性能不达标，该约束与规则表述一致，数学表达式及惩罚逻辑正确。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{follow}}_{{i,t,s}}=0, \\text{{则}} \\ x^{{revenue}}_{{i,t,s}}=0 \\ \\text{{且}} \\ u^{{reg}}_{{i,t',s}}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{{follow}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段的合格标识（1=正常跟踪AGC指令、调频性能合格且满足基本调峰能力要求，0=存在不跟踪AGC指令、性能不合格或不满足基本调峰能力情况），$x^{{revenue}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段获得调频收益标识（1=可获得收益，0=取消收益），$u^{{reg}}_{{i,t',s}} \\in \\{{0,1\\}}$为调频资源i在t'日s时段的调频市场准入资格标识（1=具备准入资格，0=不具备准入资格）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.10明确规定运行日中调频机组存在不跟踪AGC指令、调频性能指标不合格、不满足基本调峰能力要求情况的，实时退出调频状态，取消当日调频收益及相关补偿，并从次日起连续十天退出该时段调频市场准入，该约束与规则表述一致，逻辑正确。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg,cap}}_{{i,t,s}} \\leq Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}, \\forall i \\in I, t \\in T, s \\in S$，其中$Q^{{reg,cap}}_{{i,t,s}}$为可提供的调频容量",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定各调频资源的容量按照其现货市场申报的可调范围上、下限确定，因此可提供的调频容量不得超过可调范围上下限的差值，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg}}_{{i,t,s}} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.1.1定义的调节深度为调频资源实际调节的容量，属于物理量数值必然大于等于0，符合调节深度的计量逻辑，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "$\\left| Q_{{i,t+1}} - Q_{{i,t}} \\right| \\leq R^{{up/down}}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T$，其中$R^{{up/down}}_i$为机组上下爬坡速率，$\\Delta t$为调节步长",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "调频资源跟踪AGC指令调节出力时，必然受自身设备最大爬坡/下坡速率的物理限制，属于机组运行隐含的安全约束，与规则中调频性能指标对调节速率的要求逻辑一致，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "$\\left| F_{{l,t}} \\right| \\leq F^{{max}}_l, \\forall l \\in L, t \\in T$，其中$F_{{l,t}}$为线路$l$在$t$时段的潮流，$F^{{max}}_l$为线路潮流限额",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.7明确调频市场出清审核需检查是否满足电网安全约束要求，3.10也规定出现断面越限时需退出相关调频机组，该约束符合电网安全运行要求，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{{reg,allocate}}_{{i,m}} \\geq 0, \\forall i \\in I$，其中$C^{{reg,allocate}}_{{i,m}}$为调频资源$i$月度$m$需分摊的费用",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.2规定调频市场费用由相关经营主体按比例分摊，分摊金额为经营主体需支付的费用，数值必然大于等于0，符合结算规则，数学表达式正确。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{min}}_i \\leq Q_{{i,t}} \\leq Q^{{max}}_i, \\forall i \\in I, t \\in T$，其中$Q^{{min}}_i、Q^{{max}}_i$为机组技术出力上下限",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2明确要求调频辅助服务供应方提供调频服务时需保障自身设备安全，符合电网安全稳定相关标准，因此出力需在自身技术安全运行范围内，数学表达式正确。"
+                }
+            ]
+        }
+    },
+    "deepseek": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{{bid,min}}_{{t,s}} \\leq P^{{bid,reg}}_{{i,t,s}} \\leq P^{{bid,max}}_{{t,s}}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定了各时段的报价范围（如5-15元/兆瓦、10-15元/兆瓦），并指出系统将对申报价格进行自动审核，确认是否在限值范围以内。该约束的数学表达式正确反映了这一要求。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{{bid,reg}}_{{i,t,s}} = 0.1 \\cdot n_{{i,t,s}}, n_{{i,t,s}} \\in \\mathbb{{Z}}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{{Z}}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确规定“申报价格的最小单位是0.1元/兆瓦”。该约束的数学表达式正确地将申报价格表示为0.1的整数倍，符合规则。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{coal}}_{{i}}=1 \\ \\text{{且}} \\ x^{{valid,bid}}_{{i,t,s}}=0, \\text{{则}} P^{{bid,reg}}_{{i,t,s}}=P^{{bid,max}}_{{t,s}}$，其中$x^{{coal}}_i \\in \\{{0,1\\}}$为煤电容量电价机组标识，$x^{{valid,bid}}_{{i,t,s}} \\in \\{{0,1\\}}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节规定：“所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清。”该约束的数学表达式正确反映了这一规则。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{peak,min}}_{{i}} \\geq (0.35 \\cdot (1-x^{{heat}}_i) + 0.25 \\cdot x^{{heat}}_i) \\cdot Q^{{cap}}_i, \\forall i \\in I$，其中$x^{{heat}}_i \\in \\{{0,1\\}}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定了不同机组的基本调峰能力要求：“非供热机组、不承担供热任务的供热机组的基本调峰能力不低于其装机容量的35%；承担供热任务的供热机组的基本调峰能力需不低于装机容量的25%。”该约束的数学表达式正确地将此要求形式化。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ K^{{perf,avg}}_{{i,t,s}} \\leq 1, \\text{{则}} u^{{reg}}_{{i,t,s}}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.5节（2）和3.6节（2）均规定：“当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用”。该约束的数学表达式正确反映了这一准入限制。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{heat}}_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\forall i \\ \\text{{为供热机组}}, t \\in T$，其中$Q^{{heat}}_{{i,t}}$为实际供热出力，$Q^{{heat,min}}_{{i,t}}$为最低供热出力要求",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本1.4节规定：“供热机组不得以参与调频市场交易为由影响居民供热质量。”该规定是原则性要求，但并未在细则中明确量化为“不得降低供热出力”或给出具体的“最低供热出力要求”的数学表达式。约束中的数学表达式是对该原则性要求的一种具体化假设，但规则文本本身并未提供具体的量化标准，因此该约束不完全符合规则文本的明确描述。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{{reg,act,max}}_{{i,t,s}} - Q^{{reg,act,min}}_{{i,t,s}}) - (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}) \\right| \\leq 0.1 \\cdot (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{{penalty}}_{{i,t,s}}=1$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.11节规定：“中标调频机组性能不达标包含两种情况：...二是实际最大可调节范围与申报的可调节上下限范围偏差超过10%。”该约束的数学表达式正确地将“偏差超过10%”量化为绝对值不等式，并关联了惩罚标识，符合规则描述。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{follow}}_{{i,t,s}}=0, \\text{{则}} \\ x^{{revenue}}_{{i,t,s}}=0 \\ \\text{{且}} \\ u^{{reg}}_{{i,t',s}}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{{follow}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段的合格标识（1=正常跟踪AGC指令、调频性能合格且满足基本调峰能力要求，0=存在不跟踪AGC指令、性能不合格或不满足基本调峰能力情况），$x^{{revenue}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段获得调频收益标识（1=可获得收益，0=取消收益），$u^{{reg}}_{{i,t',s}} \\in \\{{0,1\\}}$为调频资源i在t'日s时段的调频市场准入资格标识（1=具备准入资格，0=不具备准入资格）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.10节明确规定：“运行日中，当值调度员发现某调频（ACE）机组不跟踪AGC指令、调频性能指标不合格、不满足调频机组基本调峰能力要求时，实时退出该机组调频状态，取消该机组当日调频收益及相关补偿，并从次日起连续十天将该机组退出该时段调频市场准入”。该约束的数学表达式正确地将这一惩罚机制形式化。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg,cap}}_{{i,t,s}} \\leq Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}, \\forall i \\in I, t \\in T, s \\in S$，其中$Q^{{reg,cap}}_{{i,t,s}}$为可提供的调频容量",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本3.2节规定‘各调频资源的容量按照其现货市场申报的可调范围上、下限确定’，但未明确说明调频容量必须等于或小于该差值。规则更关注的是基于申报范围确定容量，而非一个严格的数学不等式约束。此外，规则3.9节提到调频机组需在日前现货市场SCED中‘保留必要的上调容量和下调容量’，这暗示了调频容量是预留的容量范围，而非一个简单的差值上限。因此，该约束不完全符合规则文本的明确或隐含描述。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg}}_{{i,t,s}} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本1.3节定义调频服务为‘实时、往复调整发电出力的辅助服务’，这意味着调节深度（即出力调整量）可以是正值（上调）或负值（下调）。规则4.1.1节在计算调频收益时，调节深度$D^R$是绝对值求和，表明调节深度本身可正可负。因此，约束调节深度$Q^{reg}_{i,t,s} \\geq 0$与规则中‘往复调整’的描述不完全符合，它只允许单向（上调）调节。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "$\\left| Q_{{i,t+1}} - Q_{{i,t}} \\right| \\leq R^{{up/down}}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T$，其中$R^{{up/down}}_i$为机组上下爬坡速率，$\\Delta t$为调节步长",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节要求调频辅助服务供应方‘需符合调频辅助服务相关技术标准，满足...调节性能...等方面的要求’。调节性能指标（$K_{\\text{速度}}$）的计算（规则3.5(2)）隐含了对调节速率的要求，即实际调节速率需达到一定标准。虽然规则未显式给出爬坡速率不等式，但‘调节性能’和‘技术标准’的要求隐含了机组出力变化需受其物理爬坡能力限制，这是保障调频服务质量和电网安全所必需的物理约束。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "$\\left| F_{{l,t}} \\right| \\leq F^{{max}}_l, \\forall l \\in L, t \\in T$，其中$F_{{l,t}}$为线路$l$在$t$时段的潮流，$F^{{max}}_l$为线路潮流限额",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.7节结果审核中明确要求审核‘是否满足电网安全约束要求’。规则3.9节提到调频市场出清后，日前现货市场SCED会考虑为调频机组保留容量，这通常是在安全约束下进行的。规则3.10节进一步规定，当‘电网出现断面越限或事故处理时’，调度机构有权退出相关调频机组。这些条款共同隐含了调频资源的出力调整必须满足电网安全运行约束，包括线路潮流限制。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{{reg,allocate}}_{{i,m}} \\geq 0, \\forall i \\in I$，其中$C^{{reg,allocate}}_{{i,m}}$为调频资源$i$月度$m$需分摊的费用",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则文本4.2节‘结算分摊’描述了调频市场费用的分摊机制。对于调频服务供应商（如火电、独立储能），规则2.3.3(1)和2.3.4(2)规定其有义务‘支付（分摊）辅助服务市场费用’。这意味着作为供应方，他们通常是费用的分摊者（支付方），因此分摊费用$C^{reg,allocate}_{i,m}$应为非负值（即$\\geq 0$）。然而，规则4.2.1也指出，费用由外送电量和省内发电侧、用户侧按比例分摊。对于未参与电能量市场的发电侧主体，他们是分摊方（支付费用），费用非负。但对于参与调频市场并中标的供应商，他们获得的是调频收益（正收益），而非分摊费用。该约束描述为‘调频资源需分摊的...费用金额大于等于0’，对于所有调频资源$i$强制$\\geq 0$，可能未区分收益方和分摊方，或者未考虑某些资源可能因特殊政策（如规则4.2.1提到的光伏扶贫项目）而免于分摊。因此，该约束不完全符合规则中关于费用流向的完整描述。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{min}}_i \\leq Q_{{i,t}} \\leq Q^{{max}}_i, \\forall i \\in I, t \\in T$，其中$Q^{{min}}_i、Q^{{max}}_i$为机组技术出力上下限",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定‘调频辅助服务供应方必须确保其在提供调频服务时，能够保障自身设备安全’。此外，规则2.1.2节对供热机组和非供热机组的基本调峰能力提出了具体百分比要求（如不低于装机容量的35%或25%），这隐含了机组出力需在其技术可行范围内运行。规则3.2节也提到‘各调频资源的容量按照其现货市场申报的可调范围上、下限确定’，这个申报范围应基于机组的安全运行范围。因此，机组出力需在其安全/技术上下限内，是一个隐含的设备安全约束。"
+                }
+            ]
+        }
+    },
+    "qwen": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{{bid,min}}_{{t,s}} \\leq P^{{bid,reg}}_{{i,t,s}} \\leq P^{{bid,max}}_{{t,s}}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2节明确规定了各时段的申报价格范围，并指出系统会自动审核申报价格是否在限值范围内，对于申报高于报价上限或低于下限的发电机组，系统自动识别为无效申报价格。数学表达式准确反映了该价格上下限约束。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{{bid,reg}}_{{i,t,s}} = 0.1 \\cdot n_{{i,t,s}}, n_{{i,t,s}} \\in \\mathbb{{Z}}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{{Z}}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2节明确指出“申报价格的最小单位是0.1元/兆瓦”。数学表达式通过引入整数变量n准确刻画了报价必须为0.1整数倍的离散化要求，与规则描述完全一致。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{coal}}_{{i}}=1 \\ \\text{{且}} \\ x^{{valid,bid}}_{{i,t,s}}=0, \\text{{则}} P^{{bid,reg}}_{{i,t,s}}=P^{{bid,max}}_{{t,s}}$，其中$x^{{coal}}_i \\in \\{{0,1\\}}$为煤电容量电价机组标识，$x^{{valid,bid}}_{{i,t,s}} \\in \\{{0,1\\}}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2节明确规定“所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清”。数学表达式中的条件逻辑与缺省值设定完全符合该规则描述。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{peak,min}}_{{i}} \\geq (0.35 \\cdot (1-x^{{heat}}_i) + 0.25 \\cdot x^{{heat}}_i) \\cdot Q^{{cap}}_i, \\forall i \\in I$，其中$x^{{heat}}_i \\in \\{{0,1\\}}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2节详细规定了不同类型机组的基本调峰能力门槛（非供热/不承担供热任务机组≥35%，承担供热任务机组≥25%），且明确“基本调峰能力不达标的机组不得参与调频辅助市场”。数学表达式通过0-1变量区分机组类型并设定相应的容量比例下限，准确反映了该市场准入约束。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ K^{{perf,avg}}_{{i,t,s}} \\leq 1, \\text{{则}} u^{{reg}}_{{i,t,s}}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5节第(2)款及3.10节均明确指出，“当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用”。数学表达式正确地将性能指标阈值与中标/调用状态变量关联，符合规则中的出清限制条件。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{heat}}_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\forall i \\ \\text{{为供热机组}}, t \\in T$，其中$Q^{{heat}}_{{i,t}}$为实际供热出力，$Q^{{heat,min}}_{{i,t}}$为最低供热出力要求",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则1.4节明确规定“供热机组不得以参与调频市场交易为由影响居民供热质量”。数学表达式通过设定实际供热出力不低于最低供热出力要求，合理量化了保障供热质量的物理约束，符合规则的安全与民生保障要求。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{{reg,act,max}}_{{i,t,s}} - Q^{{reg,act,min}}_{{i,t,s}}) - (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}) \\right| \\leq 0.1 \\cdot (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{{penalty}}_{{i,t,s}}=1$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.11节明确将“实际最大可调节范围与申报的可调节上下限范围偏差超过10%”列为性能不达标情形之一，并规定“当日被抽查性能不达标的中标调频机组，当日不获得调频收益”。数学表达式准确刻画了调节范围偏差的百分比约束及违约惩罚逻辑，与规则完全一致。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{follow}}_{{i,t,s}}=0, \\text{{则}} \\ x^{{revenue}}_{{i,t,s}}=0 \\ \\text{{且}} \\ u^{{reg}}_{{i,t',s}}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{{follow}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段的合格标识（1=正常跟踪AGC指令、调频性能合格且满足基本调峰能力要求，0=存在不跟踪AGC指令、性能不合格或不满足基本调峰能力情况），$x^{{revenue}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段获得调频收益标识（1=可获得收益，0=取消收益），$u^{{reg}}_{{i,t',s}} \\in \\{{0,1\\}}$为调频资源i在t'日s时段的调频市场准入资格标识（1=具备准入资格，0=不具备准入资格）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.10节详细规定了机组不跟踪AGC指令、性能不合格或不满足基本调峰能力时的处罚措施，包括“实时退出该机组调频状态，取消该机组当日调频收益及相关补偿，并从次日起连续十天将该机组退出该时段调频市场准入”。数学表达式完整且准确地映射了该实时退出、收益取消及多日市场禁入的逻辑约束。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg,cap}}_{{i,t,s}} \\leq Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}, \\forall i \\in I, t \\in T, s \\in S$，其中$Q^{{reg,cap}}_{{i,t,s}}$为可提供的调频容量",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.2节明确指出“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”，因此调频资源可提供的调频容量受限于其申报的可调范围上下限之差，该约束符合规则要求。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg}}_{{i,t,s}} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本4.1.1节中调节深度为实际调节量的累计值，物理意义上调节深度为非负值；且调频服务为跟踪AGC指令的往复调整，实际提供的调节量不可能为负，该约束符合物理实际与规则隐含要求。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "$\\left| Q_{{i,t+1}} - Q_{{i,t}} \\right| \\leq R^{{up/down}}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T$，其中$R^{{up/down}}_i$为机组上下爬坡速率，$\\Delta t$为调节步长",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节及3.5节要求调频资源需满足调节性能等技术标准，其中调节速率是AGC性能考核的核心指标之一。机组响应AGC指令的出力变化速率必然受限于其物理爬坡能力，该约束符合规则中对调频资源技术性能与安全运行的隐含要求。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "$\\left| F_{{l,t}} \\right| \\leq F^{{max}}_l, \\forall l \\in L, t \\in T$，其中$F_{{l,t}}$为线路$l$在$t$时段的潮流，$F^{{max}}_l$为线路潮流限额",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本3.7节明确将“是否满足电网安全约束要求”列为出清结果审核内容，3.10节进一步规定当电网出现断面越限或阻塞时需退出相关调频机组以缓解阻塞。因此出清与运行必须满足电网安全约束，该约束完全符合规则文本。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{{reg,allocate}}_{{i,m}} \\geq 0, \\forall i \\in I$，其中$C^{{reg,allocate}}_{{i,m}}$为调频资源$i$月度$m$需分摊的费用",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本4.2.1节规定调频市场费用按上网电量或用电量比例进行分摊，分摊基数与总费用均为非负值，因此各经营主体分摊的费用金额必然非负，该约束符合规则中的分摊机制与财务逻辑。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{min}}_i \\leq Q_{{i,t}} \\leq Q^{{max}}_i, \\forall i \\in I, t \\in T$，其中$Q^{{min}}_i、Q^{{max}}_i$为机组技术出力上下限",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则文本2.1.2节明确规定“调频辅助服务供应方必须确保其在提供调频服务时，能够保障自身设备安全”，且机组出力必然受限于其技术出力上下限，该约束准确反映了规则中对设备安全运行的隐含要求。"
+                }
+            ]
+        }
+    },
+    "kimi": {
+        "explicit_constraints": {
+            "explicit_constraints": [
+                {
+                    "description": "调频申报价格需在对应时段的申报价格范围内，不得低于时段下限，不得高于时段上限",
+                    "type": "不等式",
+                    "math_expression": "$P^{{bid,min}}_{{t,s}} \\leq P^{{bid,reg}}_{{i,t,s}} \\leq P^{{bid,max}}_{{t,s}}, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确给出了五个交易时段的调频申报价格上下限（凌晨/早高峰/后夜降负荷时段5-15元/兆瓦，中午低谷/晚高峰时段10-15元/兆瓦），并规定系统对各供应商申报价格进行自动审核，确认是否在限值范围以内，数学表达式正确反映了分时段申报价格区间约束。"
+                },
+                {
+                    "description": "调频申报价格的最小单位为0.1元/兆瓦，需为0.1的整数倍",
+                    "type": "等式",
+                    "math_expression": "$P^{{bid,reg}}_{{i,t,s}} = 0.1 \\cdot n_{{i,t,s}}, n_{{i,t,s}} \\in \\mathbb{{Z}}, \\forall i \\in I, t \\in T, s \\in S$，$\\mathbb{{Z}}$为整数集",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2明确规定调频服务申报价格的最小单位是0.1元/兆瓦，数学表达式通过引入整数变量将其建模为0.1的整数倍，准确体现了规则对价格最小单位的约束要求。"
+                },
+                {
+                    "description": "列入煤电容量电价适用名单的机组必须申报各交易时段调频价格，迟报、漏报、无效申报或不报者默认采用申报价格上限作为申报价格",
+                    "type": "等式",
+                    "math_expression": "$\\text{{若}} \\ x^{{coal}}_{{i}}=1 \\ \\text{{且}} \\ x^{{valid,bid}}_{{i,t,s}}=0, \\text{{则}} P^{{bid,reg}}_{{i,t,s}}=P^{{bid,max}}_{{t,s}}$，其中$x^{{coal}}_i \\in \\{{0,1\\}}$为煤电容量电价机组标识，$x^{{valid,bid}}_{{i,t,s}} \\in \\{{0,1\\}}$为有效申报标识",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2规定所有列入煤电容量电价适用名单的机组必须进行辅助服务市场交易申报，迟报、漏报、无效申报或不报者均默认采用缺省值（市场申报价格上限）作为申报信息参与市场出清，数学表达式正确刻画了该类机组在申报不完整/无效时的默认价格处理逻辑。"
+                },
+                {
+                    "description": "调频资源基本调峰能力需达标方可参与市场，非供热/不承担供热任务的供热机组不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{peak,min}}_{{i}} \\geq (0.35 \\cdot (1-x^{{heat}}_i) + 0.25 \\cdot x^{{heat}}_i) \\cdot Q^{{cap}}_i, \\forall i \\in I$，其中$x^{{heat}}_i \\in \\{{0,1\\}}$为供热机组标识（1=承担供热任务，0=非供热）",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2明确规定非供热机组和不承担供热任务的供热机组基本调峰能力不低于装机容量的35%，承担供热任务的供热机组不低于装机容量的25%，且基本调峰能力不达标者不得参与调频辅助市场。数学表达式准确区分了两类机组的调峰能力下限约束。"
+                },
+                {
+                    "description": "调频资源对应时段的历史调频性能指标小于等于1时，不得参与该时段调频市场出清",
+                    "type": "不等式",
+                    "math_expression": "$\\text{{若}} \\ K^{{perf,avg}}_{{i,t,s}} \\leq 1, \\text{{则}} u^{{reg}}_{{i,t,s}}=0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.5和3.6均规定当某调频资源某时段的历史调频性能指标小于等于1时，调度机构在该时段不予调用，待性能测试试验符合标准后方可再次进入调频市场。数学表达式正确反映了历史性能不达标时该时段的出清禁止逻辑。"
+                },
+                {
+                    "description": "供热机组参与调频服务时不得影响居民供热质量，不得降低供热出力",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{heat}}_{{i,t}} \\geq Q^{{heat,min}}_{{i,t}}, \\forall i \\ \\text{{为供热机组}}, t \\in T$，其中$Q^{{heat}}_{{i,t}}$为实际供热出力，$Q^{{heat,min}}_{{i,t}}$为最低供热出力要求",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则1.4明确禁止供热机组以参与调频市场交易为由影响居民供热质量。数学表达式通过保证供热机组实际供热出力不低于最低供热出力要求，确保供热质量不受调频服务影响，与规则要求一致。"
+                },
+                {
+                    "description": "中标调频资源实际最大可调节范围与申报可调上下限的偏差不得超过10%，否则视为性能不达标，取消对应时段调频收益",
+                    "type": "不等式",
+                    "math_expression": "$\\left| (Q^{{reg,act,max}}_{{i,t,s}} - Q^{{reg,act,min}}_{{i,t,s}}) - (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}) \\right| \\leq 0.1 \\cdot (Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}), \\forall i \\in I, t \\in T, s \\in S$，违反时$x^{{penalty}}_{{i,t,s}}=1$",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则3.11规定中标调频机组被抽查发现实际最大可调节范围与申报的可调节上下限范围偏差超过10%的，属于性能不达标，当日不获得调频收益。该约束描述中的“取消对应时段调频收益”与原文“当日不获得调频收益”不符，原文针对的是当日全部调频收益，而非单个交易时段。"
+                },
+                {
+                    "description": "运行日中，若调频资源i在t日s时段存在不跟踪AGC指令、调频性能指标不合格或不满足基本调峰能力要求的情况，将实时退出该调频资源的调频状态，取消其t日s时段的全部调频收益及相关补偿，并从次日起连续10天退出s时段的调频市场准入",
+                    "type": "不等式",
+                    "math_expression": "$\\text{若} \\ x^{{follow}}_{{i,t,s}}=0, \\text{则} \\ x^{{revenue}}_{{i,t,s}}=0 \\ \\text{且} \\ u^{{reg}}_{{i,t',s}}=0, \\forall t' \\in [t+1, t+10]$，其中$x^{{follow}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段的合格标识（1=正常跟踪AGC指令、调频性能合格且满足基本调峰能力要求，0=存在不跟踪AGC指令、性能不合格或不满足基本调峰能力情况），$x^{{revenue}}_{{i,t,s}} \\in \\{{0,1\\}}$为调频资源i在t日s时段获得调频收益标识（1=可获得收益，0=取消收益），$u^{{reg}}_{{i,t',s}} \\in \\{{0,1\\}}$为调频资源i在t'日s时段的调频市场准入资格标识（1=具备准入资格，0=不具备准入资格）",
+                    "evaluation_label": "不完全符合",
+                    "evaluation_reason": "规则3.10规定，出现上述情况时，取消的是该机组“当日调频收益”，而非仅“t日s时段”收益；市场准入退出为从次日起连续十天退出“该时段”调频市场准入，表达式中$u^{reg}_{i,t',s}=0$仅针对s时段是正确的，但收益取消的范围应覆盖当日所有交易时段，而非仅单个时段s。"
+                }
+            ],
+            "implicit_constraints": []
+        },
+        "implicit_constraints": {
+            "explicit_constraints": [],
+            "implicit_constraints": [
+                {
+                    "description": "调频资源可提供的调频容量不得超过其可调范围上下限的差值",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg,cap}}_{{i,t,s}} \\leq Q^{{bid,max}}_{{i,t}} - Q^{{bid,min}}_{{i,t}}, \\forall i \\in I, t \\in T, s \\in S$，其中$Q^{{reg,cap}}_{{i,t,s}}$为可提供的调频容量",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.2节明确“各调频资源的容量按照其现货市场申报的可调范围上、下限确定”，隐含了调频资源的可申报或可提供的调频容量在数值上受限于其现货申报的可调范围上下限之差。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的实际调节深度大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{reg}}_{{i,t,s}} \\geq 0, \\forall i \\in I, t \\in T, s \\in S$",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.1.1节将调节深度作为调频收益计算的基础物理量，其表征的是调频资源实际调节过程的幅度大小，具有非负的物理意义，属于调频计量与结算中隐含的数学约束。"
+                },
+                {
+                    "description": "调频资源响应AGC指令的出力调整速率不得超过其最大爬坡/下坡速率限制",
+                    "type": "不等式",
+                    "math_expression": "$\\left| Q_{{i,t+1}} - Q_{{i,t}} \\right| \\leq R^{{up/down}}_i \\cdot \\Delta t, \\forall i \\in I, t \\in T$，其中$R^{{up/down}}_i$为机组上下爬坡速率，$\\Delta t$为调节步长",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2节要求调频辅助服务供应方“符合调频辅助服务相关技术标准”并“保障自身设备安全”，机组在实际运行中跟踪AGC指令时必然受自身物理爬坡/下坡能力的限制，属于技术层面的隐含约束。"
+                },
+                {
+                    "description": "调频资源的出力调整不得导致电网断面越限、阻塞等影响电网安全稳定运行的问题",
+                    "type": "不等式",
+                    "math_expression": "$\\left| F_{{l,t}} \\right| \\leq F^{{max}}_l, \\forall l \\in L, t \\in T$，其中$F_{{l,t}}$为线路$l$在$t$时段的潮流，$F^{{max}}_l$为线路潮流限额",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则3.7节明确出清结果审核内容包括“是否满足电网安全约束要求”，3.10节进一步规定出现“断面越限”或“断面阻塞”时应退出相关调频机组，隐含了调频资源的出力调整必须满足电网安全约束及断面潮流限额。"
+                },
+                {
+                    "description": "调频资源需分摊的调频市场费用金额大于等于0",
+                    "type": "不等式",
+                    "math_expression": "$C^{{reg,allocate}}_{{i,m}} \\geq 0, \\forall i \\in I$，其中$C^{{reg,allocate}}_{{i,m}}$为调频资源$i$月度$m$需分摊的费用",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则4.2.1节建立了调频市场费用分摊机制，分摊费用是经营主体基于用电量或上网电量应承担的支付义务，其金额在经济意义上具有非负性，符合结算逻辑。"
+                },
+                {
+                    "description": "调频资源提供调频服务时需满足自身设备安全运行要求，出力不得超出自身安全运行范围",
+                    "type": "不等式",
+                    "math_expression": "$Q^{{min}}_i \\leq Q_{{i,t}} \\leq Q^{{max}}_i, \\forall i \\in I, t \\in T$，其中$Q^{{min}}_i、Q^{{max}}_i$为机组技术出力上下限",
+                    "evaluation_label": "符合",
+                    "evaluation_reason": "规则2.1.2节明确要求调频辅助服务供应方“确保其在提供调频服务时，能够保障自身设备安全”，隐含了机组在任何时刻的实际出力必须处于其自身安全运行所允许的技术出力边界之内。"
+                }
+            ]
+        }
+    }
+}

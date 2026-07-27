@@ -1,0 +1,39 @@
+{
+    "optimization_objective": [
+        {
+            "description": "套利收益损失（在该特定日期d与时间点t的旬度中长期市场LT相对于对应时点现货日前用户侧统一结算点加权均价的价差，在不利方向上对成交电量产生的收益损失部分）",
+            "type": "depends",
+            "calculation_method": "以当旬LT出清价格P_LT(d,t)与当旬对应时点现货日前市场用户侧统一结算点加权均价P_SPOT(d,t)之差为基础：若申报为买入且P_LT(d,t)>P_SPOT(d,t)，则套利收益损失= [P_LT(d,t)-P_SPOT(d,t)] × 当时段LT成交买入电量；若申报为卖出且P_SPOT(d,t)>P_LT(d,t)，则套利收益损失= [P_SPOT(d,t)-P_LT(d,t)] × 当时段LT成交卖出电量；反向价差不产生损失（视为0）。本项仅计入损失（不计入正向套利收益），用于与考核回收成本一并最小化。",
+            "math_expression": "J_arb = sum_{t in T} ArbLoss(d,t), where ArbLoss(d,t) >= (P_LT(d,t) - P_SPOT(d,t)) * Q_LT_cleared_buy(d,t), ArbLoss(d,t) >= (P_SPOT(d,t) - P_LT(d,t)) * Q_LT_cleared_sell(d,t), ArbLoss(d,t) >= 0.",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "旬度集中竞价缺额回收成本",
+            "type": "cost",
+            "calculation_method": "根据竞赛规则重述：本次竞赛中，旬以上中长期交易电量由系统设定为60%，因此，旬度交易各时点申报电量低于该时点实际用电量的30%将被考核。缺额部分电量按1.5倍差价（中长期价格-现货价格）回收且差价为负时不回收。采用竞赛口径，中长期价格取当旬LT出清价格，现货价格取当旬对应时点的现货日前市场用户侧统一结算点加权均价。即成本= max{0, 0.30·L(d,t) - Q_LT_declared_buy(d,t)} × max{0, 1.5·[P_LT(d,t)-P_SPOT(d,t)]}。",
+            "math_expression": "J_def = sum_{t in T} Pen_def(d,t), with Pen_def(d,t) = k_def * max(0, P_LT(d,t) - P_SPOT(d,t)) * Delta_def(d,t), Delta_def(d,t) = max(0, r_def * L(d,t) - Q_LT_declared_buy(d,t)).",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "旬度集中竞价超额回收成本",
+            "type": "cost",
+            "calculation_method": "根据竞赛规则重述：本次竞赛中，旬以上中长期交易电量设定为60%且为火电，因此，旬度交易各时点申报电量超过当旬该时点实际用电量的108%将被考核。超额部分电量按1.2倍差价（现货价格-中长期价格）回收且差价为负时不回收。采用竞赛口径，中长期价格取当旬LT出清价格，现货价格取当旬对应时点的现货日前市场用户侧统一结算点加权均价。即成本= max{0, Q_LT_declared_buy(d,t) - 1.08·L(d,t)} × max{0, 1.2·[P_SPOT(d,t)-P_LT(d,t)]}。",
+            "math_expression": "J_ovr = sum_{t in T} Pen_ovr(d,t), with Pen_ovr(d,t) = k_ovr * max(0, P_SPOT(d,t) - P_LT(d,t)) * Delta_ovr(d,t), Delta_ovr(d,t) = max(0, Q_LT_declared_buy(d,t) - r_ovr * L(d,t)).",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "中长期曲线偏差回收成本（低于80%区间）",
+            "type": "cost",
+            "calculation_method": "根据竞赛规则重述：每天各时点中长期净合约电量若小于实际用电量的80%，则按1.1倍中长期与现货差价回收，差价为负时不回收。竞赛口径：中长期价格取当旬LT出清价，现货价格取对应时点现货日前用户侧统一结算点加权均价；净合约电量为“旬度及旬度以上合约电量”，其中旬以上固定为0.60·L(d,t)，旬度部分取实际在LT成交的买入减成交的卖出。成本= max{0, 0.80·L(d,t) - [0.60·L(d,t) + Q_LT_cleared_buy(d,t) - Q_LT_cleared_sell(d,t)]} × max{0, 1.1·[P_LT(d,t)-P_SPOT(d,t)]}。",
+            "math_expression": "J_dev_low = sum_{t in T} Pen_dev_low(d,t), with Pen_dev_low(d,t) = k_low * max(0, P_LT(d,t) - P_SPOT(d,t)) * Delta_low(d,t), Delta_low(d,t) = max(0, r_low * L(d,t) - Q_NET(d,t)).",
+            "evaluation_label": "符合"
+        },
+        {
+            "description": "中长期曲线偏差回收成本（高于115%区间）",
+            "type": "cost",
+            "calculation_method": "根据竞赛规则重述：每天各时点中长期净合约电量若大于实际用电量的115%，则按0.9倍现货与中长期差价回收，差价为负时不回收。竞赛口径同上。成本= max{0, [0.60·L(d,t) + Q_LT_cleared_buy(d,t) - Q_LT_cleared_sell(d,t)] - 1.15·L(d,t)} × max{0, 0.9·[P_SPOT(d,t)-P_LT(d,t)]}。",
+            "math_expression": "J_dev_high = sum_{t in T} Pen_dev_high(d,t), with Pen_dev_high(d,t) = k_high * max(0, P_SPOT(d,t) - P_LT(d,t)) * Delta_high(d,t), Delta_high(d,t) = max(0, Q_NET(d,t) - r_high * L(d,t)).",
+            "evaluation_label": "符合"
+        }
+    ]
+}

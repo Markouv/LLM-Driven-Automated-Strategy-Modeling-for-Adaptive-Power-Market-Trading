@@ -1,0 +1,802 @@
+{
+    "grok": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) and 3.9.2 require AEMO to publish the spot price (regional reference price) calculated for each trading interval. Revenue for a generator is the product of this spot price and its dispatched energy quantity, consistent with standard market settlement under the Rules."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) and 3.9.2A require AEMO to publish the ancillary service price for each market ancillary service. Revenue is the product of this price and the enabled quantity, consistent with market ancillary service settlement under the Rules."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.2(d1) and 3.14.2(e) explicitly require AEMO to set the spot price to the administered price cap ($600/MWh) or administered floor price during an administered price period, with interconnector adjustments. Revenue is then calculated using this adjusted price multiplied by dispatched quantity."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5(b) requires AEMO to set spot prices according to the market suspension pricing schedule when it is not practicable to operate central dispatch under rules 3.8 and 3.9. Revenue is the product of these prices and dispatched quantities."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the exact compensation formula C = CO - RD (with C set to zero if negative), including the definitions of BVG, BVAS, BVDR, BC, and the use of benchmark costs from the ISP database, matching the rule text precisely."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) and (d) explicitly allow a claimant to seek additional compensation for direct costs exceeding the sum of 3.14.5A compensation, RD, and other compensation received. The 15-business-day submission requirement and referral of large claims to an independent expert are directly from the rule text."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b), (c) and (d) define eligibility, the objective, and the requirement that compensation be based on direct costs plus opportunity costs when total costs exceed spot market revenue during a price limit event. The 5-business-day claim window and use of AEMC compensation guidelines match the rule text."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The variable cost definition using FC, E and VOC is identical to the benchmark cost (BC) formulation in clause 3.14.5A(e) used for compensation calculations. This is a standard representation of a generator's variable operating costs in the NEM."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d) and (d1) explicitly list these exact categories of direct costs (fuel, incremental maintenance, incremental manning, and other direct costs) that may be claimed for market suspension compensation."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) and 3.14.5A(h)(3) explicitly allow AEMO to recover administrative fees (including independent expert costs) from a claimant, determined per the market suspension compensation methodology."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) explicitly states that the AEMC may recover from a claimant any costs incurred in carrying out its functions under clause 3.14.6, and may require payment of all or a proportion of those costs."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.1(a), 3.13.3(l)(11), and 3.13.5A(c) explicitly authorise AEMO to charge fees reflecting the cost of providing the described information or reports."
+            }
+        ]
+    },
+    "gemini": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text describes the spot market and regional reference prices (e.g., 3.13.4(m), 3.13.4(o)). The calculation of revenue as spot price multiplied by dispatched generation quantity is consistent with standard market operation principles implied in the rules."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text mentions ancillary service prices calculated for each market ancillary service for each regional reference node (3.13.4(m)). The revenue calculation is consistent with this."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) sets the administered price cap at $600/MWh, and 3.14.1(b) sets the floor price at -$600/MWh. Clause 3.14.2(d1) specifies that AEMO must set the spot price to the cap or floor if it exceeds or falls below them during an administered price period. The calculation method and expression accurately reflect this."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5(b) states that if it is not practicable to operate central dispatch, AEMO must set spot prices at the prices applicable in the current market suspension pricing schedule. The revenue calculation aligns with this rule."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression exactly match the formulas and definitions provided in clause 3.14.5A(d), (e), (f), and (f1)."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The description and calculation method accurately reflect the provisions of clause 3.14.5B(a) regarding claims for additional compensation."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and conditions match the eligibility criteria and compensation basis outlined in clause 3.14.6(b), (d), and (i)."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The components of variable generation costs (FC, E, VOC) align with the benchmark cost definitions provided in clause 3.14.5A(e)."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The definition of direct costs exactly matches the provisions in clause 3.14.5B(d) and (d1)."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) explicitly states that AEMO may recover an administrative fee from a claimant, determined in accordance with the market suspension compensation methodology."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) states that the AEMC may recover costs incurred in carrying out its functions in respect of a claim, and may require payment prior to consideration."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly allows AEMO to charge fees for providing information under clauses 3.13.1(a), 3.13.3(11), and 3.13.5A(c)."
+            }
+        ]
+    },
+    "gpt": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text in clauses 3.13.4(m), (n) and (o) concerns publication of spot prices and regional reference prices, not a participant profit objective. The general settlement intuition of price times quantity is reasonable, but the expression uses P^{sys} described as spot price at the regional reference node while the calculation method refers to regional reference price. The rule text distinguishes spot price and regional reference price, and does not specify this exact objective expression."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.13.4(m) states that AEMO publishes ancillary service prices for each market ancillary service for each regional reference node, so the revenue component is directionally aligned. However, the cited rule text does not specify participant revenue calculation as ancillary service price multiplied by enabled quantity, nor does it define the exact settlement quantity here. Therefore the expression is not fully supported by the provided rule text."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clauses 3.14.1(a)-(b) and 3.14.2(d1) do state an administered price cap of $600/MWh, an administered floor price of -$600/MWh, and that during an administered price period spot price is set to the cap or floor if the uncapped price exceeds those bounds. That part is consistent. However, clause 3.14.2(e) further requires interconnector-related adjustments to other regional reference nodes using average loss factors, which are omitted from the expression, so the mathematical expression is incomplete relative to the rule text."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "Clause 3.14.5(b) provides that if it is not practicable to operate central dispatch and determine prices in accordance with rules 3.8 and 3.9, AEMO must set prices using the market suspension pricing schedule. Clause 3.14.5(a) says otherwise dispatch and prices continue under rules 3.8 and 3.9. The item assumes all suspension-period revenue is based on the pricing schedule, which is broader than the rule. It also omits administered price cap/floor application under clause 3.14.5(c)(1) and inter-regional adjustments under clause 3.14.5(f)."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This matches clause 3.14.5A(d), which defines C = CO - RD and deems negative C to be zero, together with the CO decomposition into SOG×BVG, MWE×BVAS and MWDR×BVDR. The benchmark formulas stated for BVG in clause 3.14.5A(e), BVAS in clause 3.14.5A(f), BVDR in clause 3.14.5A(f1), and BC = FC×E + VOC are correctly reflected."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) states that claimants may claim the amount by which direct costs exceed the sum of compensation under clause 3.14.5A, RE/RD from clause 3.14.5A(d), and other compensation received or entitled to receive. Clauses 3.14.5B(d) and (d1) define the direct-cost categories listed. The 15 business day submission period and possible independent expert referral for claims of at least $50,000 are also correctly drawn from clauses 3.14.5B(a) and (f)(1)."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This is consistent with clause 3.14.6(b), which sets eligibility where total costs exceed total revenue during the eligibility period, clause 3.14.6(d), which states compensation is based on direct costs and opportunity costs, and clause 3.14.6(i), which requires claims within 5 business days of AEMO's notification that an administered price period has ended. Because the rule delegates detailed calculation to compensation guidelines, the use of a generic function f(DC, OC) is appropriate."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The rule text introduces BC = (FC × E) + VOC in clause 3.14.5A(e) only for the purpose of calculating benchmark values for market suspension compensation, not as a general market participant objective cost formula. Using this as a generic variable generation cost in the optimization objective goes beyond the provided rule text."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "This matches clauses 3.14.5B(d) and 3.14.5B(d1), which define direct costs for generating units, bidirectional units, and wholesale demand response units as fuel, incremental maintenance, incremental manning, and other direct costs reasonably incurred to enable supply during the market suspension pricing schedule period."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) expressly allows AEMO to recover administrative fees from a Market Suspension Compensation Claimant, including fees for services rendered by an independent expert, with fees determined in accordance with the market suspension compensation methodology under clause 3.14.5A(h)."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) states that the AEMC may recover from a claimant any costs incurred in carrying out its functions under clause 3.14.6 and may require all or a proportion of those costs to be paid before the claim is considered or determined. The cost item is therefore consistent with the rule text."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.1(a) allows AEMO to charge a fee reflecting the cost of providing information. Clause 3.13.3(l)(11) allows AEMO to charge a fee to recover all reasonable costs of providing information to a Registered Participant, except where requested by a Network Service Provider under clause 3.13.3(15). Clause 3.13.5A(c) allows AEMO to charge a fee for providing copies of reports to persons other than Registered Participants. The item accurately reflects these fee provisions."
+            }
+        ]
+    },
+    "claude": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.13.4(m) and (o)) confirms that spot prices are calculated at each regional reference node for each trading interval, and clause 3.14.1(a) establishes the administered price cap framework. Revenue from energy sales as spot price multiplied by dispatched quantity per trading interval is consistent with the market structure described in the rules."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.13.4(m)) confirms that ancillary service prices are calculated for each market ancillary service at each regional reference node for each trading interval. Clause 3.14.5A(d) references MWE as the sum of market ancillary services (in MW) enabled, consistent with the calculation method described."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) sets the administered price cap at $600/MWh, and clause 3.14.1(b) sets the administered floor price as the negative of the administered price cap (-$600/MWh). Clause 3.14.2(d1) states that during an administered price period, if the spot price exceeds the administered price cap it is set to the cap, and if below the administered floor price it is set to the floor. The mathematical expression correctly captures this capping/flooring logic."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5(b) states that if it is not practicable to operate central dispatch normally during market suspension, AEMO must set spot prices at the prices applicable in the current market suspension pricing schedule. The calculation method of suspension schedule price multiplied by dispatched quantity is consistent with this rule provision."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(d) defines the compensation formula C = CO - RD exactly as described, with CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR), and states that where C is a negative number it is deemed to be zero. Clauses 3.14.5A(e), (f), and (f1) define BVG, BVAS, and BVDR respectively as described. The mathematical expression accurately reflects the rule text."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) states that claimants may claim the amount by which direct costs exceed the sum of: (1) compensation under clause 3.14.5A, (2) the claimant's RD under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. The mathematical expression correctly captures this as max(DC - (C + RD + C_other), 0), consistent with the rule text."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) defines eligible claimants and the condition that total costs must exceed total revenue from the spot market during the eligibility period. Clause 3.14.6(d) states compensation must be based on direct costs and opportunity costs. Clause 3.14.6(i) requires claims within 5 business days of AEMO's notification. The mathematical expression correctly represents compensation as a function of direct and opportunity costs subject to the eligibility condition."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines benchmark cost BC = (FC × E) + VOC, where FC is fuel cost ($/GJ), E is efficiency (GJ/MWh), and VOC is variable operating cost ($/MWh). These are the same cost components used in the variable generation cost calculation. The mathematical expression is consistent with the cost structure described in the rule text."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.14.5B(d) and (d1) define direct costs as: (1) fuel costs, (2) incremental maintenance costs, (3) incremental manning costs, and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response. The mathematical expression accurately reflects these four components as defined in the rule text."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) states that AEMO may recover from a Market Suspension Compensation Claimant an administrative fee to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert, with fees determined in accordance with the market suspension compensation methodology. The description and expression are consistent with this provision."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) states that the AEMC may recover from a claimant any costs incurred by the AEMC in carrying out their functions under clause 3.14.6 in respect of that claim, and may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined. The description and expression are consistent with this provision."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "While clauses 3.13.1(a) and 3.13.3(11) do allow AEMO to charge fees for information provision, these fees are charged by AEMO to other parties (i.e., AEMO is the recipient of fees, not the payer). From the perspective of a Market Participant or generator optimizing its own objective, these fees would be costs paid to AEMO for receiving information, not costs incurred by AEMO. The description conflates AEMO's fee-charging authority with a cost in the optimization objective of a market participant. Additionally, the math expression only references clauses 3.13.1(a) and 3.13.3(l)(11) but the calculation method also mentions clause 3.13.5A, which is not reflected in the expression. The framing of this as a cost component in a market participant's optimization objective is not clearly supported by the rule text, which describes these as fees AEMO may charge rather than costs a participant necessarily incurs in its optimization."
+            }
+        ]
+    },
+    "seed": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text specifies that AEMO publishes spot prices for regional reference nodes (clause 3.13.4(m)) and dispatched generation for each scheduled resource (clause 3.13.4(u)), and energy sales revenue is standardly calculated as spot price multiplied by dispatched generation quantity, which matches the provided calculation method and mathematical expression."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.13.4(m) specifies AEMO publishes ancillary service prices for each market ancillary service at regional reference nodes, and clause 3.13.4(s) references enabled ancillary service quantities. The calculation method of multiplying ancillary service price by enabled quantity aligns with the rule text."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.1(a) sets the administered price cap at $600/MWh and clause 3.14.1(b) sets the administered floor price at -$600/MWh. Clause 3.14.2(d1) requires AEMO to set spot prices to these limits during administered price periods if the unconstrained price exceeds the cap or falls below the floor, which matches the provided calculation method and expression."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5(b) specifies that if central dispatch cannot operate during market suspension, AEMO sets prices per the market suspension pricing schedule. The calculation method of multiplying the suspension schedule price by dispatched quantity aligns with this rule."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression exactly match the compensation formula specified in clause 3.14.5A(d), including the definition of CO components, BVG, BVAS, BVDR, RD, and the requirement to set C to zero if negative."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(a) specifies that claimants may claim the excess of direct costs over the sum of 3.14.5A compensation, RD, and other compensation. The mathematical expression correctly represents this excess, capped at zero to avoid negative compensation, and the calculation method matches the rule requirements including claim submission timelines and expert referral provisions."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) specifies eligibility for compensation when total costs exceed total spot market revenue during the eligibility period, and clause 3.14.6(d) states compensation is based on direct and opportunity costs as defined in AEMC guidelines. The calculation method and expression correctly reflect these requirements, including the eligibility condition and cost components."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5A(e) defines the benchmark cost BC as (FC × E) + VOC for generation units, which is the standard formula for variable generation costs. The provided calculation method and expression align with this definition and standard cost accounting for variable generation costs."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d) and (d1) explicitly list the four components of direct costs for generation/ancillary service units and wholesale demand response units, which exactly match the calculation method and mathematical expression provided."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) specifies that AEMO may recover administrative fees from claimants for 3.14.5B functions, including independent expert fees, determined per the market suspension compensation methodology. The calculation method and expression correctly reflect these requirements, including the non-negative nature of fees."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) states the AEMC may recover all or a proportion of incurred costs from claimants for 3.14.6 functions. The calculation method and expression correctly reflect this, including that fees are non-negative and cannot exceed total incurred AEMC costs for the claim."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Partially inconsistent",
+                "evaluation_reason": "The calculation method correctly references all applicable fee provisions (3.13.1(a), 3.13.3(l)(11), 3.13.5A(c)), but the mathematical expression only explicitly references clauses 3.13.1(a) and 3.13.3(l)(11) and omits the fee for reports under 3.13.5A(c) to non-Registered Participants, making the mathematical expression incomplete relative to the rule text."
+            }
+        ]
+    },
+    "qwen": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text in section 3.13.4(m)-(o) confirms that AEMO publishes spot prices (regional reference prices) and that these are used for settlement. Revenue is correctly modeled as spot price times dispatched quantity."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.13.4(m) states that AEMO publishes ancillary service prices for each market ancillary service at each regional reference node, and revenue from ancillary services is logically price times quantity provided."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.14.2(d1) explicitly states that during an administered price period, if the spot price exceeds the administered price cap ($600/MWh) or falls below the administered floor price (-$600/MWh), it must be set to those limits. The mathematical expression correctly implements this capping logic."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Section 3.14.5(b) states that if central dispatch is not practicable during a market suspension, AEMO must set spot prices according to the market suspension pricing schedule. Revenue is correctly modeled as schedule price times dispatched quantity."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and formula exactly match clause 3.14.5A(d)-(f1), including the definitions of CO, BVG, BVAS, BVDR, and the non-negativity condition on C."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The description and formula align with clause 3.14.5B(a), which defines the claim as the excess of direct costs over the sum of benchmark compensation (C_g), trading revenue (RD_g), and other compensation (C^{other}_g). The non-negativity condition is implied by the claim being an 'amount by which... exceed'."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(b) states eligibility requires total costs to exceed total spot market revenue during the eligibility period, and clause 3.14.6(d) states compensation is based on direct and opportunity costs. The mathematical expression correctly captures this structure, even though the exact function f is determined by AEMC guidelines."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Although not directly stated as a cost component in the rule text, the definition of benchmark cost BC = (FC × E) + VOC in clause 3.14.5A(e) confirms this is the standard representation of variable generation cost per MWh. The objective correctly models total variable cost as this rate times quantity."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(d) and (d1) explicitly define direct costs for both generation and demand response units as including fuel, incremental maintenance, incremental manning, and other reasonable direct costs incurred to supply during the suspension period. The mathematical expression correctly sums these components."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.5B(e) explicitly states that AEMO may recover administrative fees from claimants to recoup costs, and that these fees are determined in accordance with the market suspension compensation methodology. The mathematical expression correctly reflects this."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clause 3.14.6(8) (note: labeled as paragraph (8) but part of 3.14.6) explicitly allows the AEMC to recover costs incurred in carrying out functions under clause 3.14.6 from the claimant, and to require payment before considering the claim. The mathematical expression correctly represents this non-negative fee bounded by actual costs."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Clauses 3.13.1(a) and 3.13.3(l)(11) explicitly state that AEMO may charge fees reflecting the cost of providing information or to recover reasonable costs. Clause 3.13.5A(c) also permits charging fees for report copies. The mathematical expression correctly models this as a non-negative cost."
+            }
+        ]
+    },
+    "deepseek": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.13.4(m)) states that AEMO must publish the spot price for each regional reference node calculated in accordance with clause 3.9.2 within 5 minutes of each dispatch run. Revenue from energy sales is correctly calculated as spot price multiplied by dispatched generation quantity."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.13.4(m)) states that AEMO must publish the ancillary service price for each market ancillary service for each regional reference node calculated in accordance with clause 3.9.2A. Revenue from ancillary services is correctly calculated as ancillary service price multiplied by enabled quantity."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.2(d1)) specifies that during an administered price period, if the spot price exceeds the administered price cap ($600/MWh), AEMO must set it to the cap; if less than the administered floor price (-$600/MWh), set it to the floor. The calculation method correctly reflects this price capping/flooring mechanism."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.5(b)) states that if it is not practicable to operate central dispatch during market suspension, AEMO must set spot prices using the market suspension pricing schedule. Revenue calculation as schedule price times dispatched quantity is consistent."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression accurately reflect the compensation formula defined in clause 3.14.5A(d) of the rule text, including all components (SOG, BVG, MWE, BVAS, MWDR, BVDR, RD) and the condition that C is deemed zero if negative."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression correctly capture the additional compensation claim process defined in clause 3.14.5B(a) of the rule text, including the components to be subtracted from direct costs and the condition that the claim amount is non-negative."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method accurately summarizes the eligibility criteria, compensation basis (direct costs and opportunity costs), and claim timing requirements specified in clause 3.14.6(b), (d), (e), and (i) of the rule text. The mathematical expression correctly represents the condition that total costs must exceed total revenue."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Variable generation costs (fuel costs and variable operating costs) are fundamental cost components for generation. The calculation method and mathematical expression are consistent with the cost components referenced in the compensation formulas (e.g., clause 3.14.5A(e) defines BC = (FC × E) + VOC)."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The calculation method and mathematical expression accurately reflect the definition of direct costs for market suspension compensation claims as specified in clause 3.14.5B(d) and (d1) of the rule text."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.5B(e)) explicitly states that AEMO may recover administrative fees from a claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, and that fees are determined in accordance with the market suspension compensation methodology."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text (clause 3.14.6(8)) explicitly states that the AEMC may recover from a claimant any costs incurred by the AEMC in carrying out their functions under clause 3.14.6 in respect of that claim, and may require payment prior to claim consideration."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "The rule text explicitly authorizes AEMO to charge fees for information provision: clause 3.13.1(a) allows AEMO to charge a fee reflecting the cost of providing information; clause 3.13.3(l)(11) allows AEMO to charge a fee to recover reasonable costs for providing information to Registered Participants; and clause 3.13.5A(c) allows AEMO to charge a fee for providing reports to non-Registered Participants."
+            }
+        ]
+    },
+    "kimi": {
+        "optimization_objective": [
+            {
+                "description": "Revenue from spot market energy sales during normal market operation",
+                "type": "profit",
+                "calculation_method": "Spot price (regional reference price) at the regional reference node multiplied by the dispatched generation quantity (MWh) for each trading interval, summed across all trading intervals",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} P^{sys}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with the general spot market framework described in Chapter 3, where spot prices are determined at regional reference nodes (referenced in clause 3.14.2(d1) as the price calculated 'as if this clause did not apply') and applied to dispatched generation quantities."
+            },
+            {
+                "description": "Revenue from ancillary service provision during normal market operation",
+                "type": "profit",
+                "calculation_method": "Ancillary service price for each type of market ancillary service at the regional reference node multiplied by the enabled ancillary service quantity (MW) for each trading interval, summed across all trading intervals and ancillary service types",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{a \\in A} \\sum_{g \\in G^{AS}} P^{AS}_{a,r(g),t} \\cdot Q^{res}_{g,a,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with the market ancillary services framework. Clause 3.14.2(d2) specifically references ancillary service prices during administered price periods, confirming these are distinct revenue components in the market."
+            },
+            {
+                "description": "Revenue from spot market energy sales during administered price periods",
+                "type": "profit",
+                "calculation_method": "During an administered price period, the spot price is capped at the administered price cap ($600/MWh) or floored at the administered floor price (-$600/MWh). Revenue is calculated as the capped/floored spot price multiplied by dispatched generation quantity (MWh) for each trading interval in the administered price period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\mathbb{1}[\\delta^{APP}_{r(g),t}=1] \\cdot P^{APP}_{r(g),t} \\cdot Q_{g,t}, \\quad \\text{where } P^{APP}_{r,t} = \\min(P^{APC}, \\max(P^{AFP}, P^{sys}_{r,t}))",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Directly consistent with clause 3.14.1 (administered price cap of $600/MWh and floor of -$600/MWh) and clause 3.14.2(d1) which requires AEMO to set the spot price to the cap if it exceeds it, or to the floor if it is less than it, during administered price periods."
+            },
+            {
+                "description": "Revenue from spot market energy sales during market suspension pricing schedule periods",
+                "type": "profit",
+                "calculation_method": "During a market suspension, spot prices are set according to the market suspension pricing schedule. Revenue is calculated as the suspension schedule price multiplied by dispatched generation quantity (MWh) for each trading interval in the suspension period",
+                "math_expression": "\\max \\sum_{t \\in T} \\sum_{g \\in G} \\delta^{susp}_{r(g),t} \\cdot P^{susp}_{r(g),t} \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.5(b), which states that if it is not practicable to operate central dispatch during a suspension, AEMO must set spot prices for the suspended region at the prices applicable to the relevant trading interval in the current market suspension pricing schedule."
+            },
+            {
+                "description": "Compensation received during market suspension pricing schedule periods (clause 3.14.5A)",
+                "type": "profit",
+                "calculation_method": "Compensation C = CO - RD, where CO = (SOG × BVG) + (MWE × BVAS) + (MWDR × BVDR). BVG = BC_(av) × 1.15, where BC_(av) is the capacity-weighted average benchmark cost of all Scheduled Generators/Scheduled Integrated Resource Providers in the same class and region. BC = (FC × E) + VOC. BVAS = BC_(av) × (0.15/n). BVDR = BCE_(av) × 1.15. RD is the sum of trading amounts payable to the claimant during the market suspension pricing schedule period. C is deemed zero if negative.",
+                "math_expression": "C_g = \\max(CO_g - RD_g,\\; 0), \\quad \\text{where } CO_g = (SOG_g \\cdot BVG_g) + (MWE_g \\cdot BVAS_g) + (MWDR_g \\cdot BVDR_g)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Mathematically and procedurally consistent with clause 3.14.5A(d), (e), (f), and (f1), including the formulas for CO, RD, BVG, BVAS, and BVDR, the definition of BC using FC, E, and VOC, and the condition that C is deemed zero if negative."
+            },
+            {
+                "description": "Additional compensation claims for direct costs exceeding benchmark compensation during market suspension pricing schedule periods (clause 3.14.5B)",
+                "type": "profit",
+                "calculation_method": "A Market Suspension Compensation Claimant may claim the amount by which its direct costs (fuel costs, incremental maintenance costs, incremental manning costs, and other direct costs) of supplying energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period exceed the sum of: (1) compensation payable under clause 3.14.5A, (2) the claimant's RD as calculated under clause 3.14.5A(d), and (3) any other compensation received or entitled to receive. Claims must be submitted within 15 business days of receipt of AEMO's notice. Claims ≥ $50,000 may be referred to an independent expert.",
+                "math_expression": "C^{5B}_g = \\max\\!\\left(DC_g - \\left(C_g + RD_g + C^{other}_g\\right),\\; 0\\right)",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.5B(a) which permits claims for the excess of direct costs over the sum of compensation under 3.14.5A, RD, and other compensation. Also correctly references the $50,000 threshold for independent expert referral in clause 3.14.5B(f)(1)."
+            },
+            {
+                "description": "Compensation received due to application of administered price cap or administered floor price (clause 3.14.6)",
+                "type": "profit",
+                "calculation_method": "Eligible claimants (Scheduled Generators, Non-Scheduled Generators, Scheduled Integrated Resource Providers, Non-Scheduled Integrated Resource Providers, Demand Response Service Providers, Market Participants with scheduled load, Scheduled Network Service Providers, Ancillary Service Providers) may claim compensation if total costs during the eligibility period exceed total revenue received from the spot market during that period. Compensation is based on direct costs and opportunity costs as defined in the compensation guidelines developed by the AEMC. Claims must be made within 5 business days of AEMO's notification that an administered price period has ended.",
+                "math_expression": "C^{3.14.6}_g = f\\!\\left(DC^{PLE}_g,\\; OC^{PLE}_g\\right) \\quad \\text{subject to } TC^{PLE}_g > TR^{PLE}_g, \\quad \\text{where } TC^{PLE}_g = DC^{PLE}_g + OC^{PLE}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.6(b) (eligibility and condition that total costs exceed total revenue), (c) and (d) (objective and basis using direct and opportunity costs), and (i) (timing of claims). The list of eligible claimants matches those specified in clause 3.14.6(b)(1)-(4)."
+            },
+            {
+                "description": "Variable generation costs",
+                "type": "cost",
+                "calculation_method": "Variable costs of generation including fuel costs (FC in $/GJ multiplied by efficiency E in GJ/MWh) and variable operating costs (VOC in $/MWh), multiplied by the quantity of energy generated (MWh) in each trading interval, summed across all trading intervals",
+                "math_expression": "\\min \\sum_{t \\in T} \\sum_{g \\in G} \\left(FC_g \\cdot E_g + VOC_g\\right) \\cdot Q_{g,t}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with the definitions of fuel cost (FC), efficiency (E), and variable operating cost (VOC) provided in clause 3.14.5A(e) as components of benchmark costs, which are standard industry cost metrics."
+            },
+            {
+                "description": "Direct costs during market suspension pricing schedule periods",
+                "type": "cost",
+                "calculation_method": "Direct costs include: (1) fuel costs in connection with the relevant generating unit or bidirectional unit or wholesale demand response unit; (2) incremental maintenance costs; (3) incremental manning costs; and (4) other direct costs reasonably incurred to enable the unit to supply energy, market ancillary services, or wholesale demand response during the market suspension pricing schedule period",
+                "math_expression": "DC_g = DC^{fuel}_g + DC^{maint}_g + DC^{mann}_g + DC^{other\\_direct}_g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Accurately reflects the definition of direct costs for generating/bidirectional units in clause 3.14.5B(d) and for wholesale demand response units in clause 3.14.5B(d1)."
+            },
+            {
+                "description": "Administrative fees payable to AEMO for compensation claims during market suspension (clause 3.14.5B)",
+                "type": "cost",
+                "calculation_method": "AEMO may recover administrative fees from a Market Suspension Compensation Claimant to assist in recouping costs incurred in carrying out its functions under clause 3.14.5B, including fees for services rendered by an independent expert. Fees are determined in accordance with the market suspension compensation methodology.",
+                "math_expression": "F^{AEMO}_g \\geq 0, \\quad \\text{determined in accordance with the market suspension compensation methodology}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.14.5B(e) which permits AEMO to recover administrative fees from claimants under this clause."
+            },
+            {
+                "description": "Costs payable to AEMC for compensation claim assessment under administered price cap provisions (clause 3.14.6)",
+                "type": "cost",
+                "calculation_method": "The AEMC may recover from a claimant all costs incurred by the AEMC in carrying out its functions under clause 3.14.6 in respect of that claim. The AEMC may require the claimant to pay all or a proportion of those costs prior to the claim being considered or determined.",
+                "math_expression": "F^{AEMC}_g \\geq 0, \\quad \\text{where } F^{AEMC}_g \\leq \\text{total AEMC costs incurred for claim } g",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with paragraph (8) under clause 3.14.6 (Costs of claim), which allows the AEMC to recover costs incurred in carrying out its functions under that clause."
+            },
+            {
+                "description": "Fees for information provision by AEMO (clause 3.13.1, 3.13.3)",
+                "type": "cost",
+                "calculation_method": "AEMO may charge a fee reflecting the cost of providing market information under clause 3.13.1(a). AEMO may also charge a fee to recover all reasonable costs incurred in providing information to a Registered Participant under clause 3.13.3(l)(11), except where the information is requested by a Network Service Provider under clause 3.13.3(15). AEMO may charge a fee for providing copies of reports under clauses 3.13.5A(a) and (b) to persons other than Registered Participants.",
+                "math_expression": "F^{info} \\geq 0, \\quad \\text{reflecting the cost of providing market information under clauses 3.13.1(a) and 3.13.3(l)(11)}",
+                "evaluation_label": "Consistent",
+                "evaluation_reason": "Consistent with clause 3.13.1(a) (fee for providing information on request) and clause 3.13.3(l)(11) (fee to recover costs of providing information to Registered Participants)."
+            }
+        ]
+    }
+}

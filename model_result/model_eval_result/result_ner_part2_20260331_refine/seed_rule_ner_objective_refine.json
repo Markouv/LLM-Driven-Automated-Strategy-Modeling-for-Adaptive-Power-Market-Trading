@@ -1,0 +1,59 @@
+{
+    "optimization_objective": [
+        {
+            "description": "Energy spot market revenue",
+            "type": "profit",
+            "calculation_method": "Local spot price at the unit's connection point multiplied by the dispatched energy volume of the unit in each trading interval, where the local spot price is the regional reference node spot price multiplied by the applicable intra-regional loss factor for the connection point",
+            "math_expression": "\\sum_{u \\in U} \\sum_{t \\in T} \\left( P^{RRN}_{r(u),t} \\cdot LF_{u,t} \\cdot Q^{dis}_{u,t} \\right) where $r(u)$ denotes the region of unit $u$ and $P^{RRN}_{r,t}$ is the regional reference node spot price in region $r$, interval $t$, $LF_{u,t}$ is the intra-regional loss factor for unit $u$, interval $t$, $Q^{dis}_{u,t}$ is the energy dispatch volume of unit $u$, interval $t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Market ancillary services revenue",
+            "type": "profit",
+            "calculation_method": "Ancillary service price for each provided market ancillary service multiplied by the dispatched quantity of that ancillary service in each trading interval, where the ancillary service price is the sum of the marginal price of the global requirement and applicable local marginal requirements for the service, capped at the market price cap and floored at zero",
+            "math_expression": "\\sum_{u \\in U} \\sum_{t \\in T} \\sum_{s_m \\in S_m} \\left( P^{as}_{s_m, r(u),t} \\cdot Q^{as, dis}_{s_m,u,t} \\right) where $P^{as}_{s_m,r,t} = \\max\\left( 0, \\min\\left( P^{cap}, P^{global}_{s_m,r,t} + P^{local}_{s_m,r,t} \\right) \\right)$, $P^{cap}$ is the market price cap, $P^{global}_{s_m,r,t}$ / $P^{local}_{s_m,r,t}$ are global and local marginal prices for ancillary service $s_m$ in region $r$, interval $t$, $Q^{as, dis}_{s_m,u,t}$ is the dispatched quantity of market ancillary service $s_m$ for unit $u$, interval $t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Non-market ancillary services revenue (NSCAS, SRAS, transitional services)",
+            "type": "profit",
+            "calculation_method": "Payment amount specified in the relevant ancillary services agreement with AEMO or Transmission Network Service Provider for the provision of non-market ancillary services, in accordance with the terms of the agreement",
+            "math_expression": "\\sum_{u \\in U} \\sum_{t \\in T} \\sum_{s_{nm} \\in S_{nm}} \\left( P^{non,as}_{s_{nm},u} \\cdot Q^{non,as, com}_{s_{nm},u,t} \\right) where $P^{non,as}_{s_{nm},u}$ is the agreed payment rate for non-market ancillary service $s_{nm}$ for unit $u$, $Q^{non,as, com}_{s_{nm},u,t}$ is the committed quantity of non-market ancillary service $s_{nm}$ for unit $u$, interval $t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Compensation amount for eligible participants (Affected Generation/Network Participants, Affected Load Participants, Ancillary Service Providers) impacted by an AEMO intervention event, designed to return participants to the financial position they would have occupied had the intervention event not occurred. The calculation accounts for counterfactual vs actual trading differences, net direct costs incurred or avoided due to the intervention, eligible payments received under clauses 3.15.6/3.15.6A, a $5,000 per-event eligibility threshold, applicable interest on net unpaid compensation, and excludes participants found to have caused the intervention without reasonable cause.",
+            "type": "depends",
+            "calculation_method": "1. Calculate trading difference per participant type: (a) Generation/network participants: sum of regional reference price × loss factor × (counterfactual no-intervention dispatch volume - actual dispatch volume) across all applicable intervals; (b) Load participants: use the formula specified in clause 3.12.2(d), summing max(0, (regional reference price × load loss factor - bid price per band) × (actual consumption - counterfactual consumption per band)), with negative consumption differences set to zero; (c) Ancillary service providers: sum of ancillary service price × (counterfactual no-intervention enabled volume - actual enabled volume) per service across all applicable intervals. 2. Adjust the trading difference by adding net direct costs (actual incurred direct costs minus counterfactual no-intervention direct costs for fuel, incremental maintenance, incremental manning) and subtracting amounts received under clauses 3.15.6/3.15.6A to get the base compensation amount. 3. Apply the $5,000 per-intervention threshold: if the absolute value of the base amount is less than $5,000, the entitlement is zero. 4. Exclude participants found to have caused the intervention event without reasonable cause, setting their entitlement to zero. 5. Add applicable interest on the eligible compensation amount less any interim payments received under clause 3.15.10C(a)(1).",
+            "math_expression": "\\sum_{e \\in E} \\left[ \\left( \\mathbb{1}_{\\text{type}=1} \\cdot \\sum_{u \\in U} \\sum_{t \\in T} I_{e,t} P^{RRN}_{r(u),t} LF_{u,t} \\left(Q^{est,dis}_{e,u,t} - Q^{dis}_{u,t}\\right) + \\mathbb{1}_{\\text{type}=2} \\cdot \\sum_{b \\in B} \\max\\left(0, (RRP_e \\cdot LF_{load,e} - BidP_b) \\cdot QD_{b,e}\\right) + \\mathbb{1}_{\\text{type}=3} \\cdot \\sum_{u \\in U} \\sum_{t \\in T} \\sum_{s_m \\in S_m} I_{e,t} P^{as}_{s_m,r(u),t} \\left(Q^{est,as}_{e,s_m,u,t} - Q^{as,dis}_{s_m,u,t}\\right) + (C^{actual,direct}_e - C^{est,direct}_e) - C^{15.6}_e \\right) \\cdot \\mathbb{1}_{|C_{base,e}| \\geq 5000} \\cdot (1 - I_{caused,e}) + r^{int} \\cdot \\max\\left(0, C_{eligible,e} - P^{interim}_e\\right) \\right] where: $E$ = set of applicable AEMO intervention events; $\\mathbb{1}_{\\text{type}=x}$ = indicator for participant type (1=generation/network, 2=load, 3=ancillary service provider); $I_{e,t}$ = indicator for interval $t$ being part of event $e$; $P^{RRN}_{r(u),t}$ = regional reference price for unit $u$'s region at interval $t$ (counterfactual); $LF_{u,t}$ = loss factor for unit $u$ at interval $t$; $Q^{est,dis}_{e,u,t}$ / $Q^{dis}_{u,t}$ = counterfactual / actual dispatch volume for unit $u$ at interval $t$; $RRP_e$ = regional reference price for event $e$; $LF_{load,e}$ = loss factor for affected load; $BidP_b$ = bid price for load price band $b$; $QD_{b,e}$ = (actual consumption - counterfactual consumption) for band $b$, zero if negative; $P^{as}_{s_m,r(u),t}$ = ancillary service $s_m$ price for unit $u$'s region at interval $t$ (counterfactual); $Q^{est,as}_{e,s_m,u,t}$ / $Q^{as,dis}_{s_m,u,t}$ = counterfactual / actual enabled volume for service $s_m$, unit $u$, interval $t$; $C^{actual,direct}_e$ / $C^{est,direct}_e$ = actual / counterfactual direct costs for event $e$; $C^{15.6}_e$ = amounts received under clauses 3.15.6/3.15.6A for event $e$; $\\mathbb{1}_{|C_{base,e}| \\geq 5000}$ = indicator for base amount meeting $5,000 threshold; $I_{caused,e}$ = indicator for participant causing event $e$ without reasonable cause; $r^{int}$ = applicable average bank bill interest rate; $P^{interim}_e$ = interim payment received under clause 3.15.10C(a)(1) for event $e$; $C_{eligible,e}$ = compensation amount after threshold and exclusion adjustments"
+        },
+        {
+            "description": "Energy generation cost",
+            "type": "cost",
+            "calculation_method": "Sum of fuel costs, variable operation and maintenance costs, and fixed operation and maintenance costs incurred to generate the dispatched energy volume in each trading interval",
+            "math_expression": "\\sum_{u \\in U} \\sum_{t \\in T} \\left( C^{gen}_{u} \\cdot Q^{dis}_{u,t} + C^{fixed}_{u} \\cdot u_{u,t} \\right) where $C^{gen}_{u}$ is the marginal energy generation cost per MWh for unit $u$, $u_{u,t}$ is the on/off status of unit $u$ in interval $t$, $C^{fixed}_{u}$ is the fixed operation and maintenance cost per interval for unit $u$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Ancillary service provision cost",
+            "type": "cost",
+            "calculation_method": "Incremental costs incurred to provide the dispatched quantity of market or non-market ancillary services in each trading interval, including additional fuel costs, maintenance costs, and opportunity costs of foregoing energy market dispatch",
+            "math_expression": "\\sum_{u \\in U} \\sum_{t \\in T} \\left( \\sum_{s_m \\in S_m} C^{as}_{s_m,u} \\cdot Q^{as, dis}_{s_m,u,t} + \\sum_{s_{nm} \\in S_{nm}} C^{non,as}_{s_{nm},u} \\cdot Q^{non,as, com}_{s_{nm},u,t} + C^{opp}_{u,t} \\left( \\sum_{s_m \\in S_m} Q^{as, dis}_{s_m,u,t} + \\sum_{s_{nm} \\in S_{nm}} Q^{non,as, com}_{s_{nm},u,t} \\right) \\right) where $C^{as}_{s_m,u}$ is the marginal cost of providing market ancillary service $s_m$ per MW for unit $u$, $C^{non,as}_{s_{nm},u}$ is the marginal cost of providing non-market ancillary service $s_{nm}$ per MW for unit $u$, $C^{opp}_{u,t}$ is the opportunity cost per MW of foregone energy dispatch for unit $u$ in interval $t$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Compliance costs for ancillary service provision requirements",
+            "type": "cost",
+            "calculation_method": "Costs of installing and maintaining required monitoring equipment, conducting capability demonstration tests, submitting required performance reports, and meeting other technical and operational requirements for ancillary service providers specified in the market rules",
+            "math_expression": "\\sum_{u \\in U} \\left( C^{equip}_u + C^{test}_u + C^{report}_u \\right) where $C^{equip}_u$ is the annualized cost of installing and maintaining monitoring equipment for unit $u$, $C^{test}_u$ is the annual cost of capability demonstration tests for unit $u$, $C^{report}_u$ is the annual cost of submitting required performance reports for unit $u$",
+            "evaluation_label": "Consistent"
+        },
+        {
+            "description": "Repayment of compensation for caused AEMO intervention events",
+            "type": "cost",
+            "calculation_method": "Total compensation received from AEMO for the relevant AEMO intervention event plus interest computed at the average bank bill rate from the date of compensation receipt to the date of repayment, if a court determines the participant caused or significantly contributed to the intervention event without reasonable cause",
+            "math_expression": "\\sum_{e \\in E} I^{cause}_{e} \\cdot C_{e} \\cdot (1 + r^{bank})^{\\Delta t_e} where $I^{cause}_{e}$ is a binary indicator equal to 1 if the participant is found to have caused intervention event $e$ without reasonable cause, $C_e$ is the total compensation received for event $e$, $r^{bank}$ is the average bank bill rate, $\\Delta t_e$ is the time (in years) between compensation receipt and repayment for event $e$",
+            "evaluation_label": "Consistent"
+        }
+    ]
+}

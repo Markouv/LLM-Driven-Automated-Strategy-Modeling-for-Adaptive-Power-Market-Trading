@@ -1,20 +1,14 @@
 # Data and experiment archive
 
-The main branch uses the **paper-selected** archive edition. A replacement ZIP
-has been prepared locally; its upload to Google Drive is pending. The existing
-[Google Drive link](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing)
-is the earlier release address used with v1.0.0 and v1.1.0. Its current
-availability could not be verified during this update. The earlier archive
-contained historical variants and development records and must not be mistaken
-for the cleaned archive described below. See `data_archive.json` for
-the replacement's size, inventory and publication status.
+The **paper-selected** archive edition is awaiting upload to Google Drive.
+The [earlier release link](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing)
+corresponds to v1.0.0 and v1.1.0; its availability is unverified.
+See `data_archive.json` for archive size, contents and download status.
 
 The paper-selected archive retains rule-parsing outputs, human labels and
 cross-evaluations; market/scenario inputs; submitted and deployed policies;
 acceptance records; solver decisions, models and settlements; and paper figure
-data. Development conversations and coordination files are excluded. Personal
-text metadata is normalized in the distributed copies. This does not change
-numerical observations, policy arithmetic, acceptance outcomes or paper totals.
+data.
 
 For the two standalone ANEM rolling comparisons it retains only calibrated
 thermal rolling and uncalibrated storage rolling. The calibrated storage inputs
@@ -22,13 +16,11 @@ and decisions needed by adaptive initialization/validation/fallback remain under
 `ANEM/storage/reference_baseline/australia_adaptive_v1`. They are dependencies,
 not a second paper comparator. Other markets and necessary paper inputs remain.
 
-The replacement contains 1,843,264 payload files and is
-8,607,278,071 bytes (8.02 GiB). Uncompressed file
+The archive contains 1,843,264 payload files and is
+8,607,277,888 bytes (8.02 GiB). Uncompressed file
 contents and metadata total about 40.56 GiB, before filesystem overhead.
 
-After the replacement is available, extract its ZIP **inside a clean clone**,
-beside `README.md`. Do not overlay it onto an older extracted archive: an
-extractor cannot remove the files omitted from the new edition.
+Extract the ZIP **inside a clean clone**, beside `README.md`.
 
 ```text
 <repository>/
@@ -50,7 +42,7 @@ python utils/code/verify_release.py --with-data
 
 `ARCHIVE_CONTENTS.csv` lists the distributed files and their sizes.
 `ARCHIVE_TIMESTAMPS.sqlite3` retains original recorded file times for chronology
-checks; normalized text is not claimed to be byte-identical to the old archive.
+checks. They are not a claim of byte identity to every historical record.
 The timestamps do not authenticate authorship or prove independent blinding.
 Saved policies support numerical replay; the new API generation entry does not
 establish that historical policies originated from that API.

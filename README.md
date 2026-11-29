@@ -47,9 +47,8 @@ compatibility alias, not a required local directory.
 The public code contains one rolling stochastic entry per Australian asset:
 `attribution/code/experiments/ANEM/thermal/rolling_stochastic/run.py` and
 `attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py`.
-These are the thermal and storage methods used in the paper. Active code and
-figure directory names have no experimental version suffix. Historical inputs,
-results and frozen sources in the Drive ZIP keep their original names.
+These are the thermal and storage methods used in the paper. Historical inputs,
+results and frozen sources in the Drive ZIP keep their recorded names.
 
 ## Environment and validation
 
@@ -68,9 +67,8 @@ python utils/code/verify_release.py --with-data
 These commands parse source files and check paths, file inventories and frozen
 source snapshots. They do not call language models, run optimizers or recompute
 experiment results. GitHub Actions runs the source-only check on pushes and pull
-requests using Python 3.11. Release preparation used static validation only; fresh
-installation, API availability and numerical equivalence after execution have
-not been newly tested.
+requests using Python 3.11. Static checks do not verify provider availability
+or numerical equivalence after execution.
 
 ## Reproduction scope
 

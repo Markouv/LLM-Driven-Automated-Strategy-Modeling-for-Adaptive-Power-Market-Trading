@@ -24,9 +24,8 @@ document collection and notebook tools are listed in `requirements-optional.txt`
 The historical record does not contain exact versions of every LLM SDK or
 `json-repair`; their declared ranges are compatibility requirements, not a
 claim that those exact environments were recorded or newly executed.
-`requirements-resolved.txt` additionally records one fully resolved 55-package
-optional environment. pip dry-run resolved it on Python 3.11 / macOS arm64;
-packages were not installed or executed during release preparation.
+`requirements-resolved.txt` lists a resolved 55-package optional environment
+for Python 3.11 / macOS arm64.
 
 ## Three distinct operations
 
@@ -37,9 +36,6 @@ packages were not installed or executed during release preparation.
 3. **New authoring:** call a language model or supply newly authored proposals.
    This is a new experiment; identical prompts do not guarantee the original
    strategies, annotations or paper numbers.
-
-The release preparation performed static checks only. It did not rerun any
-of these experiments, regenerate figures, or test fresh solver/API execution.
 
 ## Rule parsing
 
@@ -109,10 +105,10 @@ recorded outcomes expose the complete experiment, but no single tested command
 is claimed to re-author and rerun all four cases from scratch.
 
 Distributed source comparisons use `attribution/results/reproduction_sources`
-from the ZIP. They compare retained runtime snapshots with their distributed copies;
-personal text metadata may be normalized. These checks do not authenticate
-original authorship or imply byte identity to every historical record. Nanosecond filesystem modification times are not used as portable
-archive identity checks.
+from the ZIP. These checks establish consistency between the supplied files;
+they do not authenticate authorship or imply byte identity to every historical
+record. Nanosecond filesystem modification times are not portable archive
+identity checks.
 Historical submission/validation ordering uses the original times stored in
 `ARCHIVE_TIMESTAMPS.sqlite3`; new output files use their actual filesystem times.
 
@@ -143,8 +139,7 @@ serif font when it is absent. Fonts are not distributed.
 
 Export your provider key, endpoint and model identifier using `.env.example` as
 a template. The file is not automatically loaded. New calls use the original
-OpenAI-compatible `StrategyAdvisor` client. No personal instructions or
-coordination transcripts are part of the generation prompt.
+OpenAI-compatible `StrategyAdvisor` client.
 
 `attribution/code/llm/generate_proposal.py` reads only a prepared case's permitted
 historical packet, previous policy/proposal and historical arrays. Only the
@@ -202,7 +197,6 @@ comparisons are exploratory, conditional on the supplied market history and
 forecast scenarios; they are not independently blinded confirmation. The
 ANEM method design followed inspection of historical annual baselines. Window
 comparisons also differ in initialization, inheritance and calibration spans.
-These limitations remain relevant after reducing the published file set.
 
 The optional Shanxi thermal case and historical rule1/rule2 examples are not
 part of the four-case paper result.

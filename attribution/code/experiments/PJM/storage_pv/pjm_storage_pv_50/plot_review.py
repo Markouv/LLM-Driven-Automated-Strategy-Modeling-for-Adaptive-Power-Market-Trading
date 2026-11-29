@@ -70,7 +70,7 @@ cb.ax.set_yticklabels(['E0 稳定','E1 日前价偏差','E2 实时价偏差','E3
 fig.savefig(REVIEW/'50场景事件日历.png',dpi=150);plt.close(fig)
 
 # Explicit input correction illustration for the first day.
-source=_workspace.mapped_call((ROOT / _workspace.resolve_path('code/data/market_data/PJM/PV/202506/20250601_nasa_power_pv_estimate.csv')))
+source=_workspace.mapped_call(pd.read_csv, [0], (ROOT / _workspace.resolve_path('code/data/market_data/PJM/PV/202506/20250601_nasa_power_pv_estimate.csv')))
 fig,axs=plt.subplots(1,2,figsize=(14,4.5),layout='constrained')
 axs[0].plot(np.arange(48)/2,source.capacity_factor_ac*150,color='#A4AFBB',ls='--',label='旧按文件行号直接对应')
 axs[0].plot(np.arange(48)/2,truth['rt_pv'][0]*150,color='#2658A6',label='UTC转纽约当地时间后')

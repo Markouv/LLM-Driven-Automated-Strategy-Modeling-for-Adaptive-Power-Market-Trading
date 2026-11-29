@@ -64,15 +64,23 @@ human labels and fixed reference sets (NER 437, PJM 717, Shanxi 437).
 
 | Paper case | Code below `attribution/code/experiments/` | Saved input/result selection |
 |---|---|---|
-| ANEM thermal and storage baseline | `ANEM/shared/australia_fixed_v1/run.py` | `attribution/results/ANEM/shared/australia_fixed_v1` |
-| ANEM storage rolling | `ANEM/shared/australia_rolling/run.py` | `attribution/results/ANEM/shared/australia_rolling_v1` |
-| ANEM thermal rolling | `ANEM/shared/australia_rolling_v2/run.py` | `attribution/results/ANEM/shared/australia_rolling_v2` |
-| ANEM with/without attribution | `ANEM/shared/australia_adaptive_v1/engine.py`; frozen replay: `replay.py` | Same-named saved result folder, including `aligned_inputs.npz` and accepted strategies |
-| ANEM perfect-information reference | `ANEM/shared/australia_optimal_v1/run.py` | Same-named saved result folder |
+| ANEM thermal and storage baseline | `ANEM/shared/australia_fixed/run.py` | `attribution/results/ANEM/shared/australia_fixed_v1` |
+| ANEM storage rolling | `ANEM/storage/rolling_stochastic/run.py` | `attribution/results/ANEM/shared/australia_rolling_v1` |
+| ANEM thermal rolling | `ANEM/thermal/rolling_stochastic/run.py` | `attribution/results/ANEM/shared/australia_rolling_v2` |
+| ANEM with/without attribution | `ANEM/shared/australia_adaptive/engine.py`; frozen replay: `replay.py` | `attribution/results/ANEM/shared/australia_adaptive_v1`, including `aligned_inputs.npz` and accepted strategies |
+| ANEM perfect-information reference | `ANEM/shared/australia_optimal/run.py` | `attribution/results/ANEM/shared/australia_optimal_v1` |
 | Shanxi retailer, 7 days | `SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py` | `attribution/results/SHANXI/retailer/lookback_7d/agent_full_period_v4` |
 | Shanxi retailer, 3 days | Same code directory: `replay_three_day_saved.py` | `attribution/results/SHANXI/retailer/lookback_3d/agent_three_day_v1` |
 | Shanxi retailer, 14 days | Same code directory: `replay_fourteen_day_saved.py` | `attribution/results/SHANXI/retailer/lookback_14d/agent_fourteen_day_v1` |
 | PJM storage + PV | `PJM/storage_pv/pjm_storage_pv_50/run_experiment.py`; `record_proposal.py` records externally authored proposals | `data/scenarios/PJM/storage_pv/scenario_review_v1`; `attribution/results/PJM/storage_pv/lookback_7d/agent_seven_day_v1` |
+
+Each ANEM rolling entry runs only its named asset. Thermal uses historical
+calibration (the archived `australia_rolling_v2` thermal results); storage uses
+uncalibrated seven-day residuals (the archived `australia_rolling_v1` battery
+results). Both require an explicit new `--output` for `prepare`, `run` and
+`summarize`. See the README beside each runner for numerical replay commands.
+The original inputs, results and frozen sources keep their archive names;
+there is no need to rename or rebuild the downloaded ZIP.
 
 ANEM uses 365 days, 2025-02-01 through 2026-01-31. Shanxi comparisons use the
 common 354 days, 2024-07-21 through 2025-07-09, across 50 forecast scenarios;
@@ -111,11 +119,11 @@ Historical submission/validation ordering uses the original times stored in
 
 | Paper result | Code entry |
 |---|---|
-| Overall profit and paired gains | `attribution/code/figures/overall_profit_four_cases_v1/draw_profit_previews.py` |
-| Shanxi scenario 017 strategy process | `attribution/code/figures/shanxi_strategy_process_v6/draw_figure12.py` |
-| Shanxi scenario 017, week 30 | `attribution/code/figures/shanxi_week30_case_v4/draw_figure13.py` |
-| 3/7/14-day window sensitivity | `attribution/code/figures/window_sensitivity_v6/draw_profit_sensitivity.py` |
-| Forecast scenarios | `attribution/code/figures/forecast_scenarios_v2/draw_forecast_scenarios.py` |
+| Overall profit and paired gains | `attribution/code/figures/overall_profit_four_cases/draw_profit_previews.py` |
+| Shanxi scenario 017 strategy process | `attribution/code/figures/shanxi_strategy_process/draw_figure12.py` |
+| Shanxi scenario 017, week 30 | `attribution/code/figures/shanxi_week30_case/draw_figure13.py` |
+| 3/7/14-day window sensitivity | `attribution/code/figures/window_sensitivity/draw_profit_sensitivity.py` |
+| Forecast scenarios | `attribution/code/figures/forecast_scenarios/draw_forecast_scenarios.py` |
 | Real-world ANEM storage comparison | Cell 4 (zero-based index 3) of `attribution/code/strategies/ANEM/storage/draw_image.ipynb` |
 
 The storage comparison uses the archived `ANEM/storage/legacy_strategies`

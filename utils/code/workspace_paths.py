@@ -144,7 +144,21 @@ def original_source_path(value):
         rel = p.relative_to(CODE_ROOT)
     except ValueError:
         return p
-    candidate = NativePath(resolve_path(catalog()['original_sources_directory'])) / rel
+    # The ZIP retains the source names used when the experiments were recorded.
+    logical = 'code/' + rel.as_posix()
+    for current, original in sorted(catalog().get('source_aliases', {}).items(),
+                                    key=lambda item: -len(item[0])):
+        if _prefix(logical, current):
+            logical = original + logical[len(current):]
+            break
+    candidate = NativePath(resolve_path(catalog()['original_sources_directory'])) / logical.removeprefix('code/')
+    if not candidate.is_file():
+        current = 'code/' + rel.as_posix()
+        for key, archived in sorted(catalog().get('frozen_source_paths', {}).items(),
+                                    key=lambda item: -len(item[0])):
+            if _prefix(current, key):
+                candidate = NativePath(resolve_path(archived + current[len(key):]))
+                break
     if not candidate.is_file():
         raise FileNotFoundError(
             f'Missing frozen experiment source: {candidate}. '

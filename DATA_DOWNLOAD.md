@@ -2,7 +2,9 @@
 
 Download [**APEN_data_and_experiments.zip**](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing) from Google Drive.
 The shared file is readable by anyone with the link and is 9,253,440,935 bytes.
-Use this archive with code release **v1.0.0**.
+The same archive supports code releases **v1.0.0** and **v1.1.0**.
+Its original directory names and contents are unchanged. Current source entries
+and their matching archive paths are listed in [REPRODUCING.md](REPRODUCING.md).
 
 Use the release's [`data_archive.json`](data_archive.json) for the exact file count and size.
 The complete archive includes the existing historical experiment variants as

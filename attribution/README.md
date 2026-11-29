@@ -14,4 +14,6 @@
 
 固定与滚动基线可能共用同一份 CSV/NPZ；`STRATEGY_RUNS.csv` 中相应记录指向同一存档。论文选用口径见 `../PAPER_RESULTS.md`。
 
-当前论文窗口敏感性图的源码在 `code/figures/window_sensitivity_v6`，结果在 `results/SHANXI/retailer/figures/window_sensitivity_v6`；附录场景图源码在 `code/figures/forecast_scenarios_v2`，结果在 `results/scenario_figures/forecast_scenarios_v2`。
+当前论文窗口敏感性图的源码在 `code/figures/window_sensitivity`，结果在 `results/SHANXI/retailer/figures/window_sensitivity_v6`；附录场景图源码在 `code/figures/forecast_scenarios`，结果在 `results/scenario_figures/forecast_scenarios_v2`。
+
+澳洲滚动随机代码位于 `code/experiments/ANEM/thermal/rolling_stochastic` 和 `code/experiments/ANEM/storage/rolling_stochastic`，分别对应论文火电与储能。通用物理模型与核查函数位于 `code/experiments/ANEM/shared`。原始结果目录保留归档时的名称。

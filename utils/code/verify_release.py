@@ -63,6 +63,10 @@ def check_portable_paths():
             if new.startswith('code/') and '/others/' not in new:
                 expected = clone/new.removeprefix('code/')
                 assert Path(paths.resolve_path(old)) == expected, old
+        for old, new in local.catalog().get('source_aliases', {}).items():
+            if '/code/' not in old:
+                continue
+            assert Path(paths.resolve_path(new)) == clone/old.removeprefix('code/'), new
         sample = clone/'data/timestamp_example.txt'
         sample.parent.mkdir(); sample.write_text('static path test\n')
         database = sqlite3.connect(clone/'ARCHIVE_TIMESTAMPS.sqlite3')
@@ -106,6 +110,12 @@ def check_sources(paths):
         elif path.suffix == '.sh':
             subprocess.run(['bash', '-n', str(path)], check=True, capture_output=True)
             counts['shell_files'] += 1
+        if path.suffix == '.py':
+            for node in ast.walk(ast.parse(text)):
+                if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == 'mapped_call'
+                        and (len(node.args) < 2 or not isinstance(node.args[1], (ast.List, ast.Tuple)))):
+                    failures.append(f'Incomplete path adapter: {relative}:{node.lineno}')
         if ('code' in relative.parts and 'results' not in relative.parts
                 and path.name != 'path_catalog.json'):
             if re.search(r'/(?:Users|home)/[^/]+/', text):
@@ -122,7 +132,9 @@ def check_data(paths):
     def require(relative):
         if relative and relative not in checked:
             checked.add(relative)
-            if not (ROOT/relative).exists(): failures.append(relative)
+            # Extracting the original ZIP can restore an index with old source
+            # names. Resolve those names through the same catalog as the code.
+            if not Path(paths.resolve_path(ROOT/relative)).exists(): failures.append(relative)
     parsing = ROOT/'rule_parsing/results/paper/PARSING_SOURCES.csv'
     with parsing.open(encoding='utf-8-sig', newline='') as source:
         rows = list(csv.DictReader(source))
@@ -172,8 +184,41 @@ def check_data(paths):
     for name in ('model.py', 'policy_support.py', 'run_experiment.py'):
         assert paths.original_source_path(code/name).read_bytes() == (saved/name).read_bytes(), name
         comparisons += 1
+    for relative, function_name in [
+        ('attribution/code/experiments/ANEM/shared/market_models.py', 'thermal'),
+        ('attribution/code/experiments/ANEM/storage/rolling_stochastic/battery_model.py', 'solve_bess_bidding'),
+    ]:
+        live = ROOT/relative
+        frozen = paths.original_source_path(live)
+        def function_tree(path):
+            return ast.dump(next(node for node in ast.parse(path.read_text()).body
+                                 if isinstance(node, ast.FunctionDef) and node.name == function_name))
+        assert function_tree(live) == function_tree(frozen), relative
     return {'parsing_sources': len(rows), 'strategy_cases': count,
-            'indexed_paths_checked': len(checked), 'frozen_source_comparisons': comparisons}
+            'indexed_paths_checked': len(checked), 'frozen_source_comparisons': comparisons,
+            'anem_model_function_comparisons': 2}
+
+
+def check_paper_entries(files):
+    """Check the public layout and selected assets without importing experiments."""
+    names = {path.relative_to(ROOT).as_posix() for path in files}
+    assert not any(re.search(r'_v\d+(?=[_.\-/]|$)', name) for name in names), 'Versioned public path'
+    root = 'attribution/code/experiments/ANEM/'
+    for asset, recorded_asset in [('storage', 'battery'), ('thermal', 'thermal')]:
+        name = root + asset + '/rolling_stochastic/run.py'
+        assert name in names
+        tree = ast.parse((ROOT/name).read_text())
+        main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'main')
+        selected = [node for node in ast.walk(main) if isinstance(node, ast.List)
+                    and node.elts and all(isinstance(x, ast.Constant) and x.value in ('thermal', 'battery') for x in node.elts)]
+        assert selected and all([x.value for x in node.elts] == [recorded_asset] for node in selected), name
+        assert any(isinstance(node, ast.Call) and node.args
+                   and isinstance(node.args[0], ast.Constant) and node.args[0].value == '--output'
+                   and any(k.arg == 'required' and isinstance(k.value, ast.Constant) and k.value.value is True for k in node.keywords)
+                   for node in ast.walk(main)), name
+    assert root+'shared/market_models.py' in names
+    assert root+'shared/market_audit.py' in names
+    return 'passed'
 
 
 def main():
@@ -182,6 +227,7 @@ def main():
     args = parser.parse_args()
     files = public_files()
     result = {'public_files': len(files), **check_sources(files)}
+    result['paper_entry_checks'] = check_paper_entries(files)
     paths = check_portable_paths()
     result['relocated_path_checks'] = 'passed'
     if args.with_data:

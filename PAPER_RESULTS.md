@@ -24,11 +24,20 @@
 | SHANXI 售电商 | attribution/results/SHANXI/retailer/lookback_7d/agent_full_period_v4 | 原运行档案覆盖 361 天，论文共同评价期为 2024-07-21—2025-07-09 的 354 天、50 场景 |
 | PJM 储能光伏 | attribution/results/PJM/storage_pv/lookback_7d/agent_seven_day_v1 | 2025-06-15—2025-10-31，139 天、50 场景；最新五方法汇总为 rolling_completion_v1/summary |
 
-tab:comparison、fig:overall_profit_gain、fig:paired_attribution_gain 的绘图数据保存在 `attribution/results/paper_figures/overall_profit_four_cases_v1`；原程序为 `attribution/code/figures/overall_profit_four_cases_v1/draw_profit_previews.py`。
+tab:comparison、fig:overall_profit_gain、fig:paired_attribution_gain 的绘图数据保存在 `attribution/results/paper_figures/overall_profit_four_cases`；原程序为 `attribution/code/figures/overall_profit_four_cases/draw_profit_previews.py`。
 
 山西售电商 354 天七天窗口汇总位于 `attribution/results/SHANXI/retailer/lookback_3d/agent_three_day_v1/historical_seven_day_same_dates_summary.csv`，虽然文件位于三天实验存档内，其内容是七天历史实验在共同日期上的汇总。Optimal 对应同目录 `groundtruth_gurobi_v1/five_method_profit_summary.csv` 的 groundtruth 行。不能用七天档案里的全期 361 天总额替换主表。
 
 山西火电也完整归档于 `attribution/results/SHANXI/thermal`，但没有放入论文当前四主体主表。
+
+澳洲 rolling stochastic 现用代码各保留一个入口：
+
+| 主体 | 当前代码入口 | 原始结果目录 |
+|---|---|---|
+| 火电 | `attribution/code/experiments/ANEM/thermal/rolling_stochastic/run.py` | `attribution/results/ANEM/thermal/rolling_stochastic/australia_rolling_v2` |
+| 储能 | `attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py` | `attribution/results/ANEM/storage/rolling_stochastic/australia_rolling_v1` |
+
+完整 ZIP 保留其他历史结果，论文主表仍采用上述两个方法，不因目录命名改变结果选择。
 
 ## 现实储能对比表
 
@@ -54,9 +63,9 @@ tab:comparison2 使用 `attribution/code/strategies/ANEM/storage/draw_image.ipyn
 
 ## 场景与现有复现入口
 
-场景代码见 `attribution/code/scenario_generation`，原实验模块完整保存在 `attribution/code/experiments`；数据见 `data/scenarios`，生成计划和附录见 `data/scenario_plans`。
+场景代码见 `attribution/code/scenario_generation`，当前论文采用的实验入口保存在 `attribution/code/experiments`；数据见 `data/scenarios`，生成计划和附录见 `data/scenario_plans`。
 
-当前论文窗口图的已保存 PDF 与 `window_sensitivity_v6` 一致，附录 `fig:forecast_scenarios` 的已保存 PDF 与 `attribution/results/scenario_figures/forecast_scenarios_v2/forecast_scenarios.pdf` 一致。对应绘图源码分别在 `attribution/code/figures/window_sensitivity_v6` 和 `attribution/code/figures/forecast_scenarios_v2`，输入指向分类结果或场景目录。旧窗口图 v5 和场景图 v1 继续保留。
+当前论文窗口图源码为 `attribution/code/figures/window_sensitivity`，附录场景图源码为 `attribution/code/figures/forecast_scenarios`；对应原始图件仍位于完整档案中的 `window_sensitivity_v6` 和 `forecast_scenarios_v2` 目录。
 
 `attribution/results/scenario_figures/backtesting_dataset_v1` 保存回看窗口示意图的预览。
 

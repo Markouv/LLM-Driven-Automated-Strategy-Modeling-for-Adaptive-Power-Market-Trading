@@ -21,7 +21,7 @@ that fresh model calls reproduce identical answers.
    statistics, numerical replay and new-authoring workflows.
 4. Check source provenance in [DATA_SOURCES.md](DATA_SOURCES.md).
 
-Code release: **v1.0.0**. Download the complete [data and experiment archive](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing)
+Code release: **v1.1.0**. Download the complete [data and experiment archive](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing)
 (9.25 GB), then extract it into the repository root. File counts, size and the
 shared URL are recorded in [data_archive.json](data_archive.json).
 
@@ -44,6 +44,13 @@ Environment folders, credentials and full experiment results are excluded by
 inside saved records are resolved by `utils/code/workspace_paths.py` without
 editing the records. The original root recorded in `path_catalog.json` is a
 compatibility alias, not a required local directory.
+
+The public code contains one rolling stochastic entry per Australian asset:
+`attribution/code/experiments/ANEM/thermal/rolling_stochastic/run.py` and
+`attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py`.
+These are the thermal and storage methods used in the paper. Active code and
+figure directory names have no experimental version suffix. Historical inputs,
+results and frozen sources in the Drive ZIP keep their original names.
 
 ## Environment and validation
 

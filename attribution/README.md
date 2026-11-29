@@ -1,19 +1,42 @@
-# 归因改进
+# Attribution-guided strategy adaptation
 
-`code/llm` 保留原归因、提取、反思、修正、大模型代码生成与流水线脚本；`code/strategies` 按市场和主体保存原优化模型、结算代码和笔记本；`code/experiments` 保留各实验代码完整目录及原说明；`code/scenario_generation` 汇集场景代码入口和旧预处理脚本；`code/figures` 保存原绘图程序。
+Start with the repository-root [reproduction guide](../REPRODUCING.md).
+[RUNNING_EXPERIMENTS.md](../RUNNING_EXPERIMENTS.md) gives numerical replay and
+external API commands; [PAPER_RESULTS.md](../PAPER_RESULTS.md) maps each paper
+experiment to code, inputs and saved outputs.
 
-`results` 按 ANEM、PJM、SHANXI 分市场，再按 thermal、storage、retailer、storage_pv 分主体。`with_attribution` 与 `without_attribution` 分开；多场景实验包含 `001`—`050`、周目录、每日记录和源代码快照。
+## Code
 
-- ANEM：各主体下分别保存 baseline、rolling_stochastic、with_attribution、without_attribution、optimal；多主体汇总放在 ANEM/shared。
-- SHANXI/retailer：lookback_3d、lookback_7d、lookback_14d 分开；固定/滚动基线及共同参考在 baseline_and_reference；早期试跑在 history。
-- SHANXI/thermal：正式七天实验和边界修正前历史试跑分开。论文四主体主表不包含该火电实验。
-- PJM/storage_pv：七天实验保留 fixed、rolling、groundtruth 和两种自适应的所有原档案，最新汇总在 rolling_completion_v1/summary。
-- legacy_strategies 和 legacy_llm：保存旧策略逐份结果及其大模型记录，不能直接视为新版实验。
+- `code/llm`: original external API clients and pipelines; `generate_proposal.py`
+  submits a new policy for a controller-prepared case.
+- `code/strategies`: original market/participant models, settlement and notebooks.
+- `code/experiments`: scenario builders, numerical controllers, saved-policy
+  replay and audits, grouped by market and participant.
+- `code/scenario_generation`: links to current scenario entries and historical
+  preprocessing utilities.
+- `code/figures`: paper figure/statistics scripts.
 
-[STRATEGY_CASES.csv.gz](results/STRATEGY_CASES.csv.gz) 区分候选 proposal.py 与实际部署 accepted_strategy.py；候选未通过验收时，部署文件可能是回退策略。不能只用提案重建利润。
+## Results
 
-固定与滚动基线可能共用同一份 CSV/NPZ；`STRATEGY_RUNS.csv` 中相应记录指向同一存档。论文选用口径见 `../PAPER_RESULTS.md`。
+The complete archive is grouped by ANEM, PJM and SHANXI, then participant.
+Adaptive branches retain their own `with_attribution` / `without_attribution`
+records; multi-scenario cases use `001`–`050`, weekly and daily directories.
 
-当前论文窗口敏感性图的源码在 `code/figures/window_sensitivity`，结果在 `results/SHANXI/retailer/figures/window_sensitivity_v6`；附录场景图源码在 `code/figures/forecast_scenarios`，结果在 `results/scenario_figures/forecast_scenarios_v2`。
+| Case | Layout and paper selection |
+|---|---|
+| ANEM thermal/storage | Per-asset fixed, selected rolling, adaptive, Optimal and reference inputs; cross-asset summaries in `results/ANEM/shared` |
+| Shanxi retailer | `lookback_3d`, `lookback_7d`, `lookback_14d`; shared baseline/reference results; the paper uses 354 common days |
+| PJM storage + PV | `lookback_7d/agent_seven_day_v1`; final five-method summaries in `rolling_completion_v1/summary` |
+| Shanxi thermal | Supplementary experiments, outside the main four-case table |
+| Legacy strategies | Historical runs; the ANEM storage monthly records are still required for the paper's real-world comparison |
 
-澳洲滚动随机代码位于 `code/experiments/ANEM/thermal/rolling_stochastic` 和 `code/experiments/ANEM/storage/rolling_stochastic`，分别对应论文火电与储能。通用物理模型与核查函数位于 `code/experiments/ANEM/shared`。原始结果目录保留归档时的名称。
+[STRATEGY_RUNS.csv](results/STRATEGY_RUNS.csv) indexes runs/code;
+[STRATEGY_CASES.csv.gz](results/STRATEGY_CASES.csv.gz) indexes individual cases.
+A submitted candidate can fail acceptance: use `deployed_strategy` and its
+settlement to reproduce profit, rather than assuming every proposal was deployed.
+
+Current ANEM rolling entries are `code/experiments/ANEM/thermal/rolling_stochastic`
+and `code/experiments/ANEM/storage/rolling_stochastic`. Only the paper's thermal
+calibrated and storage uncalibrated comparators have current public entries.
+Calibrated storage reference inputs remain necessary for adaptive fallback.
+Frozen archive names are retained for path compatibility.

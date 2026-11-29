@@ -1,12 +1,44 @@
-# 规则解析
+# Low-hallucination market-rule parsing
 
-`code/original` 保留原解析、修正及评估脚本；`code/prompts` 保留原规则提示词；共享大模型 API 位于 `../utils/code/API`。`code/reference_coverage` 收齐原覆盖率计算代码，含当前和历史口径。`code/paper_analysis` 是 APEN 原统计和绘图脚本副本。
+Follow [REPRODUCING.md](../REPRODUCING.md) for environment setup, data extraction,
+commands and expected paper values. The saved-label statistics require no new
+LLM calls. Fresh generation is described separately in
+[RUNNING_EXPERIMENTS.md](../RUNNING_EXPERIMENTS.md).
 
-`results/NER`、`results/PJM`、`results/SHANXI` 按三轮归档。每轮保留原始日期目录名；以 `_refine` 结尾的是该轮修正过程，以 `_refine_eval` 结尾的是修正后评估。初始解析是 round_1。
+## Code
 
-论文所用 39 份带人工标签的数学表达文件列在 [PARSING_SOURCES.csv](results/paper/PARSING_SOURCES.csv)，各目录中的所有模型评估回答、中间 JSON、修正输出一并保留。
+- `code/original`: original generation, cross-evaluation and refinement scripts.
+- `code/prompts`: original rule prompts; shared API clients are in `../utils/code/API`.
+- `code/reference_coverage`: current and historical coverage construction tools.
+- `code/paper_analysis`: the paper statistics collector and table/figure renderer.
 
-当前覆盖率口径在 `results/coverage/current`：第三轮人工正确输出拆分、去重形成的固定参照，NER 437、PJM 717、SHANXI 437。`results/coverage/evidence/source_instances.json` 保存跨轮原始正确输出证据。其他分母及历史口径在 `results/coverage/history`，不得混入当前论文数据。
+From the repository root, after downloading the archive:
 
-`results/paper/analysis/parsing_metrics.json` 对应论文三轮 HR/Recall 及汇总图；`final_round_vote_audit.json` 对应最终轮接受错误审计。原审计记录中的缺失评价和不确定结果照原样保留。
+```bash
+python rule_parsing/code/paper_analysis/collect_parsing_results.py
+python rule_parsing/code/paper_analysis/render_parsing_results.py
+```
 
+These write derived metrics, vote audits, tables and the parsing-round figure
+under `results/paper`. Use a working extraction and retain the downloaded ZIP.
+
+## Inputs and results
+
+`results/NER`, `results/PJM` and `results/SHANXI` contain the three rounds.
+Round 1 is initial generation; `_refine` directories contain correction outputs
+and `_refine_eval` directories contain cross-evaluation. Original batch dates
+and names remain in the archive.
+
+[PARSING_SOURCES.csv](results/paper/PARSING_SOURCES.csv) selects the 39 human-labelled
+mathematical-output files and their evaluator directories. The fixed recall
+reference is `results/coverage/current`, with cross-round evidence in
+`results/coverage/evidence/source_instances.json`: 437 NER, 717 PJM and 437
+Shanxi independent rule units. Do not mix historical coverage denominators
+from `results/coverage/history` into the current paper tables.
+
+`results/paper/analysis/parsing_metrics.json` contains three-round HR/recall;
+`final_round_vote_audit.json` records final-round evaluator votes and unresolved
+cases. Tables are in `results/paper/tables`, figures in `results/paper/figures`.
+Expected pooled HR is 16.56% to 6.41%; GPT 5.4 HR is 3.77% to 1.68%, with
+80.20% final recall. New generations require new labels and correspondence
+checks; the saved annotations apply to the distributed outputs only.

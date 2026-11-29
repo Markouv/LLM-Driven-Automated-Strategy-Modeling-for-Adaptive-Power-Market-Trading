@@ -2,8 +2,9 @@
 
 [![Static checks](https://github.com/Markouv/LLM-Driven-Automated-Strategy-Modeling-for-Adaptive-Power-Market-Trading/actions/workflows/static-checks.yml/badge.svg)](https://github.com/Markouv/LLM-Driven-Automated-Strategy-Modeling-for-Adaptive-Power-Market-Trading/actions/workflows/static-checks.yml)
 
-Research code and saved-result reproduction materials for the current APEN manuscript.
-本仓库公开代码与精简论文材料；数据及完整实验档案通过单个 Google Drive ZIP 提供。
+Research code and reproduction materials for the current APEN manuscript.
+Code and compact paper outputs are in Git; the complete inputs and experimental
+records are distributed in a single downloadable ZIP.
 
 The framework combines low-hallucination market-rule parsing with attribution-guided
 strategy adaptation. The current paper evaluates rule parsing in NER, PJM and
@@ -15,15 +16,19 @@ that fresh model calls reproduce identical answers.
 
 ## Start here
 
-1. Read [PAPER_RESULTS.md](PAPER_RESULTS.md) for the exact paper-to-result mapping.
-2. Get the data and complete experiment ZIP from [DATA_DOWNLOAD.md](DATA_DOWNLOAD.md).
-3. Follow [REPRODUCING.md](REPRODUCING.md) for environment setup and the distinct
-   statistics, numerical replay and new-authoring workflows.
-4. Check source provenance in [DATA_SOURCES.md](DATA_SOURCES.md).
+1. Follow [REPRODUCING.md](REPRODUCING.md) from a clean checkout: install Python
+   dependencies, extract the archive, check the inputs, then rebuild paper
+   statistics and figures. Each step lists commands, outputs and expected values.
+2. Download [APEN_data_and_experiments.zip from Google Drive](https://drive.google.com/file/d/1UqG0pK6K1G56PeZcfuLsOa8QPrN4uVOw/view?usp=drive_link).
+   See [DATA_DOWNLOAD.md](DATA_DOWNLOAD.md) for the size and extraction layout.
+3. Use [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) for numerical replay and
+   new external API experiments, with separate output directories.
+4. Use [PAPER_RESULTS.md](PAPER_RESULTS.md) to locate each paper experiment's
+   code, inputs and results; [DATA_SOURCES.md](DATA_SOURCES.md) describes data provenance.
 
 The main branch supplies external API generation and the paper-selected result
-layout. Releases v1.0.0 and v1.1.0 remain historical snapshots. Archive availability
-and the current upload status are stated in [DATA_DOWNLOAD.md](DATA_DOWNLOAD.md).
+layout. Releases v1.0.0 and v1.1.0 remain historical snapshots. Use the current
+paper-selected ZIP linked above with these main-branch instructions.
 
 ## Layout
 

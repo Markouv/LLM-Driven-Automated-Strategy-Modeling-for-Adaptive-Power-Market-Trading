@@ -1,93 +1,55 @@
-山西售电商完整期间实验：保存策略后的数值复现
+Shanxi retailer: saved-policy reproduction, seven-day window
 
-适用范围
-使用现有50条预测轨迹、真实市场数据和5200份已提交策略，重新进行交易求解、历史验收、结算和统计。
-评价期为2024-07-14至2025-07-09，共361天；前7天为预热。历史窗口7天，按周更新，末周4天。
-本入口不重新生成预测场景，不重新调用proposal generator编写策略，也不调用项目的外部模型API。
-冻结策略后的数值复现与重新生成proposal generator提案是两项不同的实验；后者不能据此承诺逐字相同。
+Use reproduce_saved_experiment.py from the repository root after extracting
+the complete archive and installing requirements-solver.txt. Recorded versions:
+Python 3.11.8, NumPy 1.26.4, pandas 2.3.3, SciPy 1.11.1, Gurobi 12.0.1.
+Numerical replay needs a valid Gurobi license. Statistics mode imports the same
+modules but performs no optimization. None of these modes calls an LLM.
 
-推荐入口
-reproduce_saved_experiment.py
+Independent commands (each requires a new output):
 
-环境
-原实验使用Python 3.11.8、NumPy 1.26.4、pandas 2.3.3、SciPy 1.11.1、gurobipy 12.0.1。
-直接依赖版本见requirements-reproduce.txt。Gurobi另需可用的本地许可证。
-当前电脑已验证的Python为 python；系统的默认python3不是同一个环境。
-以下命令从项目根目录执行。换电脑时使用安装了上述依赖的Python解释器。
+python attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py --mode statistics --output outputs/replay/shanxi_7d_statistics
+python attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py --mode sample --workers 2 --output outputs/replay/shanxi_7d_sample
+python attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py --mode full --workers 2 --output outputs/replay/shanxi_7d_full
 
-抽样重放与全期统计（本轮实际执行的检查）
-python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py" --mode sample --workers 4 --output code/attribution/results/SHANXI/retailer/reproduction_runs/reproduce_sample_new
+Statistics re-settles saved bids against actual load/prices, including all five
+cost components, rather than copying the stored profit column. Sample/full
+also re-solve historical acceptance gates, deployed policies and fixed/rolling
+baselines. Sample defaults to 11 scenario-week pairs; --case 17:30 selects one
+pair and can be repeated. Full covers all 2,600 scenario-week pairs and both
+branches (5,200 updates). Each mode rebuilds statistics for all 72,200 saved
+method-days across 50 scenarios and the full 361-day archive.
 
-仅重新结算全部保存决策并汇总统计（不重新优化）
-python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py" --mode statistics --output code/attribution/results/SHANXI/retailer/reproduction_runs/reproduce_statistics_new
+The archive evaluates 2024-07-14 through 2025-07-09, with earlier warmup inputs.
+The PAPER comparison uses 354 common days, 2024-07-21 through 2025-07-09.
+Filter daily records to those dates before summing within scenarios and taking
+means/confidence intervals. REPRODUCING.md and RUNNING_EXPERIMENTS.md show the
+exact table sources and common-period aggregation command.
 
-自选场景周，同时重放两分支及两种基线
-python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py" --mode sample --case 36:14 --case 50:52 --output code/attribution/results/SHANXI/retailer/reproduction_runs/reproduce_selected_new
+Inputs are distributed across data/scenarios/SHANXI/retailer (truth, reference,
+50 formal trajectories), attribution/results/SHANXI/retailer/baseline_and_reference
+(baseline decisions), and lookback_7d/agent_full_period_v4 (policies and results).
+The portable path layer resolves the original combined run layout. Leave the
+default --base-run and --source-run unless intentionally supplying a complete
+alternative layout; a copied single policy or CSV is not a full replay input.
+Keep reproduction_sources, source_snapshot and ARCHIVE_TIMESTAMPS.sqlite3.
 
-完整重新优化（本轮未执行这一大规模模式）
-python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py" --mode full --workers 4 --output code/attribution/results/SHANXI/retailer/reproduction_runs/reproduce_full_new
+Outputs: preflight.json, resettled_daily.csv, four_method_profit_summary.csv,
+paired_profit_comparisons.csv, per-scenario summaries, statistics_reproduction.json
+and completion.json. Sample/full add replays/NNN/week_WW and
+replay_case_summary.csv; full adds fresh_gurobi_* tables. Failure writes
+failure.json and exits unsuccessfully. full_fresh_optimization is true only for
+full mode. An inspection or sampled result is not evidence of all-case solving.
 
-每次必须指定新的输出目录，且位于原实验结果目录之外。已有完成标记不会被用来跳过重算。
-macOS长时间运行可在Python命令前加 caffeinate -is，防止自动休眠打断求解；进程结束即释放。
-可以从任意工作目录启动脚本：将脚本路径写成绝对路径，并提供 --base-run、--source-run、--output 的绝对路径。本轮已专门从 /tmp 检查这种用法。
+The original gate uses three design days followed by four validation days;
+each validation day uses only earlier calibration data. It requires gain above
+0.01 CNY and at least three days no worse than fixed minus 0.01 CNY; otherwise
+the original fixed policy is deployed. Saved policies, bounds, settlement and
+acceptance rules are unchanged. Checks use 0.0001 CNY money tolerance and
+0.000001 bid/quantity tolerance, rather than identical solver-log bytes.
 
-输入路径
-默认base-run：code/attribution/results/SHANXI/retailer/baseline_and_reference
-默认source-run：上述base-run内的agent_full_period_v4
-可以通过 --base-run 和 --source-run 改变数据/策略位置；不会通过这些参数改变交易模型、历史窗口或验收规则。
-
-必须保留的文件
-1. 项目代码目录 code/attribution/code/experiments/shanxi_retailor_50，以及原交易模型目录
-   code/attribution/code/strategies/SHANXI/retailer 中的 strategy_old.py、settlement.py。
-   复现入口会将当前源码与原实验source_snapshot比较，发现变化时明确报错。
-2. base-run中的truth.npz、scenarios/formal/formal_001.npz至formal_050.npz。
-3. base-run/results/formal中的50份baselines_NNN.csv及50份baseline_bids_NNN.npz。
-4. source-run中的protocol.json、environment_versions.json、source_snapshot，以及两分支全部逐场景周目录。
-   逐案proposal.py是冻结提案；验收标记只作比较，不控制新一轮验收。
-   决策、验证表、求解器输入和轨迹作为对照证据保留。
-5. source-run中的原始统计CSV，用于比较新算出的结果。
-只复制某一份策略代码、统计CSV或source_snapshot到任意目录，不能替代完整输入和正确的项目模块布局。
-
-入口实际做什么
-statistics模式从每份保存的Q_bid、Q_bid_segment、P_bid及真实负荷/价格重新计算五项结算成本与利润。
-它不拿已保存利润作为新计算的来源。全部50场景、361天、四方法均纳入，重新生成264行方法统计、396行配对统计及逐场景表。
-场景是统计样本单位；先求361天累计利润，再计算50个累计值的均值与双侧95% Student t置信区间。
-配对比较先在同一场景内相减，再计算区间，不相减两组区间端点。
-
-sample模式在上述全期重结算之外，对预先列出的11个场景周分别重放两分支。
-每案从冻结提案重建内部情景，并实际调用Gurobi。
-历史前3天对应原策略设计信息；后4天的校准数据依次为之前3、4、5、6天。
-这4天的固定策略参照也重新优化。累计增益大于0.01元且至少3天不低于固定策略减0.01元时通过，否则回退原固定策略。
-验收之后，重新运行该评价周的全部交易日，并重算固定策略、滚动随机优化。
-首周验证在预热期，专门重新求解该时期固定策略；不依赖只包含361个评价日的基线CSV提供这些预热日。
-比较内容包括内部情景/权重/约束输入、报量报价、优化目标、五项成本、利润和验收决定。
-枚举仍只在Gurobi完成后提供核查参考，不产生执行决策。
-
-full模式使用同一求解逻辑覆盖2600个场景周对，即5200次分支周更新；再单独汇总全部新优化结果。
-本轮实际验证的是sample与statistics模式，没有把抽样通过表述为全量重新优化已经完成。
-
-关键输出
-protocol.json：此次复现的输入位置、范围和抽样清单。
-preflight.json：环境与原源码快照比较。
-resettled_daily.csv：全部72200条由保存决策重结算的记录。
-four_method_profit_summary.csv、paired_profit_comparisons.csv：全期、按周、按月统计。
-statistics_reproduction.json：新结算/统计与存档的数值差异。
-replays/NNN/week_WW：本次重新求解的策略、输入、Gurobi轨迹、验收及结算中间结果。
-replay_case_summary.csv：每个抽样场景周的重算数量与最大差异。
-completion.json：实际完成范围；full_fresh_optimization只有full模式才为true。
-failure.json：若执行失败，记录错误；不会把失败样本静默排除。
-
-历史脚本的用途及限制
-continue_full_policy_replay.py 是proposal generator协作续跑控制器，遇到完成标记会跳过，并等待尚未提交的提案；它不是清空后自动生成整套实验的复现命令。
-run_full_policy_replay.py 负责第4周起的延续，初始化时复制前三周。直接对第1周使用其评价函数还会缺少预热期的基线索引。本入口统一重算首周参照，避免混用入口。
-run_gurobi_policy_replay.py 是前三周后端替换实验入口，不能当作完整361天的执行入口。
-summarize_full_policy_replay.py 读取保存结果、审计并汇总，不重新优化；默认还会在原目录重写派生汇总及完成标记。本入口把全部复现输出放在独立目录。
-audit_full_policy_replay.py 是全流程证据审计，核对保存解和源信息，不调用优化器。它还需要保留v2/v3历史目录与相关时序记录；数值重放本身不以重新生成作者过程为前提。
-full_agent_w*.py 是当时proposal generator明确写出的策略修改记录脚本，依赖当时的前序代码，不是重新推理的自动proposal generator。
-build_full_period_workbook.mjs 是Excel排版导出脚本，保留了本机绝对路径并依赖@oai/artifact-tool。当前复现入口输出同口径数值CSV，不重建Excel版式；不能将该排版脚本称作可直接迁移的一键执行入口。
-
-数值解释
-原优化模型、冻结策略、内部情景、共同申报约束、验收阈值和利润口径没有修改。
-CSV读取及不同求和顺序可能产生极小浮点差异；不能要求每个文件的文本字节、运行时间和Gurobi搜索日志都相同。
-以金额差异小于0.0001元、报量/报价差异小于0.000001，以及验收决定相同作为检查阈值；实际差异详见本轮报告。
-在其他Gurobi版本、硬件和依赖版本上仍应重新运行检查，当前结果不是对所有软件环境的保证。
+run_full_policy_replay.py is a new-proposal continuation with a recorded
+three-week prefix; it is not the saved-policy full-replay entry. The standalone
+summarizers/audits may rewrite derived reports in their default run directories.
+Workbook export is optional and is not needed for the paper's numeric CSVs.
+For external API workflows, see repository-root RUNNING_EXPERIMENTS.md.

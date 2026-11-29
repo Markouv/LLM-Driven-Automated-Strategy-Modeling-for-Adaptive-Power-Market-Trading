@@ -12,7 +12,7 @@ Saved daily results: attribution/results/ANEM/thermal/rolling_stochastic/austral
 Saved annual summaries: attribution/results/ANEM/shared/australia_rolling_v2
 Shared aligned inputs and unit parameters: attribution/results/ANEM/shared/australia_rolling_v1
 Evaluation: 2025-02-01 to 2026-01-31, 365 days; saved profit AUD 1,403,184,559.889528.
-These original archive names remain compatible with the existing Drive ZIP.
+Use the current paper-selected ZIP linked in repository-root DATA_DOWNLOAD.md.
 
 Numerical replay requires Python 3.11, the recorded numerical dependencies,
 Gurobi and the downloaded archive. From the repository root, choose a NEW output:
@@ -33,3 +33,6 @@ Calibration choices use past days, but the saved setup retains offline-corrected
 energy forecasts, known actual FCAS and independent daily initial states.
 The quotation rule can affect realized clearing; changes relative to earlier
 records cannot be attributed solely to calibration-strength selection.
+
+Complete setup and independent replay steps: repository-root
+REPRODUCING.md and RUNNING_EXPERIMENTS.md.

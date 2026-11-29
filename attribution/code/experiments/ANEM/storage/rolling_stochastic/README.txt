@@ -10,11 +10,12 @@ Code entry: attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py
 Saved daily results: attribution/results/ANEM/storage/rolling_stochastic/australia_rolling_v1
 Saved inputs and annual summaries: attribution/results/ANEM/shared/australia_rolling_v1
 Evaluation: 2025-02-01 to 2026-01-31, 365 days; saved profit AUD 7,005,931.636272135.
-The archive uses the asset key "battery". The original archive names are
-retained so the existing Google Drive ZIP remains directly usable.
+The archive uses the asset key "battery". Original archive names remain in the current paper-selected ZIP for compatibility.
 
 Numerical replay requires Python 3.11, the recorded numerical dependencies,
-Gurobi and the downloaded data. From the repository root, choose a NEW output:
+Gurobi and the downloaded data. Install openpyxl>=3.1,<4 as well: the shared
+input builder reads the unit-registration workbook. From the repository root,
+choose a NEW output:
 
 python attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py prepare --output outputs/ANEM/storage/rolling_stochastic
 python attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py run --output outputs/ANEM/storage/rolling_stochastic
@@ -28,3 +29,6 @@ are documented in PAPER_RESULTS.md and REPRODUCING.md.
 The saved setup retains offline-corrected energy forecasts, actual FCAS
 prices treated as known, and independent daily initial states. It is a
 retrospective benchmark under those assumptions.
+
+Complete setup and independent replay steps: repository-root
+REPRODUCING.md and RUNNING_EXPERIMENTS.md.

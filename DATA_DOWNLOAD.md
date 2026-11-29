@@ -1,9 +1,13 @@
 # Data and experiment archive
 
-The **paper-selected** archive edition is awaiting upload to Google Drive.
-The [earlier release link](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing)
-corresponds to v1.0.0 and v1.1.0; its availability is unverified.
-See `data_archive.json` for archive size, contents and download status.
+Download the current **paper-selected** archive:
+
+**[APEN_data_and_experiments.zip — Google Drive](https://drive.google.com/file/d/1UqG0pK6K1G56PeZcfuLsOa8QPrN4uVOw/view?usp=drive_link)**
+
+The file is shared for anyone with the link to read. Use Drive's Download action;
+large ZIPs may not have a browser preview. This archive matches the current
+`main` layout. The earlier v1.0.0/v1.1.0 link is a historical edition.
+See `data_archive.json` for the current URL, size and contents.
 
 The paper-selected archive retains rule-parsing outputs, human labels and
 cross-evaluations; market/scenario inputs; submitted and deployed policies;
@@ -54,4 +58,6 @@ python utils/code/release_archive.py verify /path/to/APEN_data_and_experiments.z
 ```
 
 See [DATA_SOURCES.md](DATA_SOURCES.md) for source attribution and redistribution
-scope, and [REPRODUCING.md](REPRODUCING.md) for replay and new-generation workflows.
+scope. Follow [REPRODUCING.md](REPRODUCING.md) to rebuild the paper statistics
+and figures, or [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) to replay saved
+policies and configure new model-generation experiments.

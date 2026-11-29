@@ -1,74 +1,147 @@
-# APEN/apen.tex 实验对应关系
+# Paper experiments, inputs and expected results
 
-本索引列出 APEN/apen.tex 的实验与已保存结果的对应关系。路径相对于本 code 目录。
+Paths are relative to the repository root. Download and extract the current
+[complete archive](DATA_DOWNLOAD.md) before following [REPRODUCING.md](REPRODUCING.md).
+[RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) contains the numerical and API
+commands. Paper labels below identify the current manuscript items independently
+of any later figure/table renumbering.
 
-## 低幻觉规则解析
+## Rule parsing
 
-| 论文内容 | 归档位置 | 对应口径 |
+| Paper item | Code entry | Inputs | Saved output |
+|---|---|---|---|
+| `tab:parsing_ner`, `tab:parsing_pjm`, `tab:parsing_shanxi` | `rule_parsing/code/paper_analysis/collect_parsing_results.py`, then `render_parsing_results.py` | 39 annotated sources/evaluator directories in `rule_parsing/results/paper/PARSING_SOURCES.csv`; fixed coverage evidence | `rule_parsing/results/paper/tables/parsing_metrics.tex` |
+| `fig:parsing_rounds` | Same collector/renderer | `rule_parsing/results/paper/analysis/parsing_metrics.json` | `rule_parsing/results/paper/figures/parsing_rounds.pdf` |
+| `tab:accepted_errors` | Same collector/renderer | Final-round evaluator responses, without replacing missing votes by inherited labels | `rule_parsing/results/paper/tables/parsing_accepted_errors.tex`; `analysis/final_round_vote_audit.json` |
+| `fig:eval_result`, `fig:refine_result` | Saved illustrative assets | Shanxi settlement-rule examples in the three-round archive | `rule_parsing/results/paper/figures/eval_result.pdf`, `refine_result.pdf` |
+
+Rule texts are in `data/rules`; original generation/evaluation/refinement code
+is in `rule_parsing/code/original`, prompts in `rule_parsing/code/prompts`.
+Round 1 is initial parsing; rounds 2/3 are refinement and cross-evaluation.
+Use `rule_parsing/results/coverage/current` and
+`coverage/evidence/source_instances.json`: the fixed reference has 437 NER,
+717 PJM and 437 Shanxi rule units. Other historical denominators in
+`coverage/history` are not inputs to the paper tables. Expected headline
+statistics: pooled HR 16.56% to 6.41%; GPT 5.4 HR 3.77% to 1.68%, final recall
+80.20%. See REPRODUCING.md for the count-pooling convention.
+
+## Main four-case comparison
+
+Code entries in this table are below `attribution/code/experiments/`.
+
+| Case/method | Entry | Input | Saved result |
+|---|---|---|---|
+| ANEM fixed, both assets | `ANEM/shared/australia_fixed/run.py` | Adaptive aligned arrays, shared physical/settlement models and thermal unit parameters | `attribution/results/ANEM/shared/australia_fixed_v1`; daily results under each asset's `baseline` |
+| ANEM thermal rolling | `ANEM/thermal/rolling_stochastic/run.py` | Aligned arrays and unit parameters in `ANEM/shared/australia_rolling_v1` | `attribution/results/ANEM/thermal/rolling_stochastic/australia_rolling_v2`; summaries in `ANEM/shared/australia_rolling_v2` |
+| ANEM storage rolling | `ANEM/storage/rolling_stochastic/run.py` | ANEM market data and archived baseline inputs | `attribution/results/ANEM/storage/rolling_stochastic/australia_rolling_v1`; summaries in `ANEM/shared/australia_rolling_v1` |
+| ANEM adaptive, both branches | `ANEM/shared/australia_adaptive/engine.py`; saved deployment replay: `replay.py` | `attribution/results/ANEM/shared/australia_adaptive_v1/aligned_inputs.npz`; saved policies and calibrated reference inputs | Per-asset `with_attribution` / `without_attribution` case trees; shared `australia_adaptive_v1` summaries |
+| ANEM Optimal, both assets | `ANEM/shared/australia_optimal/run.py` | Same aligned actual prices; retained physical constraints and daily initial states | `attribution/results/ANEM/shared/australia_optimal_v1`; per-asset `optimal` trees |
+| Shanxi retailer, 7 days | `SHANXI/retailer/shanxi_retailor_50/reproduce_saved_experiment.py` | `data/scenarios/SHANXI/retailer`; `attribution/results/SHANXI/retailer/baseline_and_reference`; saved branch policies | `attribution/results/SHANXI/retailer/lookback_7d/agent_full_period_v4` |
+| PJM storage + PV | `PJM/storage_pv/pjm_storage_pv_50/run_experiment.py`; audits described in RUNNING_EXPERIMENTS.md | `data/scenarios/PJM/storage_pv/scenario_review_v1`; frozen proposals and original numerical model | `attribution/results/PJM/storage_pv/lookback_7d/agent_seven_day_v1` |
+
+The shared/per-asset ANEM layouts are joined by the portable path catalog; do
+not flatten the archive or create substitute copies of missing legacy paths.
+Thermal rolling is calibrated; storage rolling is uncalibrated seven-day
+residual rolling. Storage calibrated inputs/decisions under
+`attribution/results/ANEM/storage/reference_baseline/australia_adaptive_v1`
+are adaptive initialization/acceptance/fallback dependencies, not another
+standalone paper comparator.
+
+| Case | Paper evaluation | Summary selection |
 |---|---|---|
-| tab:parsing_ner / parsing_pjm / parsing_shanxi | rule_parsing/results/paper/tables/parsing_metrics.tex | 三市场、八模型、三轮 |
-| fig:parsing_rounds | rule_parsing/results/paper/figures/parsing_rounds.pdf | 分子、分母合并后的跨市场指标 |
-| 三轮原始人工标注及全部评估回答 | rule_parsing/results/paper/PARSING_SOURCES.csv；results/NER、PJM、SHANXI/round_1—3 | 39 份标注文件；修正中间结果也全部保留 |
-| Recall 固定参照与逐规则证据 | rule_parsing/results/coverage/current；coverage/evidence/source_instances.json | NER 437、PJM 717、SHANXI 437；第三轮正确输出独立规则并集 |
-| tab:accepted_errors | rule_parsing/results/paper/tables/parsing_accepted_errors.tex；paper/analysis/final_round_vote_audit.json | 最终轮评估回答的接受票，不使用继承标签替代 |
-| fig:eval_result / fig:refine_result | rule_parsing/results/paper/figures；SHANXI 三轮 jiesuan 结果目录 | 山西结算规则修正示例 |
+| ANEM thermal/storage | 365 days, 2025-02-01–2026-01-31; one path per asset | `ANEM/shared/australia_fixed_v1/profit_summary.csv` for Baseline; `australia_optimal_v1/profit_summary.csv` for rolling, adaptive and Optimal |
+| Shanxi retailer | 354 days, 2024-07-21–2025-07-09; 50 scenarios | `SHANXI/retailer/lookback_3d/agent_three_day_v1/historical_seven_day_same_dates_summary.csv`; Optimal from `groundtruth_gurobi_v1/five_method_profit_summary.csv` in the same directory |
+| PJM storage + PV | 139 days, 2025-06-15–2025-10-31; 50 scenarios | `PJM/storage_pv/lookback_7d/agent_seven_day_v1/rolling_completion_v1/summary/profit_summary.csv` |
 
-统计结果保存在 `rule_parsing/results/paper/analysis/parsing_metrics.json`；原论文统计脚本在 `rule_parsing/code/paper_analysis`，原覆盖率构建脚本在 `rule_parsing/code/reference_coverage`。历史 coverage/source/intact_ratio 结果在 coverage/history，分母不同，不应用于当前论文表。
+Summary paths above are below `attribution/results`. The Shanxi seven-day
+archive covers 361 days, but the paper uses the 354-day common period. Its
+common-period seven-day summary is physically stored alongside the three-day
+experiment. ANEM storage Baseline must be **7.261 million**, not the older
+**7.154 million** baseline retained inside the Optimal comparison archive.
 
-## 四主体主表与总体收益图
+For `tab:comparison`, expected profits are:
 
-| 主体 | 主结果目录 | 论文选择 |
+| Method | ANEM thermal (AUD million) | ANEM storage (AUD million) | Shanxi retailer (CNY million) | PJM storage+PV (USD million) |
+|---|---:|---:|---:|---:|
+| Baseline | 1375.691 | 7.261 | 15.203 | 5.513 |
+| Rolling stochastic | 1403.185 | 7.006 | 19.455 | 5.551 |
+| Non-attribution adaptive | 1405.872 | 7.159 | 30.013 | 5.606 |
+| Attribution-guided adaptive | 1408.316 | 7.317 | 31.250 | 5.873 |
+| Optimal | 1441.557 | 9.156 | 36.959 | 10.716 |
+
+The figure entry is
+`attribution/code/figures/overall_profit_four_cases/draw_profit_previews.py`.
+Its output directory is `attribution/results/paper_figures/overall_profit_four_cases`.
+`cumulative_profit_gain.pdf` maps to `fig:overall_profit_gain`;
+`paired_attribution_gain.pdf` maps to `fig:paired_attribution_gain`.
+`figure_data.json`, `cumulative_gain_data.csv` and `paired_attribution_gain.csv`
+retain units, periods and plotted values. Confidence intervals are over 50
+complete scenario totals (Student t, 49 degrees of freedom); paired intervals
+first subtract within matching scenarios. ANEM has no scenario confidence band.
+
+## Real-world storage comparison
+
+`tab:comparison2` uses code cell 4 (zero-based index 3) of
+`attribution/code/strategies/ANEM/storage/draw_image.ipynb`. Its inputs are the
+monthly `summary_adjusted.csv` files in
+`attribution/results/ANEM/storage/legacy_strategies`, March 2025–January 2026.
+The exclusion set is 20250208, 20250513, 20251125, 20251126, 20251218, 20251219
+and 20260110; 20250208 is outside the selected months.
+
+The attribution-guided policy uses improve0 in March–May, improve2 in
+June–November, and improve3 in December–January. Non-attribution uses
+improve1_heuristic, improve2_heuristic and improve3_heuristic in those periods.
+Expected AUD totals: Baseline 4,635,748.427; Real-world 4,870,012.450;
+Non-attribution 5,041,561.661; Attribution-guided 5,047,401.534;
+Optimal 6,773,692.615. See
+`attribution/results/ANEM/storage/real_world_table_check.json`.
+The separate `analysis/australia_battery_real_comparison_v1` archive does not
+replace this paper table or its recorded monthly policy switches.
+
+## Window sensitivity and Shanxi scenario 017
+
+Paths in the following table are below `attribution/results/SHANXI/retailer`.
+All sensitivity summaries use the same 354 days and 50 scenarios.
+
+| Window | Code below `attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/` | Paper summary |
 |---|---|---|
-| ANEM 火电 | attribution/results/ANEM/thermal；ANEM/shared | 365 天，2025-02-01—2026-01-31；baseline=fixed_v1，rolling=rolling_v2，两种 adaptive=adaptive_v1 |
-| ANEM 储能 | attribution/results/ANEM/storage；ANEM/shared | 同上；rolling=rolling_v1；Baseline 必须取 fixed_v1 的 7.261 百万，不能取 optimal_v1 汇总内的旧基线 7.154 百万 |
-| SHANXI 售电商 | attribution/results/SHANXI/retailer/lookback_7d/agent_full_period_v4 | 原运行档案覆盖 361 天，论文共同评价期为 2024-07-21—2025-07-09 的 354 天、50 场景 |
-| PJM 储能光伏 | attribution/results/PJM/storage_pv/lookback_7d/agent_seven_day_v1 | 2025-06-15—2025-10-31，139 天、50 场景；最新五方法汇总为 rolling_completion_v1/summary |
+| 3 days | `replay_three_day_saved.py` | `lookback_3d/agent_three_day_v1/groundtruth_gurobi_v1/five_method_profit_summary.csv` |
+| 7 days | `reproduce_saved_experiment.py` | `lookback_3d/agent_three_day_v1/historical_seven_day_same_dates_summary.csv` |
+| 14 days | `replay_fourteen_day_saved.py` | `lookback_14d/agent_fourteen_day_v1/full_period_profit_summary.csv` |
 
-tab:comparison、fig:overall_profit_gain、fig:paired_attribution_gain 的绘图数据保存在 `attribution/results/paper_figures/overall_profit_four_cases`；原程序为 `attribution/code/figures/overall_profit_four_cases/draw_profit_previews.py`。
+Use `mean_profit`, `ci95_low`, `ci95_high`, selecting the full/common-period
+rows. Three-day and fourteen-day saved policies/cases are in their respective
+lookback directories; all windows use the saved Shanxi scenario data.
 
-山西售电商 354 天七天窗口汇总位于 `attribution/results/SHANXI/retailer/lookback_3d/agent_three_day_v1/historical_seven_day_same_dates_summary.csv`，虽然文件位于三天实验存档内，其内容是七天历史实验在共同日期上的汇总。Optimal 对应同目录 `groundtruth_gurobi_v1/five_method_profit_summary.csv` 的 groundtruth 行。不能用七天档案里的全期 361 天总额替换主表。
-
-山西火电也完整归档于 `attribution/results/SHANXI/thermal`，但没有放入论文当前四主体主表。
-
-澳洲 rolling stochastic 现用代码各保留一个入口：
-
-| 主体 | 当前代码入口 | 原始结果目录 |
+| Paper item | Drawing entry below `attribution/code/figures/` | Result below `attribution/results/SHANXI/retailer/figures/` |
 |---|---|---|
-| 火电 | `attribution/code/experiments/ANEM/thermal/rolling_stochastic/run.py` | `attribution/results/ANEM/thermal/rolling_stochastic/australia_rolling_v2` |
-| 储能 | `attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py` | `attribution/results/ANEM/storage/rolling_stochastic/australia_rolling_v1` |
+| `tab:lookback_profit`, `fig:lookback_profit` | `window_sensitivity/draw_profit_sensitivity.py` | `window_sensitivity_v6/figure_data.json`, `window_profit_sensitivity.pdf` |
+| `fig:shanxi_retailer_case` | `shanxi_strategy_process/draw_figure12.py` | `shanxi_strategy_process_v6/figure12_strategy_process.pdf`, case CSVs |
+| `fig:shanxi_week30_case` | `shanxi_week30_case/draw_figure13.py` | `shanxi_week30_case_v4/figure13_key_update.pdf`, diagnostics/validation/deployment CSVs |
 
-当前下载包仅保留上述两个独立 rolling 对照。归因实验仍使用校准滚动策略作为初始化和失败回退，其必要输入与决策保存在各主体的 `reference_baseline/australia_adaptive_v1` 中，不能将其当作另一套论文对照。
+The example uses both branches of scenario `017` in the seven-day archive;
+the detailed case uses `with_attribution/017/week_30`. Expected window means
+and the executable figure commands are in REPRODUCING.md.
 
-## 现实储能对比表
+## Scenarios, individual policies and supplementary experiments
 
-tab:comparison2 使用 `attribution/code/strategies/ANEM/storage/draw_image.ipynb` 第 4 个单元（零基索引 3）的旧版计算口径，与全年四主体主表不同。
+Current scenario constructors are in the market/participant experiment folders,
+with entry links collected under `attribution/code/scenario_generation`.
+Inputs/parameters are in `data/{market_data,scenarios,scenario_plans}`.
+`attribution/code/figures/forecast_scenarios/draw_forecast_scenarios.py` reads
+saved scenarios for the appendix figure; saved outputs are under
+`attribution/results/scenario_figures/forecast_scenarios_v2`.
 
-数据来自 `attribution/results/ANEM/storage/legacy_strategies` 各策略目录的 `summary_adjusted.csv`。月份为 2025-03 至 2026-01；原排除集合为 20250208、20250513、20251125、20251126、20251218、20251219、20260110，其中 20250208 本身不在所选月份。
+`attribution/results/STRATEGY_RUNS.csv` lists runs and code entries;
+`STRATEGY_CASES.csv.gz` indexes 22,812 archived cases, including historical and
+supplementary cases. It is not the count of main-paper adaptive submissions.
+The `proposal` is a candidate; `deployed_strategy` is the accepted or fallback
+policy that actually produced trades. Consult acceptance/completion records
+before associating a proposal with a reported profit.
 
-按已保存 CSV 只读加总得到：Baseline 4,635,748.427；Real-world 4,870,012.450；Non-attribution 5,041,561.661；Attribution-guided 5,047,401.534；对应 Optimal 6,773,692.615 AUD，与论文显示精度一致。
-
-有归因切换依次使用 improve0（3—5 月）、improve2（6—11 月）、improve3（12—1 月）；无归因对应 improve1_heuristic、improve2_heuristic、improve3_heuristic。核对记录为 `attribution/results/ANEM/storage/real_world_table_check.json`。新的 `analysis/australia_battery_real_comparison_v1` 结果另存，不可替代这张旧口径表。
-
-## 山西场景 017 与窗口敏感性
-
-| 论文内容 | 已保存材料 |
-|---|---|
-| fig:shanxi_retailor_case | attribution/results/SHANXI/retailer/figures/shanxi_strategy_process_v6；七天实验两分支的 017 场景 |
-| fig:shanxi_week30_case | attribution/results/SHANXI/retailer/figures/shanxi_week30_case_v4；七天实验 with_attribution/017/week_30 |
-| tab:lookback_profit / fig:lookback_profit | attribution/results/SHANXI/retailer/figures/window_sensitivity_v6 |
-
-窗口图使用共同 354 天、50 场景：3 天为 `lookback_3d/agent_three_day_v1/groundtruth_gurobi_v1/five_method_profit_summary.csv`，7 天为同一实验根中的 `historical_seven_day_same_dates_summary.csv`，14 天为 `lookback_14d/agent_fourteen_day_v1/full_period_profit_summary.csv`。这些路径均位于 attribution/results/SHANXI/retailer 下。
-
-绘图程序位于 `attribution/code/figures`；各版本的数值数据、说明和导出图件位于对应结果目录。
-
-## 场景与现有复现入口
-
-场景代码见 `attribution/code/scenario_generation`，当前论文采用的实验入口保存在 `attribution/code/experiments`；数据见 `data/scenarios`，生成计划和附录见 `data/scenario_plans`。
-
-当前论文窗口图源码为 `attribution/code/figures/window_sensitivity`，附录场景图源码为 `attribution/code/figures/forecast_scenarios`；对应原始图件仍位于完整档案中的 `window_sensitivity_v6` 和 `forecast_scenarios_v2` 目录。
-
-`attribution/results/scenario_figures/backtesting_dataset_v1` 保存回看窗口示意图的预览。
-
-售电商 7 天入口为 `reproduce_saved_experiment.py`，3/14 天为 `replay_three_day_saved.py` / `replay_fourteen_day_saved.py`。PJM 的 `audit_completed.py`、`audit_rolling_completion.py` 及山西火电 `replay.py` 包含原抽样核查流程，不能直接称为全部实验的完整重跑入口。详情见 [REPRODUCING.md](REPRODUCING.md) 和各实验 README/REPRODUCTION 文件。当前运行入口以本说明及逐策略索引为准。
-
-完整输入、原始评估和实验记录从 [Google Drive ZIP 下载说明](DATA_DOWNLOAD.md) 获取；PJM 场景的实际来源见 [DATA_SOURCES.md](DATA_SOURCES.md)。
+Shanxi thermal (`attribution/code/experiments/SHANXI/thermal/shanxi_fire_50`,
+results under `attribution/results/SHANXI/thermal`), earlier trials and legacy
+strategy examples are supplementary. They are not part of the four-case main
+table. Retained archived filenames and frozen sources keep their historical
+names for compatibility. They do not add extra rolling comparator entries to
+the current ANEM main experiment.

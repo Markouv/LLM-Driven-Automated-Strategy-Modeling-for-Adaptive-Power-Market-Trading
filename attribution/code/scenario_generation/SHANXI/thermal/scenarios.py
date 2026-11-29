@@ -1,0 +1,1 @@
+../../../experiments/SHANXI/thermal/shanxi_fire_50/scenarios.py

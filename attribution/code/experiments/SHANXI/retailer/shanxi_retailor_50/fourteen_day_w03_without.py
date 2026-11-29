@@ -1,0 +1,65 @@
+"""Kov: explicit week 03 without-attribution proposals, one decision per case."""
+from record_fourteen_day_proposals import record
+
+BRANCH = 'without_attribution'
+WEEK = 3
+
+record(BRANCH,WEEK,1,'六日负荷均偏差仅0.47MW而日前误差标准差28.90元且日均残差反复变号；沿用小幅收缩均值校准，将中心化联合残差幅度0.8提高至0.9以保留观测波动，不外推最近两日方向。',edits=[('0.8*(r-center)','0.9*(r-center)')])
+record(BRANCH,WEEK,2,'负荷实际减预测均值0.38MW且每日正负不一，日前六天有五日日均残差为负；将负荷均值系数0.75降至0.35、日前系数0.25升至0.5，仍用样本长度收缩及联合残差，六天不足以断言偏差持续。',edits=[('np.array([0.75,0.,0.25])','np.array([0.35,0.,0.5])')])
+record(BRANCH,WEEK,3,'负荷均偏差约0.01MW无需定向修正，日前误差标准差29.50元、日均残差由负转正但样本短；保留零中心模型，将联合扰动幅度0.85提高至0.95覆盖较大价格散布，不拟合增长趋势。',edits=[('0.85*noise','0.95*noise')])
+record(BRANCH,WEEK,4,'负荷均偏差接近零、日前标准差32.53元且后三日方向混合；继承无定向平移策略，将当前中心权重0.45降至0.35、经验联合情景总权重升至0.65，体现较大误差散布而不假定日均偏差持续。',edits=[('np.r_[0.45,np.full(len(hf),0.55/len(hf))]','np.r_[0.35,np.full(len(hf),0.65/len(hf))]')])
+record(BRANCH,WEEK,5,'负荷均偏差0.05MW且日均正负交替，日前标准差33.37元、最近两日偏高不能确认持续；取消微小负荷均值平移并把联合残差幅度0.9升至1.0，保留中心权重0.35而不追逐末日涨幅。',edits=[('np.array([0.25,0.,0.])','np.array([0.,0.,0.])'),('0.9*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,6,'日前实际减预测日均六日中五日为正、总体3.11元，但标准差30.51元且晚间残差16.67元；在已有负荷小幅校准上加入0.35倍全日均值的日前修正并沿用样本长度收缩，暂不拟合仅六天的逐时偏差。',edits=[('np.array([0.25,0.,0.])','np.array([0.25,0.,0.35])')])
+record(BRANCH,WEEK,7,'日前日均残差五日为正支持已有收缩修正；负荷日均残差在约-2.24至1.85MW反复变号，取消负荷均值0.25系数，保留联合扰动和日前0.5系数，不把微小平均负荷偏差当成固定偏移。',edits=[('np.array([0.25,0.,0.5])','np.array([0.,0.,0.5])')])
+record(BRANCH,WEEK,8,'日前均偏差仅-0.41元但标准差33.72元、日均正负混合；保留无均值平移，将联合残差幅度0.85提高到1.0以反映散布，负荷日均比例0.994至1.007不支持方向性外推。',edits=[('0.85*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,9,'负荷实际减预测均值0.63MW，前四日为正而后两日转负，日前日均残差亦混合；加入0.35倍负荷全日均值并以n/(n+4)收缩，联合波动仍中心化，弱修正不把前段低估当作持续趋势。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.9*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.35,0.,0.])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.9*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,10,'负荷实际减预测仅0.35MW且有负日，原0.75校准偏强；日前日均四正两负、均值3.27元，改为负荷0.4与日前0.25的温和收缩校准，保留联合散布且不延续首日16.38元偏差。',edits=[('np.array([0.75,0.,0.])','np.array([0.4,0.,0.25])')])
+
+record(BRANCH,WEEK,11,'六日日均负荷比例均略高于1、实际减预测负荷均值0.53MW；长协均偏差仅0.08元且每日变号，日前三正三负。将均值校准由长协0.5改成负荷0.4，保留n/(n+4)收缩与联合波动，避免解释为确定趋势。',edits=[('np.array([0.,0.5,0.])','np.array([0.4,0.,0.])')])
+record(BRANCH,WEEK,12,'日前实际减预测五日为正且均值2.51元；负荷均值受第5日3.89MW影响，长协均偏差-0.07元很小。取消长协0.5修正并加入日前0.4收缩均值，负荷仍不平移以免追随单日负荷异常。',edits=[('np.array([0.,0.5,0.])','np.array([0.,0.,0.4])')])
+record(BRANCH,WEEK,13,'日前日均前四日为负而末两日13.85及9.61元为正，六日均值不足2元；取消日前0.25定向平移，沿用已有小幅长协修正与0.9联合扰动，不依据两天正偏差外推未来。',edits=[('np.array([0.,0.5,0.25])','np.array([0.,0.5,0.])')])
+record(BRANCH,WEEK,14,'负荷实际减预测六日五负、均值-0.42MW，日前日均方向混合；在无平移基线上加入0.4倍负荷均值且以n/(n+4)收缩，保留联合残差；首日负荷反向故仅作弱校准。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.85*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.4,0.,0.])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.85*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,15,'负荷实际减预测均值-1.08MW、五日为负，日前五日为正且均值3.15元；将负荷校准0.25升至0.5并加入日前0.35，保持n/(n+4)收缩及联合扰动；存在反向日，六天不足以全量纠偏。',edits=[('np.array([0.25,0.,0.])','np.array([0.5,0.,0.35])')])
+record(BRANCH,WEEK,16,'负荷实际减预测均值1.01MW且五日为正，日前误差标准差40.81元、日均残差四负两正；保留原日前0.5收缩，增加负荷0.5修正并将联合残差0.85升至0.95，以兼顾重复负荷偏差和较大价格不确定性。',edits=[('np.array([0.,0.,0.5])','np.array([0.5,0.,0.5])'),('0.85*(r-r.mean(axis=0))','0.95*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,17,'日前六日均偏差约零、各日残差正负交替，负荷也有-3.25与2.68MW反向日；删除原日前0.75均值校准，保留0.8中心化联合情景，避免在扩展历史短样本时放大不稳定价格方向。',edits=[('np.array([0.,0.,0.75])','np.array([0.,0.,0.])')])
+record(BRANCH,WEEK,18,'日前标准差36.35元、日均四负两正且末日-14.56元，负荷均偏差仅0.11MW；保留较弱日前均值修正，将经验联合情景总权重0.55升至0.65、中心权重降至0.35，不将末日降幅作为持续趋势。',edits=[('np.r_[0.45,np.full(len(hf),0.55/len(hf))]','np.r_[0.35,np.full(len(hf),0.65/len(hf))]')])
+record(BRANCH,WEEK,19,'日前实际减预测均值-3.55元、四日日均为负且四个六小时块均负；新增0.5倍日前均值并以n/(n+4)收缩，保持中心化联合情景。负荷仅末日明显偏高，不据此添加负荷方向修正。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.85*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.,0.,0.5])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.85*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,20,'长协均偏差0.08元、日均正负交替，日前实际减预测均值3.17元且四日为正；取消长协0.5均值校准，保留已有日前0.5收缩及联合扰动。长协偏差不足以支持方向修正，日前亦保持保守收缩。',edits=[('np.array([0.,0.5,0.5])','np.array([0.,0.,0.5])')])
+
+record(BRANCH,WEEK,21,'负荷实际减预测均值0.04MW而日前均值3.33元，日前末四日为正、前两日为负；取消负荷微量平移并加入日前0.35收缩均值，保留联合波动，不将六日内转正视为已确认持久变化。',edits=[('np.array([0.25,0.,0.])','np.array([0.,0.,0.35])')])
+record(BRANCH,WEEK,22,'负荷均偏差-0.12MW、各日残差从-1.69至1.45MW反复换向，日前均偏差0.31元也接近零；取消负荷0.5均值平移，保留0.9联合残差和经验权重0.65，避免以小净偏差驱动定向申报。',edits=[('np.array([0.5,0.,0.])','np.array([0.,0.,0.])')])
+record(BRANCH,WEEK,23,'日前实际减预测四日日均为负、四个时段块均负，但第5日-17.12元拉低全窗均值；新增日均残差中位数的0.5倍日前校准并以n/(n+4)收缩，保留联合残差，不把单日大偏差完整移植至未来。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.85*(r-r.mean(axis=0))],axis=0)','    shift = np.median(r.mean(axis=1),axis=0)*np.array([0.,0.,0.5])*(len(hf)/(len(hf)+4.))\n    base = current+shift\n    outcomes = np.concatenate([base[None],base[None]+0.85*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,24,'日前实际减预测均值7.98元主要来自末两日26.00与19.89元，其余四日接近零或负；均值平移改为日均残差中位数、日前系数改0.5并取消微小长协校准，仍收缩且保留散布，以限制两日集中偏差支配全时段校准。',edits=[('r.mean(axis=(0,1))*np.array([0.,0.5,0.25])','np.median(r.mean(axis=1),axis=0)*np.array([0.,0.,0.5])')])
+record(BRANCH,WEEK,25,'负荷均偏差0.16MW、日前均偏差-0.31元，日前日均正负各半且无一致方向；取消原负荷0.25和日前0.75均值校准，保留0.9中心化联合情景与原权重，避免小样本方向性噪声被较高系数放大。',edits=[('np.array([0.25,0.,0.75])','np.array([0.,0.,0.])')])
+record(BRANCH,WEEK,26,'长协实际减预测均值-0.085元、日均三正三负而原校准系数0.75；取消长协定向修正，保留日前0.25的弱收缩和0.9联合扰动。日前四日日均为负但有反向日，未增加纠偏强度。',edits=[('np.array([0.,0.75,0.25])','np.array([0.,0.,0.25])')])
+record(BRANCH,WEEK,27,'负荷实际减预测均值-1.01MW且五日为负，日前均值-2.35元且五日为负；将负荷修正0.25升至0.5、加入日前0.35，继续n/(n+4)收缩与联合情景，保留对首末反向日的不确定性。',edits=[('np.array([0.25,0.,0.])','np.array([0.5,0.,0.35])')])
+record(BRANCH,WEEK,28,'日前实际减预测均值-5.32元、五日日均负且四个时段块全负；长协均偏差仅0.04元且日均交替。保留负荷0.5，取消长协0.25并加入日前0.5的收缩校准，不因五日同向而作全量修正。',edits=[('np.array([0.5,0.25,0.])','np.array([0.5,0.,0.5])')])
+record(BRANCH,WEEK,29,'负荷实际减预测均值0.31MW、日均三正三负，日前亦有明显反向日；把负荷均值系数0.75降至0.25，保留联合散布及现有权重，避免将较小平均负荷误差当成稳定缺口。',edits=[('np.array([0.75,0.,0.])','np.array([0.25,0.,0.])')])
+record(BRANCH,WEEK,30,'负荷实际减预测均值1.11MW且五日日均为正，日前也五正但均值3.46元受第2日15.73元影响；新增负荷0.5、日前0.25并以n/(n+4)收缩，保留原联合情景，不将价格单日偏差全额校正。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.85*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.5,0.,0.25])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.85*(r-r.mean(axis=0))],axis=0)')])
+
+record(BRANCH,WEEK,31,'负荷均偏差-0.10MW且日均三正三负，日前日均从11.72到-12.79元波动；取消负荷0.25均值校准，继续0.85中心化联合扰动。净负荷偏差过小且缺少同向证据，不额外拟合价格趋势。',edits=[('np.array([0.25,0.,0.])','np.array([0.,0.,0.])')])
+record(BRANCH,WEEK,32,'负荷均偏差仅-0.02MW、日前均偏差-0.87元而标准差28.28元；维持无定向平移，把联合扰动0.85温和提高至0.9，保留中心权重0.45，主要表达六日误差散布并避免小均值外推。',edits=[('0.85*(r-r.mean(axis=0))','0.9*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,33,'负荷前三日负残差、后三日正残差且均值小，长协均偏差仅-0.09元；日前实际减预测四日日均为负、均值-1.94元。将负荷和长协0.25系数取消，改为日前0.35的收缩校准，保留联合散布而不追逐负荷换向。',edits=[('np.array([0.25,0.25,0.])','np.array([0.,0.,0.35])')])
+record(BRANCH,WEEK,34,'负荷标准差8.46MW但均偏差0.22MW，末两日日均-2.31与2.77MW反向；日前标准差34.05元且日均混合。负荷均值系数0.75降至0.2，联合扰动0.9升至1.0，削弱不稳定方向并保留较大散布。',edits=[('np.array([0.75,0.,0.])','np.array([0.2,0.,0.])'),('0.9*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,35,'日前实际减预测均值2.87元、五日日均正且四个时段块全正；负荷均偏差仅0.17MW。新增0.5倍日前均值并以n/(n+4)收缩，保留原联合情景及中心权重；存在反向价格日，故不全额校正。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.85*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.,0.,0.5])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.85*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,36,'负荷日均平均受第3日-3.20MW影响、其余多日为正，日前日均亦反复变号且标准差26.69元；不添加方向性平移，将中心化联合残差幅度0.9改为1.0以完整保留观测日际散布，仍给当前预测0.45权重。',edits=[('0.9*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,37,'继承策略为固定预测，六日负荷和日前净偏差分别约-0.32MW、-0.64元，日前标准差32.04元且日均三正三负；从固定策略新增零中心联合残差情景，幅度0.85、总权重0.55及当前预测0.45，不引入前提案的方向校准。短窗只支持表达不确定性。',body='''r = ha-hf
+noise = r-r.mean(axis=0)
+outcomes = np.concatenate([current[None],current[None]+0.85*noise],axis=0)
+outcomes[:,:,0] = np.maximum(outcomes[:,:,0],0.)
+weights = np.r_[0.45,np.full(len(hf),0.55/len(hf))]
+return expected_cap(current,upper,outcomes,weights)''')
+record(BRANCH,WEEK,38,'日前实际减预测六日日均全部为正、均值3.45元；负荷均偏差-0.09MW且日均换向。新增0.5倍日前均值、采用n/(n+4)收缩，保留联合残差和原权重；六日同向仍不能证明未来恒定偏差。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.9*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.,0.,0.5])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.9*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,39,'负荷与日前均偏差仅0.10MW和-0.40元，但标准差8.80MW和38.64元、时段块残差反向；取消原负荷及日前0.5均值校准，联合残差幅度0.85升至1.0，保留散布且避免均值被大噪声误读。',edits=[('np.array([0.5,0.,0.5])','np.array([0.,0.,0.])'),('0.85*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,40,'负荷实际减预测均值-1.22MW、末四日日均均负，日前均值仅0.77元且三正三负；将原日前0.5修正换成负荷0.5，继续n/(n+4)收缩及0.9联合扰动，不将负荷近期偏差按趋势继续放大。',edits=[('np.array([0.,0.,0.5])','np.array([0.5,0.,0.])')])
+
+record(BRANCH,WEEK,41,'负荷实际减预测均值0.85MW且五日日均为正，日前均值3.08元但有两个负日；新增负荷0.5、日前0.25的均值校准并以n/(n+4)收缩，保留0.8联合扰动，价格校准弱于负荷以反映方向证据差别。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.8*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.5,0.,0.25])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.8*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,42,'日前实际减预测五日日均为负，但第3、4日约-17元而末日转9.67元；新增日均残差中位数0.5倍的日前修正并以n/(n+4)收缩，保留0.85联合情景，避免两日较大负残差支配全部校准。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.85*(r-r.mean(axis=0))],axis=0)','    shift = np.median(r.mean(axis=1),axis=0)*np.array([0.,0.,0.5])*(len(hf)/(len(hf)+4.))\n    base = current+shift\n    outcomes = np.concatenate([base[None],base[None]+0.85*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,43,'日前实际减预测均值2.80元、五日日均正，但第5日-15.31元说明存在显著反向风险；新增0.4倍日前全日均值并以n/(n+4)收缩，保留0.9联合扰动及中心权重，负荷均偏差小而不平移。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.9*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.,0.,0.4])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.9*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,44,'负荷五日日均低估支持原小幅负荷校准但末日反向；日前均偏差0.33元而标准差35.62元。保留负荷0.25修正，将联合残差幅度0.9升至1.0，不添加方向性的价格平移，以体现近乎零均值的大价格波动。',edits=[('0.9*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,45,'日前均偏差0.08元但标准差38.68元，长协日均残差末日-3.54元而其余多日接近零；保持无定向校准，将中心化联合扰动0.85升至1.0，保留末日联合冲击作为不确定性而不假定长协持续下偏。',edits=[('0.85*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))')])
+record(BRANCH,WEEK,46,'负荷实际减预测均值0.74MW，四日为正而末两日2.05及2.67MW偏大；新增0.35倍负荷均值并以n/(n+5)收缩，保留0.9联合情景，不依据末两日外推继续增长，日前均偏差小而不平移。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.9*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.35,0.,0.])*(len(hf)/(len(hf)+5.))\n    outcomes = np.concatenate([base[None],base[None]+0.9*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,47,'负荷实际减预测五日日均为正且四个时段块全正，均值1.45MW受第3日4.67MW影响；保留原日前0.25校准，新增日均负荷残差中位数的0.5倍并以n/(n+4)收缩，限制单日高负荷偏差影响且保留联合波动。',edits=[('    base = current+shift','    shift[0] = 0.5*np.median(r[:,:,0].mean(axis=1))*(len(hf)/(len(hf)+4.))\n    base = current+shift')])
+record(BRANCH,WEEK,48,'日前六小时块实际减预测依次-4.80、-3.73、7.70、10.94元，全天均值2.53元会抹平时段差异但只有六天；加入六小时块平均日前残差0.25倍、以n/(n+6)额外收缩，联合情景仍逐时中心化，负荷与长协不平移。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.9*(r-r.mean(axis=0))],axis=0)','    block = r.mean(axis=0).reshape(4,6,3).mean(axis=1)\n    shift = np.repeat(block,6,axis=0)*np.array([0.,0.,0.25])*(len(hf)/(len(hf)+6.))\n    base = current+shift\n    outcomes = np.concatenate([base[None],base[None]+0.9*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,49,'负荷实际减预测均值0.51MW、四日日均正且四个六小时块均正；日前均偏差0.38元且有11.44和-9.03元反向日。新增0.4倍负荷均值、以n/(n+4)收缩，保持价格零平移与原联合情景，不将短样本负荷偏差全量移植。',edits=[('    outcomes = np.concatenate([current[None],current[None]+0.9*(r-r.mean(axis=0))],axis=0)','    base = current + r.mean(axis=(0,1))*np.array([0.4,0.,0.])*(len(hf)/(len(hf)+4.))\n    outcomes = np.concatenate([base[None],base[None]+0.9*(r-r.mean(axis=0))],axis=0)')])
+record(BRANCH,WEEK,50,'日前均偏差0.98元而标准差37.03元、前四日日均负而末两日转正，负荷均偏差也仅-0.06MW；维持无定向平移，将联合残差幅度0.85升至1.0并把经验情景总权重0.55升至0.65，反映较大散布而不外推换向。',edits=[('0.85*(r-r.mean(axis=0))','1.0*(r-r.mean(axis=0))'),('np.r_[0.45,np.full(len(hf),0.55/len(hf))]','np.r_[0.35,np.full(len(hf),0.65/len(hf))]')])

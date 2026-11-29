@@ -1,0 +1,53 @@
+Kov 山西售电商十四天回测实验 策略作者协议
+
+你替代项目外部模型API，负责任务消息指定的一个分支、一个周次及全部50个场景。完成50案后按FOURTEEN_DAY_AUTHOR_HANDOFF.txt启动下一周全新作者，并立即结束本任务。每次对人沟通提及Kov。
+禁止网络、外部API、项目原API客户端。只使用本地允许文件和数值代码。不要提出用户澄清问题；技术问题发给根Agent。
+
+项目根 <repository parent>
+Python python
+代码目录 code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50
+本实验根 code/attribution/results/SHANXI/retailer/lookback_14d/agent_fourteen_day_v1
+案件目录 本实验根/BRANCH/NNN/week_WW
+BRANCH 为 without_attribution 或 with_attribution，NNN为001至050，WW以任务消息为准。
+
+允许读取的当前案件文件
+authoring_ready.json、agent_input.json、proposal_inputs.npz、previous_strategy.py、previous_proposal.py。
+只有 with_attribution 还可读取 attribution_report.json。
+可阅读共同接口 full_replay_support.py、gurobi_agent_replay_support.py、agent_replay_support.py、trading.py 和 record_fourteen_day_proposals.py。
+可读取自己本次编写的脚本、proposal.py、agent_decision.json、strategy_modification.txt，用于静态检查提交情况。
+
+禁止读取
+其他分支、其他周的报告或结果、旧实验结果/作者脚本、全期truth/forecast文件、预测场景标签/生成参数、任何验收结果或未来交易结果。
+禁止读取 diagnostic_calibration_inputs.npz、diagnostic_solver_records、historical_validation_inputs.npz、validation_daily.csv、economic_acceptance.json、realized_daily.csv、decisions.json、solver_trace或比较/统计文件，即使它们已在案件目录生成。
+禁止调用prepare/evaluate/data、任何optimizer或自行回测候选；静态语法检查允许。所有交易/验收求解由根Agent控制器执行。
+
+信息与机制
+作者显式目标历史为连续6天（每日24小时），可看同日预测/实际误差、自己实际利润和五项成本，以及推理截止日可知的自有策略和提案。
+ordinary_forecast_feedback.forecast_error_statistics.bias 的符号为预测减实际；actual_minus_forecast_daily_means 的符号为实际减预测；load_ratio 是实际负荷除预测负荷。
+六天数据支持查看逐日变化，但需区分偶然变化和重复证据，不预设过程持续。
+校准沿用原窗口内逐日扩展算法：诊断第1—6天params历史长度0—5；后8天验收长度6—13；未来部署始终此前7天。代码必须支持0至13天历史，不要硬编码历史恰为7天。
+WITH额外报告为固定模型货币反事实归因及截至推理截止日已知策略的六天输入敏感性，汇总贡献为六日之和。当前策略诊断只替换当日输入，保持本窗口此前校准背景和原事实预测决定的申报上限；它不是实际部署后悔值或可达oracle。负贡献本身不能证明过度校准。
+每周提交1份提案，随后8个留后日期验收；累计相对固定增益>0.01元且至少6/8日不劣于固定−0.01元才部署下一周，失败回退原固定。禁止读取留后结果或据此重提。
+每7天更新，但验收8天使相邻验收重叠1日；w表示本轮更新周次。作者不能看紧邻上一更新（w−1）的接受策略、提案或接受标记。准备包中的previous_accepted明确属于prior_state_week=w−2，在本轮六日推理期开始前已经确定，所以是允许使用的自身历史状态；它不是被禁止的w−1接受标记。例如第15周可知第13周状态，不能看第14周验收信息。previous_strategy.py、previous_proposal.py同样是截至本轮推理截止日已经确定的第w−2周策略/提案；第1、2周均fixed。realized_trading_feedback对应6个设计日的真实部署交易（w−2周前6天或固定暖机），不是归因回放收益。
+
+策略权限与预算
+两分支权限相同，可自由修改校准、内部联合情景和权重、内部建模与两段报价；共同物理结算和外部申报约束不变。
+共同约束：24小时总量非负、不超过输入upper；两段各半；两段价格均在0至2000。
+求解器接口 expected_cap、expected_two_price 是给定情景的Gurobi数值优化器，不是作者策略选择器。
+每案每周明确推理并提交一份具体可执行修改。禁止固定候选菜单、根据指标自动选择策略的作者生成器、收益搜索与经济重提。
+可以循环应用你已经明确写出的逐案代码或修改；相同结构可以由多个案件的证据分别支持，但不能省略逐案判断。
+允许从previous_strategy.py或previous_proposal.py明确修改；若用曾未部署的前次提案，说明理由并保存source_kind。
+
+提交接口
+在代码目录下保存 fourteen_day_wWW_without.py 或 fourteen_day_wWW_with.py。
+from record_fourteen_day_proposals import record
+record(BRANCH, WEEK, sid, evidence, edits=[(old_text,new_text)], source_kind='previous_strategy.py')
+或 record(BRANCH,WEEK,sid,evidence,body='多行函数体')。
+body包装后已有current,hf,ha,upper=inputs(params)，且没有历史时返回fixed。可用np、inputs、expected_cap、expected_two_price、fixed、safe_ratio。
+record会静态检查、保存proposal.py和逐案依据。每案修改必须改变可执行策略；已提交后的不同源码会被拒绝。
+前两周previous_strategy是原固定策略；此后只继承本组第w−2周真实接受代码（和同期proposal）。不要越过已准备的文件去读取旧周。
+evidence应简明说明该案已观测事实、不确定性和具体代码修改；保留必要事实，不写未被六日证据支持的过程或未来故事。
+静态问题可在成功提交前修正；不允许为了提高验收或未来利润而重新提交。
+
+完成后
+只报告已提交数量、脚本路径和静态问题。不要读取验收/未来结果；不要亲自继续下一周推理；仅按交接协议启动全新作者。根Agent在两分支100份全部冻结后统一验收。

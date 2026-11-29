@@ -1,0 +1,36 @@
+Kov：PJM逐场景自由策略作者接口
+
+作者只读取分配分支、周次、编号目录内的 agent_input.json、proposal_inputs.npz、historical_calibration_state.json、previous_strategy.py、previous_proposal.py。有归因作者额外读取 attribution_report.json。不得读取其他分支、任何validation/deployment、全期truth/forecast、生成器metadata、阶段事件标签、全期利润或Groundtruth。模型和policy_support源码可读。
+
+每场景每周只能提交一份可执行修改，禁止固定候选目录搜索、试算未来收益或按验收结果重提。每份提案均需从实际看到的三日证据推理，写明具体修改、预期作用和不确定性。无归因拥有同等修改权限，不能人为限制成仅均值修正；它收到的普通数据是预测误差、已实现利润和成本分项。不得复制另一分支的提案。
+
+完整代码定义：
+def build_distribution(forecast, history_forecasts, history_actuals):
+    ...
+    return distribution
+
+forecast为dict，四个键为da_price[24]、rt_price[48]、da_pv[24]、rt_pv[48]。价格单位美元/MWh，PV为容量因子0—1。history_forecasts/history_actuals同键，shape为[7,T]，始终仅为运行日之前7个完整日。作者直接诊断的3日与代码运行可用的7日历史不是同一含义。
+
+distribution含：
+center: 四个[T]有效预测中心；
+residuals: 四个[S,T]联合残差，S为1—7；
+weights: [S]非负且和为1的权重；
+options: model.py公开允许的规划选项；
+calibration: 可选可序列化的校准说明。
+价格不得按零裁剪；光伏由共同执行器投影到0—1。共同数值函数不会替作者选择修改方案。可以自由编写校准、历史加权、联合残差生成、输入时段调整及可行规划规则。不能读取文件、网络、当日真值或未来行情；不得改变共同物理容量、现金结算和初末态。
+
+先读model.py的OPTION_KEYS和_options，使用现有数值接口支持的选项；若确需接口外的合法策略表达，向根Agent说明技术需求，不能用改变真实结算或提前读取验证收益来替代。
+
+提交时调用record_proposal.record(branch, week, sid, evidence, source, expected_effect=..., uncertainty=..., source_kind='previous_strategy.py', author=自己的Agent名称)。
+source是完整Python源码字符串。evidence必须关联本场景当周已看到的证据，expected_effect说明经济作用，uncertainty说明仍不确定之处。
+默认从上一实际部署策略修改；若从自己上一失败提案继续，source_kind='previous_proposal.py'，并给source_kind_reason。
+record只做3个已知推理日的数组接口预检，不求解或报告候选利润。语法/接口错误可技术修复，不能基于验收收益改变经济规则。
+
+路径：code/attribution/results/PJM/storage_pv/lookback_7d/agent_seven_day_v1/{branch}/{001—050}/week_{01—20}/。
+全部100份提案到齐后，控制器才统一冻结、后4天验收、随后7天部署；末周6天。4天累计比固定多0.01美元以上且至少3天不低于固定减0.01美元才通过，否则该部署周固定回退。作者不能查看验收得分后重提。
+
+最终实验未预设谁必须获胜。单份提案预算一致不等于隐藏推理token严格相同；分支隔离依赖作者任务上下文和读取规则，不冒称操作系统强制盲测。
+
+中心的语义：有归因/无归因作者都应将残差按weights加权中心化，即各时段的加权残差均值为0，使center确为物理投影前的有效预测中心。若调整历史权重，请同时重新中心化；将原残差加权均值移到center并从每条残差减去该均值，保持所有内部预测场景原样，不限制可表达的策略。该约定保证后续用真实输入替换有效中心时不会再次叠加未移出的历史偏差。已有第1周两分支提案满足该约定。
+
+保存代码重放约定：除代码中已冻结的常数外，build_distribution的输出仅依赖forecast、history_forecasts、history_actuals三项输入。不要依赖跨调用的可变全局状态、调用次数或无固定种子的随机采样；相同输入必须得到相同分布。若策略确需随机数，使用明确固定且随代码保存的种子，不通过重复运行挑选结果。

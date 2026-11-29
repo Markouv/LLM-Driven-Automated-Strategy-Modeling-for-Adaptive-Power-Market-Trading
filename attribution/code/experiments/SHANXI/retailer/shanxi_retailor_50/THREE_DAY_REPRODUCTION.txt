@@ -1,0 +1,59 @@
+Kov 山西售电商三天窗口实验：执行与复算说明
+
+实验目录
+code/attribution/results/SHANXI/retailer/lookback_3d/agent_three_day_v1
+完成状态以该目录 completion.json 为准；没有该文件时，不能视为全期完成。
+
+固定协议
+原50条预测轨迹不变。评价期为2024-07-21至2025-07-09，共354天、51次周更新，末次4天。
+每次更新的目标历史为1天归因/策略推理和随后2天验收。每个诊断、验收及部署日的数值校准
+独立使用其之前7个已结算日。两分支起始策略及未通过验收时的回退策略均为原固定策略。
+每场景、每周、每分支只提交1份提案。两天验收合计增益须大于0.005元，且每一天相对固定
+策略的增益均不小于-0.01元。策略由本会话内逐周新上下文Agent作者生成；不调用外部模型API。
+利润沿用原模型口径，等于五项结算成本之和的相反数，不含各方法共同的固定零售收入。
+
+作者与数值求解
+THREE_DAY_AUTHOR_PROTOCOL.txt列出允许输入。author_context_registry.json登记分支/周作者，
+author_context_handoffs保留逐周新上下文交接记录；交接规则见THREE_DAY_AUTHOR_HANDOFF.txt。
+每案保存agent_input.json、proposal_inputs.npz、前版代码、proposal.py、agent_decision.json及
+strategy_modification.txt；WITH额外保存归因报告。每次求解保留优化输入与Gurobi轨迹，枚举
+结果仅为求解后的核对参照。所有两分支100份当周提案提交后，才统一验收和部署。
+without_attribution_revision.py仅复用general_forecast_feedback统计函数；其旧候选模板及
+自动选择函数没有参与本实验的策略生成。历史输出与原有源码均保留。
+
+环境与路径
+实际环境记录在实验目录environment_versions.json；本机Python为python。
+以下命令在项目根目录执行。也可将脚本改为绝对路径从其他目录调用。source_snapshot用于
+保存源码版本，运行时仍使用项目目录布局、原数据和本机Gurobi许可证。
+
+检查存档（不优化、不写交易结果）
+python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/replay_three_day_saved.py" --inspect
+
+从保存策略抽样重放（输出必须为新的独立目录）
+python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/replay_three_day_saved.py" --execute --weeks 1 --scenarios 1 50 --output /tmp/shanxi_three_day_sample_replay
+全期完成后，省略--weeks和--scenarios可重放全部5100个案例。该入口不重新生成策略，并逐项核对原存档；
+它复算保存策略的交易与验收，不能保证重新启动Agent会生成相同提案。
+
+全期独立核验与统计
+python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/summarize_three_day_experiment.py"
+该入口要求全部5100个更新完成，先核验数据、日期边界、前版继承、归因、优化输入、
+Gurobi状态、结算、验收和回退，再生成利润表。full_period_profit_summary.csv为四方法全期表，
+full_period_paired_profit_comparisons.csv为六组配对差值表，金额基础单位均为元。
+95%置信区间针对50条完整轨迹累计利润的均值，采用自由度49的Student t区间；配对差值先
+在同一场景内相减。它们描述给定真实历史、合成场景和作者流程下的场景差异，不是未来市场
+利润的预测区间，也没有计入重新生成Agent策略的变异。
+每个分支每周的50案共享作者上下文；场景级t区间未另外估计或校正共享作者可能引入的
+跨场景依赖，因此这里按描述性区间解释。
+
+继续原执行过程
+python "code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/run_three_day_agent_experiment.py" continue --week 1 --workers 6
+该控制器会跳过已完成更新，并等待尚缺的Agent提案；它本身不会自动创作策略。因此不要把
+此命令理解为从零自动重建所有作者推理。已提交策略不可依据验收或未来利润重新选择。
+
+原七天结果的参照口径
+只截取同一354天，使用原来的50个场景编号配对。新旧运行的校准细节、初始化/继承状态、
+作者路径和验收规则仍有差异，所以historical_three_day_minus_seven_day.csv只是描述性历史
+比较，不能单独识别缩短回测窗口的因果效应。本轮按用户选择未重跑匹配的七天组。
+用户事前提出了“三天利润可能更低”的预期，但没有把它作为提案、筛选或终止运行的条件，
+且未向策略作者披露。hypothesis_and_interpretation.json保存该区分；原protocol.json的
+outcome_direction_prespecified=false字段在此版本表示“未强制结果方向”，不表示用户没有预期。

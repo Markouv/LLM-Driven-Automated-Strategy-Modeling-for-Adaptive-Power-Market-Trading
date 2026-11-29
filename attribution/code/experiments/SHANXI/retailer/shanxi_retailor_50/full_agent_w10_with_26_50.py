@@ -1,0 +1,32 @@
+"""Week 10, cases 026–050: explicit manual decisions, no scoring access."""
+from record_full_agent_proposals import record
+
+def R(s,why,*edits):
+    record('with_attribution',10,s,why,edits=edits)
+
+R(26,'负荷归因7.71万元且早晚残差异号；保留联合扰动，加入四分之一六小时负荷中心，缓解统一倍率掩盖时段差异',('x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[0])','x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[0]+.25*(np.repeat(e[:,:,0].reshape(d,4,6).mean((0,2)),6)-e[:,:,0].mean()))'))
+R(27,'负荷归因占主导且日均倍率围绕1波动；负荷中心改为三日日均中位数，扰动宽度由1.1提高至1.2',('c[:,0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))','c[:,0]=np.median(e[:,:,0].mean(1))'),('z[:,:,0]*=1.1','z[:,:,0]*=1.2'))
+R(28,'日前价当前策略归因1.49万元且8小时方向错误；增加样本长协价中位阈值，允许半量成交应对价差不确定性',('price_grid=[0.,2000.]','price_grid=[0.,float(np.clip(np.median(x[:,:,1]),0,2000)),2000.]'))
+R(29,'后两日负荷低估约8和7MW而首日略高估；以递增日权重更新负荷中心，联合负荷扰动略放宽',('c[:,0]=e[:,:,0].mean()','c[:,0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))'),('z[:,:,0]*=1.05','z[:,:,0]*=1.1'))
+R(30,'当前负荷归因已较小而日前价归因6637元且方向错10小时；把同小时三日情景扩展至相邻小时的联合移位，保留现有中心',('z=e-e.mean(0)','z=np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in (-1,0,1)])'),('np.ones(d)/d','np.repeat([.2,.6,.2],d)/d'))
+R(31,'日前价下午晚间残差为正且当前价格归因8813元；六小时日前价偏差中心权重从0.1提高到0.35',('x[:,:,2]+=.1*','x[:,:,2]+=.35*'))
+R(32,'日前价MAE115且午后残差约-113；保留宽联合情景，加入40%的六小时日前价均值差以区分午后和上午',('x=current[None]+z+c;','x=current[None]+z+c;x[:,:,2]+=.4*(np.repeat(e[:,:,2].reshape(d,4,6).mean((0,2)),6)-e[:,:,2].mean());'))
+R(33,'三日负荷均高估4至6MW且负荷归因4.06万元；改用MW加性负荷校准，避免小负荷小时倍率放大，联合移位保持不变',('e[:,:,0]=safe_ratio(ha[:,:,0],hf[:,:,0])','e[:,:,0]=ha[:,:,0]-hf[:,:,0]'),('x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[0])','x[:,:,0]=current[None,:,0]+z[:,:,0]+c[0]'))
+R(34,'负荷日均倍率1.009、1.015、0.992而价格归因很小；负荷中心适度关注近期反转并将价格中心移位收缩',('c[0]=e[:,:,0].mean()','c[0]=.5*e[:,:,0].mean()+.5*np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))'),('x[:,:,2]+=.25*','x[:,:,2]+=.1*'))
+R(35,'负荷和日前价分别贡献2.12万与4700元，日前价早段残差12.8；保留方差修正，在日前价增加20%六小时中心',('x=current[None]+z+c;','x=current[None]+z+c;x[:,:,2]+=.2*(np.repeat(e[:,:,2].reshape(d,4,6).mean((0,2)),6)-e[:,:,2].mean());'))
+R(36,'负荷归因1.54万元且均值近零，定价归因很小；负荷扰动放宽至1.15并降低单一时刻权重为50%',('z[:,:,0]*=1.05','z[:,:,0]*=1.15'),('np.concatenate([.15*w,.7*w,.15*w])','np.concatenate([.25*w,.5*w,.25*w])'))
+R(37,'日前价归因10.68万元且日均残差-58、-36、80，最近日正跳变尚不稳定；取消追加递增日中心，保留六小时联合情景并收缩块均值',('c=.25*np.repeat(e.reshape(d,4,6,3).mean((0,2)),6,axis=0)+.75*e.mean((0,1))','c=.15*np.repeat(e.reshape(d,4,6,3).mean((0,2)),6,axis=0)+.85*e.mean((0,1))'),('c[:,2]+=.5*(np.average(e[:,:,2].mean(1),weights=np.arange(1,d+1))-e[:,:,2].mean())','c[:,2]=.5*c[:,2]+.5*e[:,:,2].mean()'))
+R(38,'最新日负荷低于预测且晚段差异更大，负荷归因仍1.24万元；以均值和近期加权均值各半代替日中位中心',('c[0]=np.median(e[:,:,0].mean(1))','c[0]=.5*e[:,:,0].mean()+.5*np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))'))
+R(39,'负荷误差很小而日前价归因8347元，早段残差明显为正；日前价中心加入25%六小时差异并将移位情景半权重留在原小时',('c[:,2]=e[:,:,2].mean()','c[:,2]=.75*e[:,:,2].mean()+.25*np.repeat(e[:,:,2].reshape(d,4,6).mean((0,2)),6)'),('np.maximum(x,0),price_grid','np.maximum(x,0),np.repeat([.25,.5,.25],d)/d,price_grid'))
+R(40,'负荷归因占主导且仅同小时三条扰动，价格误差很小；加入相邻小时联合残差并保留60%原时点权重',('z=e-e.mean(0)','z=np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in (-1,0,1)])'),('np.maximum(x,0),price_grid','np.maximum(x,0),np.repeat([.2,.6,.2],d)/d,price_grid'))
+R(41,'日前价连续三日低估6至9元且归因约1万元；日前价中心从半量近期修正提高为三日完整均值，长协偏差独立保留',('c[:,2]=.5*np.average(e[:,:,2].mean(1),weights=np.arange(1,d+1))','c[:,2]=e[:,:,2].mean()'))
+R(42,'负荷误差倍率标准差0.069且第三日出现不足量，归因以负荷为主；放宽联合负荷扰动10%，日前价块中心由0.1提高至0.2',('x=current[None]+z+c;','z[:,:,0]*=1.1\n    x=current[None]+z+c;'),('x[:,:,2]+=.1*','x[:,:,2]+=.2*'))
+R(43,'三日价格和负荷偏差稳定，当前策略负归因表明交互不能当作误差优先级；长协中心改三日均值并把移位分布50%留原小时',('c[:,1]=np.average(e[:,:,1].mean(1),weights=np.arange(1,d+1))','c[:,1]=e[:,:,1].mean()'),('np.maximum(x,0),price_grid','np.maximum(x,0),np.repeat([.25,.5,.25],d)/d,price_grid'))
+R(44,'负荷持续高估约15MW且参考负荷归因10.89万元；改为加性MW中心与残差，避免把稳定绝对偏差误作全日倍率',('e[:,:,0]=safe_ratio(ha[:,:,0],hf[:,:,0])','e[:,:,0]=ha[:,:,0]-hf[:,:,0]'),('x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[:,0])','x[:,:,0]=current[None,:,0]+z[:,:,0]+c[:,0]'))
+R(45,'日前价当前归因7.04万元且早段均值约-119；增加相邻小时联合情景并把日前价块中心从0.2提高至0.4',('z=1.1*(e-e.mean(0))','z=1.1*np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in (-1,0,1)])'),('x[:,:,2]+=.2*','x[:,:,2]+=.4*'),('np.maximum(x,0),price_grid','np.maximum(x,0),np.repeat([.25,.5,.25],d)/d,price_grid'))
+R(46,'日前价MAE107且22小时价差方向错误，三日中心接近零；在保持联合关系下增宽残差至1.25倍，去掉单一长协中位阈值',('x=current[None]+e-e.mean(0)+','x=current[None]+1.25*(e-e.mean(0))+'),('price_grid=[0.,float(np.clip(np.median(x[:,:,1]),0,2000)),2000.]','price_grid=[0.,2000.]'))
+R(47,'负荷归因19.19万元且午后高估27MW晚段低估4MW；加入40%六小时倍率中心，维持联合扰动与完整结算',('x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[0])','x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[0]+.4*(np.repeat(e[:,:,0].reshape(d,4,6).mean((0,2)),6)-e[:,:,0].mean()))'))
+R(48,'日前价三日均高估且归因1.05万元，长协偏差仅约1元；日前价块中心权重降至0.15，扩宽联合价格残差15%',('x=current[None]+e-e.mean(0)+','x=current[None]+1.15*(e-e.mean(0))+'),('x[:,:,2]+=.3*','x[:,:,2]+=.15*'))
+R(49,'负荷和日前价归因仍高，日前价单日-11.5与晚段-16.3提示时段均值；用半量六小时日前价中心替代递增日叠加',('c[:,2]+=np.average(e[:,:,2].mean(1),weights=np.sqrt(np.arange(1,d+1)))-e[:,:,2].mean()','c[:,2]=.5*e[:,:,2].mean()+.5*np.repeat(e[:,:,2].reshape(d,4,6).mean((0,2)),6)'))
+R(50,'第二日超量成本1.35万元且负荷/日前价归因均明显；扩展相邻小时联合扰动并提高日前价六小时中心至0.35',('z=e-e.mean(0)','z=np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in (-1,0,1)])'),('c[:,2]=e[:,:,2].mean()+.2*','c[:,2]=e[:,:,2].mean()+.35*'),('np.maximum(x,0),price_grid','np.maximum(x,0),np.repeat([.25,.5,.25],d)/d,price_grid'))
+print('Week 10: 25 manual proposals recorded')

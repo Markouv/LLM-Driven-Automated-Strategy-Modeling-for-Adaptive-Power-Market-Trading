@@ -1,0 +1,62 @@
+from record_full_agent_proposals import record
+def s(i,e,a,b): record('with_attribution',11,i,e,edits=[(a,b)])
+record('with_attribution',11,1,'实际部署回到固定策略；本三日日前归因156800元且日均异向，重建六小时全位移联合支持，日前中心20%全日均值、负荷全日均值，自由度扩张风险。',body='''d=len(hf)
+e=ha-hf
+e[:,:,0]=safe_ratio(ha[:,:,0],hf[:,:,0])
+c=e.mean((0,1));c[2]*=.2
+u=((e-e.mean(0))*np.sqrt(d/max(d-1,1))).reshape(d,4,6,3)
+z=np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in range(6)])
+x=current[None]+z+c
+x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[0])
+return expected_two_price(current,upper,np.maximum(x,0),price_grid=[0.,2000.])''')
+s(2,'负荷1.000/1.004/1.019上升、当前10500元；负荷校准从90%恢复完整近期均值。','c[0]=1+.9*(np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))-1)','c[0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))')
+record('with_attribution',11,3,'负荷归因139300元，倍率中位0.936而最大2.737；重建稳健中心为30%块中位加70%全局中位，完整联合残差保留尾部并扩为六位移，价格用全日均值。',body='''d=len(hf)
+e=ha-hf
+e[:,:,0]=safe_ratio(ha[:,:,0],hf[:,:,0])
+c=np.broadcast_to(e.mean((0,1)),(24,3)).copy()
+c[:,0]=.3*np.repeat(np.median(e[:,:,0].reshape(d,4,6),axis=(0,2)),6)+.7*np.median(e[:,:,0])
+u=((e-e.mean(0))*np.sqrt(d/max(d-1,1))).reshape(d,4,6,3)
+z=np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in range(6)])
+x=current[None]+z+c
+x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[:,0])
+return expected_two_price(current,upper,np.maximum(x,0),price_grid=[0.,2000.])''')
+s(4,'日前三日均负且当前185200元；半幅中位中心改半幅均值，保留第三日-56.7证据。','c[:,2]=.5*np.median(e[:,:,2].mean(1))','c[:,2]=.5*e[:,:,2].mean()')
+s(5,'负荷离散度0.243且当前25800元，日前当前73000元；负荷块中心60%降40%，避免三日结构过度细分。','c[:,0]=.6*np.repeat(e[:,:,0].reshape(d,4,6).mean((0,2)),6)+.4*np.average','c[:,0]=.4*np.repeat(e[:,:,0].reshape(d,4,6).mean((0,2)),6)+.6*np.average')
+s(6,'负荷当前5800元而日前为零，倍率后两日略高；负荷中心日均中位数降低首日单次低值。','c[:,0]=e[:,:,0].mean()','c[:,0]=np.median(e[:,:,0].mean(1))')
+s(7,'倍率约0.932稳定且负荷归因72500元；块中心30%降15%，保留稳健全日偏差。','c[:,0]=.3*np.repeat(e[:,:,0].reshape(d,4,6).mean((0,2)),6)+.7*e[:,:,0].mean()','c[:,0]=.15*np.repeat(e[:,:,0].reshape(d,4,6).mean((0,2)),6)+.85*e[:,:,0].mean()')
+s(8,'倍率0.998/1.002/1.004缓升，负荷当前13100元；负荷中心近期加权。','c[0]=e[:,:,0].mean()','c[0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))')
+s(9,'日前当前18600元，日均1.7/-3.0/7.3方向不稳；日前中心收缩为四分之一全日均值。','c[:,2]=.5*e[:,:,2].mean()','c[:,2]=.25*e[:,:,2].mean()')
+s(10,'负荷倍率1.007/1.013/1.011无单调趋势；负荷中心回等权，价格中心仍近期校准。','c[0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))','c[0]=e[:,:,0].mean()')
+s(11,'日前63.9/-13.5/-39.0连续下行，当前90000元；60%中心从中位改近期均值，响应方向但不外推。','c[:,2]=.6*np.median(e[:,:,2].mean(1))','c[:,2]=.6*np.average(e[:,:,2].mean(1),weights=np.arange(1,d+1))')
+s(12,'日前30.4/29.0/31.0稳定、当前诊断负11100元；日前中心回全日等权去掉无趋势时间偏移。','c[:,2]=np.average(e[:,:,2].mean(1),weights=np.arange(1,d+1))','c[:,2]=e[:,:,2].mean()')
+s(13,'负荷0.990/0.994/0.992稳定偏低、当前17200元；负荷中心去掉近期倾斜。','c[:,0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))','c[:,0]=e[:,:,0].mean()')
+record('with_attribution',11,14,'实际部署回固定；负荷倍率约1.021稳定、日前归因107000元且方向不稳；重建六位移联合支持，负荷50%中性收缩、日前25%全日均值，按自由度扩大风险。',body='''d=len(hf)
+e=ha-hf
+e[:,:,0]=safe_ratio(ha[:,:,0],hf[:,:,0])
+c=e.mean((0,1));c[0]=1+.5*(c[0]-1);c[2]*=.25
+u=((e-e.mean(0))*np.sqrt(d/max(d-1,1))).reshape(d,4,6,3)
+z=np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in range(6)])
+x=current[None]+z+c
+x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[0])
+return expected_two_price(current,upper,np.maximum(x,0),price_grid=[0.,2000.])''')
+s(15,'负荷1.010/1.001/0.992下降、当前7700元；负荷中心按近期日均修正。','c[0]=e[:,:,0].mean()','c[0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))')
+s(16,'负荷持续约1.10而当前负4500元，日前9.9/-2.9/0.5反复；价格全日中心改等权，取消无趋势近期校准。','np.average(e.mean(1),axis=0,weights=np.arange(1,d+1))','e.mean((0,1))')
+s(17,'负荷离散度0.232、三日倍率均偏高且当前70300元；负荷中心近期均值改日均中位，防止首日高值牵引。','c[:,0]=np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))','c[:,0]=np.median(e[:,:,0].mean(1))')
+s(18,'负荷1.082/1.026/0.987连续下行、当前33800元；保留45%块结构，全日部分改近期均值响应下降。','.55*np.median(e[:,:,0].mean(1))','.55*np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))')
+s(19,'日前当前39400元明显主导，日均0.3/-4.3/-4.2偏负；日前中心半幅改四分之三全日均值。','c[:,2]*=.5','c[:,2]=.75*e[:,:,2].mean()')
+record('with_attribution',11,20,'负荷离散度0.215且当前50000元，倍率中位1.003、右尾1.858；重写中心为35%块中位与65%全局中位再75%中性校准，六位移保留完整联合尾部及自由度扩张。',body='''d=len(hf)
+e=ha-hf
+e[:,:,0]=safe_ratio(ha[:,:,0],hf[:,:,0])
+c=.1*np.repeat(e.reshape(d,4,6,3).mean((0,2)),6,axis=0)+.9*e.mean((0,1))
+b=np.repeat(np.median(e[:,:,0].reshape(d,4,6),axis=(0,2)),6)
+c[:,0]=1+.75*(.35*b+.65*np.median(e[:,:,0])-1)
+u=((e-e.mean(0))*np.sqrt(d/max(d-1,1))).reshape(d,4,6,3)
+z=np.concatenate([np.roll(u,k,2).reshape(d,24,3) for k in range(6)])
+x=current[None]+z+c
+x[:,:,0]=current[None,:,0]*(z[:,:,0]+c[:,0])
+return expected_two_price(current,upper,np.maximum(x,0),price_grid=[0.,2000.])''')
+s(21,'日前7.1/-0.5/5.9反复、当前12000元；日前中心改均值纳入中间日低值。','c[:,2]=np.median(e[:,:,2].mean(1))','c[:,2]=e[:,:,2].mean()')
+s(22,'负荷倍率最高3.824而中位1.048、当前54900元；负荷中心用全部小时中位数降低极端比值对中心的扭曲，尾部仍完整保留在风险。','c[:,0]=e[:,:,0].mean()','c[:,0]=np.median(e[:,:,0])')
+s(23,'日前14.6/-65.1/-52.2后两日大负偏，当前122300元；日前中心25%提高到40%但维持等权。','c[:,2]=.25*e[:,:,2].mean()','c[:,2]=.4*e[:,:,2].mean()')
+s(24,'负荷0.917/0.959/0.977持续恢复、当前40700元；保留30%块结构，70%全日部分近期加权。','+.7*e[:,:,0].mean()','+.7*np.average(e[:,:,0].mean(1),weights=np.arange(1,d+1))')
+s(25,'负荷约1.092稳定而当前负5700元；负荷35%中心改25%，价格校准保持。','c[:,0]=1+.35*','c[:,0]=1+.25*')

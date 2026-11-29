@@ -156,8 +156,8 @@ def semantic_svg(path, label):
 def export(fig, stem, label):
     svg = OUT / f"{stem}.svg"
     pdf = OUT / f"{stem}.pdf"
-    fig.savefig(svg, metadata={"Title": label, "Creator": "Kov figure workflow"})
-    fig.savefig(pdf, metadata={"Title": label, "Author": "Kov",
+    fig.savefig(svg, metadata={"Title": label, "Creator": "figure workflow"})
+    fig.savefig(pdf, metadata={"Title": label, "Author": "",
                               "Creator": "draw_profit_sensitivity.py", "CreationDate": None})
     plt.close(fig)
     semantic_svg(svg, label)

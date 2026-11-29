@@ -1,4 +1,4 @@
-"""Explicit PJM source-rule atomization under Kov's eight-model union metric.
+"""Explicit PJM source-rule atomization under eight-model union metric.
 
 All mappings below are reviewed source correspondences, not similarity scores or
 closures of earlier GPT-reference alignments. Original human labels are retained.

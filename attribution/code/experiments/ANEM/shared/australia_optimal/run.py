@@ -81,7 +81,7 @@ def selected_references():
                             rolling=v1[(v1.asset==asset)&(v1.date==date)].iloc[0].profit_aud)
                 paths=dict(fixed=old.source,rolling=str(EXP/'australia_rolling_v1'/asset/date/'result.json'))
             else:
-                item.update(fixed=r.fixed_profit_aud,rolling=r.rolling_v2_profit_aud)
+                item.update(fixed=r.fixed_profit_aud,rolling=(r.rolling_stochastic_profit_aud if 'rolling_stochastic_profit_aud' in r else r.rolling_v2_profit_aud))
                 paths=dict(fixed=str(EXP/'australia_fixed_v1'/asset/date/'result.json'),
                            rolling=str(EXP/'australia_rolling_v2'/asset/date/'result.json'))
             paths.update({b:str(EXP/'australia_adaptive_v1'/asset/b/f'week_{week:02d}'/'deployment'/date/'result.json')
@@ -319,7 +319,7 @@ def summarize(out):
     df=refs.merge(opt[['asset','date','profit_aud']].rename(columns={'profit_aud':'optimal'}),on=['asset','date'],validate='one_to_one')
     assert len(df)==730;df.to_csv(out/'comparison_daily.csv',index=False)
     totals=[];pairs=[];names={'fixed':'固定策略','rolling':'滚动随机','without_attribution':'无归因自适应','with_attribution':'有归因自适应','optimal':'Optimal（真实输入）'}
-    lines=['Kov：澳大利亚两案例五方法指定版本汇总','',
+    lines=['澳大利亚两案例五方法指定版本汇总','',
            '完整评价期2025-02-01—2026-01-31，每案例365天；利润单位澳元AUD。',
            '仅新算两个Optimal；现有四方法全部读取已完成存档，原代码和结果未覆盖。',
            '储能：原固定存档、滚动随机v1、现有两自适应。火电：最新共同模型固定、滚动随机v2、现有两自适应。',

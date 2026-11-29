@@ -137,6 +137,14 @@ def resolve_path(value):
     return value
 
 
+def archived_source_name(name):
+    """Return the filename used by an existing experiment's frozen snapshot."""
+    for current, original in catalog().get('source_aliases', {}).items():
+        if NativePath(current).name == name and NativePath(current).suffix:
+            return NativePath(original).name
+    return name
+
+
 def original_source_path(value):
     """Locate frozen experiment sources included in the downloadable archive."""
     p = NativePath(resolve_path(value))

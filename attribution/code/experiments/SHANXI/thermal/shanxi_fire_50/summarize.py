@@ -133,7 +133,7 @@ def publish(result: AuditResult, output_dir: Path) -> dict:
                       reason='Full coverage and a passing independent audit are required before final confidence intervals.')
         write_json(output_dir / 'summary_status.json', status)
         (output_dir / '结果汇总.txt').write_text(
-            'Kov 山西火电实验尚未满足最终统计条件。\n'
+            '山西火电实验尚未满足最终统计条件。\n'
             f"四方法日记录 {status['observed_scored_records']}/72200；Groundtruth {status['observed_groundtruth_days']}/361；更新 {status['completed_updates']}/5200。\n"
             f"审计错误 {status['error_count']}，提示 {status['warning_count']}。\n"
             '本次只发布进度审计，不生成任何最终利润置信区间或方法排名。\n'
@@ -242,7 +242,7 @@ def publish(result: AuditResult, output_dir: Path) -> dict:
                   output_files=list(files), external_api_calls=0, optimizer_calls=0, author_calls=0)
     write_json(output_dir / 'summary_status.json', status)
     lines = [
-        'Kov 山西火电 7 天窗口五方法实验结果',
+        '山西火电 7 天窗口五方法实验结果',
         f'评价期：{SCORE_DATES[0]}—{SCORE_DATES[-1]}，361 天；预热 7 天；52 次周更新，末周 4 天计入。',
         '50 条外部预测轨迹，四种方法逐场景配对；每场景每周每分支一份提案，共 5,200 份。',
         '前 3 天归因/推理，后 4 天验收；部署每日校准只用此前 7 天；未通过验收回退固定策略。',
@@ -279,13 +279,13 @@ def publish(result: AuditResult, output_dir: Path) -> dict:
         '', f'结果目录：{output_dir.resolve()}',
     ]
     if author_changes:
-        lines += ['', '作者配置变化：']
+        lines += ['', '策略生成配置变化：']
         for change in author_changes:
             lines.append(
-                f"用户在第 {change['first_affected_week']} 周提交前调整会话推理强度；"
-                '此前已完成结果保留，此后两分支均使用继承当前配置的全新作者上下文。'
-                '每案一份提案及经济验收规则不变。具体强度名称未向执行端公开。')
-        lines.append('因此全期包含不同作者配置阶段，不能表述为全期作者推理强度完全相同；'
+                f"在第 {change['first_affected_week']} 周提交前调整策略生成配置；"
+                '此前已完成结果保留，此后两分支使用同一更新配置。'
+                '每案一份提案及经济验收规则不变。记录未给出完整配置取值。')
+        lines.append('因此全期包含不同生成配置阶段，不能表述为全期生成设置完全相同；'
                      '阶段内两分支使用相同配置。阶段间收益还同时受市场日期和策略状态影响。')
     (output_dir / '结果汇总.txt').write_text('\n'.join(lines) + '\n')
     return status
@@ -300,7 +300,7 @@ def main():
     result = run_audit(args.run_dir, args.data_dir, full=True)
     destination = args.output_dir or args.run_dir / 'summary'
     status = publish(result, destination)
-    print(f"Kov，汇总状态={status['status']}；结果目录={destination.resolve()}")
+    print(f"汇总状态={status['status']}；结果目录={destination.resolve()}")
     return 0 if status['final_statistics_published'] else 2
 
 

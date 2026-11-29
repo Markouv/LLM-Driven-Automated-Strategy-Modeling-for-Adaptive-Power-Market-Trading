@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from scenarios import DEFAULT_RUN
-from gurobi_agent_replay_support import expected_two_price
+from gurobi_policy_replay_support import expected_two_price
 from groundtruth_reference import perfect_information_bid
 from summarize_all import check_decisions, independent_profit, mean_interval
 from summarize_three_day_experiment import paired_interval
@@ -186,7 +186,7 @@ def main():
     assert done['status'] == 'completed' and done['scored_days'] == 354 and done['scenario_count'] == 50
     args.output.mkdir(parents=True, exist_ok=True)
     snapshot = args.output / 'source_snapshot'; snapshot.mkdir(exist_ok=True)
-    for name in ('run_three_day_groundtruth.py', 'gurobi_agent_replay_support.py', 'agent_replay_support.py',
+    for name in ('run_three_day_groundtruth.py', 'gurobi_policy_replay_support.py', 'policy_replay_support.py',
                  'groundtruth_reference.py', 'trading.py', 'summarize_all.py', 'summarize_three_day_experiment.py', 'scenarios.py'):
         src, dest = HERE / name, snapshot / name
         if dest.exists():

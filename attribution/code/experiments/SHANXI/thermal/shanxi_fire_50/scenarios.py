@@ -356,7 +356,7 @@ def write_documentation(output,reference):
         dict(variable='RT',truth='rt_price',source='new conditional RT t-AR channel, seed 20261124',adapter='zero lower bound; raw version retained')]
     pd.DataFrame(mapping).to_csv(output/'field_mapping.csv',index=False)
     anchors=reference['anchors']
-    txt=f'''Kov，山西火电50场景数据（scenarios_v1）
+    txt=f'''山西火电50场景数据（scenarios_v1）
 
 范围：2024-07-07至2025-07-09，共368天，每天24小时；7天预热，后361天评价。
 数组列顺序固定为Q、DA、RT。Q是原模型采用的负荷代理出力，不是机组实际出力观测。

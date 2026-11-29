@@ -1,4 +1,4 @@
-"""Persist one explicit, case-specific Agent proposal; no strategy generation."""
+"""Persist one explicit, case-specific proposal generator proposal; no strategy generation."""
 
 # Locate the repository from this file or the notebook working directory.
 import sys as _workspace_sys
@@ -50,7 +50,7 @@ def record(branch,week,sid,evidence,edits=(),body=None,source_kind='previous_str
         if (dest/'agent_decision.json').exists():return
     target.write_text(source)
     packet=read_json(dest/'agent_input.json')
-    write_json(dest/'agent_decision.json',dict(author='Active conversation Agent',recorded_at=datetime.now(ZoneInfo('Asia/Hong_Kong')).isoformat(),
+    write_json(dest/'agent_decision.json',dict(author='Submitted policy',recorded_at=datetime.now(ZoneInfo('Asia/Hong_Kong')).isoformat(),
         scenario_id=sid,branch=branch,week=week,evidence_and_modification_summary=evidence,source_kind=source_kind,
         proposal_count=1,external_api_calls=0,information_end=packet['proposal_information_end'],
         technical_history_lengths_checked=list(range(8)),technical_checks_use='repeated design-day inputs only; no optimizer or economics',

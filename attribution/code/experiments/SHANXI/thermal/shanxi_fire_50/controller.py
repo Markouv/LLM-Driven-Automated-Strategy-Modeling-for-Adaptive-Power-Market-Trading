@@ -1,4 +1,4 @@
-"""Local sequential experiment controller; waits for explicit Agent proposals."""
+"""Local sequential experiment controller; waits for explicit proposal generator proposals."""
 
 # Locate the repository from this file or the notebook working directory.
 import sys as _workspace_sys

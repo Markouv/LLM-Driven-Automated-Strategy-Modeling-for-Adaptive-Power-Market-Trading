@@ -225,7 +225,7 @@ def main(output):
     nb=read(OLD/'draw_image.ipynb')
     write(snap/'original_comparison_notebook_cells.json',[dict(index=i,source=''.join(c.get('source',[])))
         for i,c in enumerate(nb['cells']) if 'results_real' in ''.join(c.get('source',[]))])
-    lines=['Kov：澳大利亚储能四方法与现实调度的统一口径重算','',
+    lines=['澳大利亚储能四方法与现实调度的统一口径重算','',
         '只重算现金与汇总；没有优化、策略修改、API调用或覆盖旧结果。',
         '方法版本：原固定存档；滚动随机v1；现有有归因/无归因自适应。',
         '现实比较项：BHB1现有5分钟TOTALCLEARED调度目标＋用户确认沿用的假定FCAS收入。它不是交易商全口径实收净利润。',

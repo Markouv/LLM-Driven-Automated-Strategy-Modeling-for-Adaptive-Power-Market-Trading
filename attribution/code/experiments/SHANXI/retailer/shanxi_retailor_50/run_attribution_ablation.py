@@ -65,14 +65,14 @@ def archive_week(folder,bundle,hf,ha,hd,history):
     write_json(folder/'proposal_feedback.json',bundle['proposal_feedback'])
     write_json(folder/'general_feedback.json',bundle['general_feedback'])
     write_json(folder/'historical_trading_feedback.json',history)
-    packet=dict(author='Codex Agent',backend=PROPOSAL_PROTOCOL['backend'],external_api_calls=0,
-        execution='Shared Agent-authored controller with computed case evidence; no per-case free-form LLM response is claimed',
+    packet=dict(author='Saved policy submission',backend=PROPOSAL_PROTOCOL['backend'],external_api_calls=0,
+        execution='Shared proposal-based controller with computed case evidence; no per-case free-form LLM response is claimed',
         proposal_information_end=str(hd[2]),
         ordinary_forecast_feedback=bundle['proposal_feedback'],
         ordinary_trading_feedback=history[:3],
         excluded_information=PROPOSAL_PROTOCOL['excluded_information'])
     write_json(folder/'agent_input.json',packet)
-    advice=dict(author='Codex Agent',external_api_calls=0,priority_variables=bundle['error_priority_variables'],
+    advice=dict(author='Saved policy submission',external_api_calls=0,priority_variables=bundle['error_priority_variables'],
         priority_source='normalized mean absolute forecast error only',
         scores={k:v['normalized_mae'] for k,v in bundle['proposal_feedback']['forecast_error_statistics'].items()},
         rationale='按无量纲预测误差的大小排序，选取累计覆盖80%误差得分的变量。未使用货币反事实、约束敏感性或归因排序。',
@@ -98,7 +98,7 @@ def archive_week(folder,bundle,hf,ha,hd,history):
     (folder/'accepted_strategy.py').write_text(policy_source_without(acceptance['selected_spec']))
     write_json(folder/'accepted.json',dict(selected_spec=acceptance['selected_spec'],
         accepted_new_policy=acceptance['accepted_new_policy'],information_end=str(hd[-1]),
-        backend='offline_agent_authored_controller',received_attribution_information=False,external_api_calls=0))
+        backend='offline_fixed_controller',received_attribution_information=False,external_api_calls=0))
 
 
 def one_scene(task):
@@ -266,7 +266,7 @@ def summarize(run,reference,out,count=50):
         primary_estimated_mean_positive=primary['mean_profit']>0,
         primary_positive_difference_supported_by_t_ci=primary['ci95_low']>0,
         primary_negative_difference_supported_by_t_ci=primary['ci95_high']<0,
-        scope='Marginal effect of monetary-attribution-driven variable prioritization versus normalized forecast-error prioritization in the fixed Agent-authored revision controller',
+        scope='Marginal effect of monetary-attribution-driven variable prioritization versus normalized forecast-error prioritization in the fixed proposal-based revision controller',
         limitation='Existing attribution results and scenario paths are reused after diagnosis; this is not a fresh independent confirmatory benchmark or a test of unrestricted LLM strategy generation',
         profit_definition='Negative original independent settlement cost, excluding fixed retail revenue',currency='CNY')
     payload=dict(summary=summaries,paired_comparisons=pairs,primary_comparison=primary,scenarios=totals_rows,

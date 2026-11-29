@@ -50,7 +50,7 @@ TIE_TOL_CNY = .01
 LIMITATIONS = [
     'Exploratory follow-up on previously inspected synthetic scenarios; not an independent blind verification.',
     'Intervals describe variation across 50 synthetic forecast trajectories conditional on the same actual market history, scenario generator, and authoring protocol; they are not future-market prediction intervals.',
-    'The trajectory-level t intervals are descriptive and do not include uncertainty from regenerating Agent proposals. Each branch-week author context covers 50 cases, so possible cross-scenario dependence introduced by shared authoring is not separately estimated or corrected.',
+    'The trajectory-level t intervals are descriptive and do not include uncertainty from regenerating proposal generator proposals. Each branch-week author context covers 50 cases, so possible cross-scenario dependence introduced by shared authoring is not separately estimated or corrected.',
     'The primary contrast is with_attribution minus without_attribution within the new fourteen-day experiment. Comparisons against fixed or rolling also include changes to bidding and modeling.',
     'The old seven-day run is sliced to the identical 2024-07-21 through 2025-07-09 dates. Pairing scenario IDs removes neither calibration nor initial-state confounding: both runs use the same within-window expanding calibration rule (new diagnostic 0..5 and validation 6..13 days; old diagnostic 0..2 and validation 3..6), with seven-day deployment calibration. The new run starts both branches from fixed and inherits only state known by the design cutoff (w-2), whereas the old run had accumulated adaptive state before the common start.',
     'The historical fourteen-day-minus-seven-day contrasts also include different authoring context, proposal paths, and acceptance rules. They cannot establish a pure causal effect of changing the backtest window.',
@@ -275,7 +275,7 @@ def summarize(run=OUT, base_run=DEFAULT_RUN, legacy_run=LEGACY):
     for name, frame in tables.items():
         frame.to_csv(run/name, index=False)
     payload = dict(
-        schema='fourteen_day_agent_experiment_summary_v1', title='Shanxi retailer: fourteen-day Agent experiment',
+        schema='fourteen_day_agent_experiment_summary_v1', title='Shanxi retailer: fourteen-day proposal generator experiment',
         scored_dates=[SCORED_DATES[0], SCORED_DATES[-1]], scored_days=354, scenario_count=50,
         weeks=51, full_weeks=50, final_week_days=4, unit='CNY', display_unit='万元', display_divisor=10000,
         backtest_window_days=14, proposal_history_days=6, validation_history_days=8,

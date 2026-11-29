@@ -127,15 +127,15 @@ def summarize(through_week=20,allow_missing_references=False):
         requested_adaptive_scope_status='complete' if through_week==20 else 'partial',
         full_five_method_framework_status='complete' if through_week==20 and not omitted else 'partial',
         inference_scope='Student t confidence intervals across 50 synthetic full-trajectory cumulative profits on one fixed actual history; not 139 independent daily observations',
-        author_uncertainty='Conditional on this saved Agent author realization; these intervals do not estimate repeated-LLM-author variation or uncertainty across new actual market histories',
+        author_uncertainty='Conditional on this saved proposal generator author realization; these intervals do not estimate repeated-LLM-author variation or uncertainty across new actual market histories',
         external_api_calls=0,status='complete' if through_week==20 and not omitted else 'partial')
     jwrite(dest/'result_payload.json',payload)
-    lines=['Kov：PJM 储能＋光伏实验利润汇总',f'共同评价：{scored[0]}—{scored[-1]}，{len(scored)}天，50条完整预测轨迹。',
+    lines=['PJM 储能＋光伏实验利润汇总',f'共同评价：{scored[0]}—{scored[-1]}，{len(scored)}天，50条完整预测轨迹。',
         '下表为各完整轨迹累计利润的均值和均值95% Student t置信区间，单位美元；不是利润分位数。','']
     for r in summaries: lines.append(f"{r['method']}：{r['mean_usd']:.2f} [{r['ci95_low_usd']:.2f}, {r['ci95_high_usd']:.2f}]")
     p=pairs[0];lines.extend(['',f"主要配对差（有归因减无归因）：{p['mean_usd']:.2f} [{p['ci95_low_usd']:.2f}, {p['ci95_high_usd']:.2f}]",
         '配对差的区间以同编号场景内利润差为基础，不能由两个均值区间的重叠代替。',
-        '区间条件于同一真实历史和本次保存的Agent策略生成结果，不包含重新生成Agent策略或更换真实市场历史带来的不确定性。'])
+        '区间条件于同一真实历史和本次保存的proposal generator策略生成结果，不包含重新生成proposal generator策略或更换真实市场历史带来的不确定性。'])
     if oracle: lines.append(f"Groundtruth：{oracle['profit_usd']:.2f}，共同真值路径仅求一次，无自身抽样置信区间。")
     if omitted:
         if through_week==20: lines.append('本轮请求的两个自适应分支已完成；五方法框架尚未全部完成。')

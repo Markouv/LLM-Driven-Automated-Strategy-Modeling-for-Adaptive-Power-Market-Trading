@@ -1,4 +1,4 @@
-"""Explicit source-rule alignments under Kov's revised (non-deduplicated) metric."""
+"""Explicit source-rule alignments under revised (non-deduplicated) metric."""
 
 # Locate the repository from this file or the notebook working directory.
 import sys as _workspace_sys

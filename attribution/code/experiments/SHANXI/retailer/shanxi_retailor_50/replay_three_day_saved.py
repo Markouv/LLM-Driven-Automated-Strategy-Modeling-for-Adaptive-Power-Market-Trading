@@ -36,13 +36,13 @@ import numpy as np
 import pandas as pd
 
 from audit_three_day_experiment import OUT, BRANCHES, SCENARIOS, FIXED_SOURCE, bounds, passes_gate
-from audit_full_agent_replay import require, read_json, write_json, close, same, checked_policy, settlement_components
+from audit_full_policy_replay import require, read_json, write_json, close, same, checked_policy, settlement_components
 from scenarios import DEFAULT_RUN, ROOT
 
 HERE = Path(__file__).resolve().parent
 RUNTIME_SOURCES = (
-    'run_gurobi_agent_replay.py', 'run_agent_replay.py', 'trading.py', 'scenarios.py',
-    'gurobi_agent_replay_support.py', 'agent_replay_support.py', 'full_replay_support.py',
+    'run_gurobi_policy_replay.py', 'run_policy_replay.py', 'trading.py', 'scenarios.py',
+    'gurobi_policy_replay_support.py', 'policy_replay_support.py', 'full_replay_support.py',
     'economic_revision.py', 'without_attribution_revision.py', 'summarize_all.py',
 )
 CASE_FILES = (
@@ -72,7 +72,7 @@ def inspect(run, base_run, cases):
             and protocol['calibration_days'] == 7, 'Saved three-day protocol')
     missing_sources, changed_sources = [], []
     for name in RUNTIME_SOURCES:
-        snapshot = run/'source_snapshot'/name
+        snapshot = run/'source_snapshot'/_workspace.archived_source_name(name)
         if not snapshot.exists():
             missing_sources.append(name)
         elif snapshot.read_bytes() != _workspace.original_source_path(HERE/name).read_bytes():
@@ -125,7 +125,7 @@ def inspect(run, base_run, cases):
 
 def replay_one(source_run, base_run, output, case):
     # These imports occur only after the caller explicitly requests execution.
-    from run_gurobi_agent_replay import execute, load_policy
+    from run_gurobi_policy_replay import execute, load_policy
     from trading import parameters, settle
 
     branch, sid, week = case
@@ -260,7 +260,7 @@ def main():
     output.mkdir(parents=True)
     snapshot = output/'source_snapshot'
     snapshot.mkdir()
-    for name in (*RUNTIME_SOURCES, 'audit_full_agent_replay.py', 'audit_three_day_experiment.py', 'replay_three_day_saved.py'):
+    for name in (*RUNTIME_SOURCES, 'audit_full_policy_replay.py', 'audit_three_day_experiment.py', 'replay_three_day_saved.py'):
         _workspace.mapped_call(shutil.copy2, [0, 1], HERE/name, snapshot/name)
     write_json(output/'replay_protocol.json', dict(**inspection,
         started_at=datetime.now(ZoneInfo('Asia/Hong_Kong')).isoformat(),

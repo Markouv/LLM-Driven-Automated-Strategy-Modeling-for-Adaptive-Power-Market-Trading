@@ -1,9 +1,9 @@
-"""Shared numerical plumbing for the full-period Agent continuation.
+"""Shared numerical plumbing for the full-period proposal generator continuation.
 
 There is no proposal generator, candidate catalogue or strategy selector here.
 """
 import numpy as np
-from gurobi_agent_replay_support import inputs, expected_cap, expected_two_price, fixed
+from gurobi_policy_replay_support import inputs, expected_cap, expected_two_price, fixed
 
 
 def safe_ratio(actual, forecast):

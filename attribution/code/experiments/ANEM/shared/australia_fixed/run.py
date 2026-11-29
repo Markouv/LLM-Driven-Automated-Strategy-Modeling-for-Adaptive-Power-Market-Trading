@@ -141,11 +141,13 @@ def summarize(out):
     assert not df.duplicated(['asset','date']).any()
     df.to_csv(out/'daily_profit.csv',index=False)
     old=_workspace.mapped_call(pd.read_csv, [0], ADAPT/'comparison_daily.csv')
+    rolling = _workspace.mapped_call(pd.read_csv, [0], ROOT / _workspace.resolve_path('code/attribution/results/ANEM/shared/paper_rolling.csv'))
+    old = old.drop(columns=['rolling_stochastic_profit_aud'], errors='ignore').merge(rolling, on=['asset','date'], validate='one_to_one')
     joined=df[['asset','date','profit_aud']].rename(columns={'profit_aud':'fixed_profit_aud'}).merge(old,on=['asset','date'],validate='one_to_one')
     assert len(joined)==730
     joined.to_csv(out/'comparison_daily.csv',index=False)
-    methods=['fixed_profit_aud','rolling_v2_profit_aud','without_attribution','with_attribution']
-    names=dict(fixed_profit_aud='新固定策略',rolling_v2_profit_aud='滚动随机v2',without_attribution='新无归因自适应',with_attribution='新有归因自适应')
+    methods=['fixed_profit_aud','rolling_stochastic_profit_aud','without_attribution','with_attribution']
+    names=dict(fixed_profit_aud='新固定策略',rolling_stochastic_profit_aud='滚动随机',without_attribution='新无归因自适应',with_attribution='新有归因自适应')
     totals=[];pairs=[];archive=[]
     for asset,g in joined.groupby('asset'):
         assert len(g)==365 and not g[methods].isna().any().any()
@@ -155,6 +157,8 @@ def summarize(out):
                 delta=g[m]-g[n]
                 pairs.append(dict(asset=asset,method_a=m,method_b=n,paired_days=365,total_difference_aud=delta.sum(),
                                   positive_days=int((delta>.01).sum()),negative_days=int((delta<-.01).sum()),equal_days=int((abs(delta)<=.01).sum())))
+        if 'archived_fixed_profit_aud' not in g:
+            continue
         valid=g.dropna(subset=['archived_fixed_profit_aud'])
         archive.append(dict(asset=asset,common_days=len(valid),new_fixed_common_profit_aud=valid.fixed_profit_aud.sum(),
                             archived_fixed_common_profit_aud=valid.archived_fixed_profit_aud.sum(),
@@ -163,7 +167,7 @@ def summarize(out):
     table=pd.DataFrame(totals);table.to_csv(out/'profit_summary.csv',index=False)
     pd.DataFrame(pairs).to_csv(out/'paired_differences.csv',index=False)
     C.write(out/'archived_fixed_common_period_comparison.json',archive)
-    lines=['Kov：澳大利亚固定策略重跑结果','',
+    lines=['澳大利亚固定策略重跑结果','',
            '评价期2025-02-01—2026-01-31，两案例均完整365天，单位澳元AUD。',
            '固定的是模型、参数与规则；每天根据已有预测重新求解交易量。无历史误差校准、风险调参、验收选参或每周策略更新。',
            '沿用刚完成自适应实验的共同模型、独立日初态、原始结算及既有离线修正能量预测；FCAS真实价格仍视为已知。',
@@ -177,7 +181,7 @@ def summarize(out):
             '旧固定存档另行保留。火电旧记录缺2025-03-06和03-07，且部分日期估值版本混用，不能用其363天总利润作为本轮365天固定基线。共同日期比较见archived_fixed_common_period_comparison.json。',
             '全部730个日模型通过物理约束、Gurobi状态及现金核对；8个独立冷重放（含旧固定缺失的两天）交易与利润一致。',
             '本轮只有一条真实年度数据路径，不将365个相关日或内部情景当作独立年度样本声称场景置信区间。',
-            '同会话两种自适应作者并非严格盲测隔离；这里仅追加固定基线，不改动旧策略、自适应或滚动结果。','',
+            '历史自适应生成过程并非独立盲测；这里仅追加固定基线，不改动旧策略、自适应或滚动结果。','',
             '每日路径：{thermal,battery}/YYYY-MM-DD/inputs.npz、distribution.json、model.lp、result.json、settlement.json、completed.json。',
             f'代码：{CODE}',f'结果：{out}']
     (out/'结果汇总.txt').write_text('\n'.join(lines)+'\n')

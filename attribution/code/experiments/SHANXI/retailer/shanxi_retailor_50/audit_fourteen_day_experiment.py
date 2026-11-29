@@ -20,6 +20,7 @@ for _workspace_import_dir in (_workspace_start.parent, _workspace_code):
     if str(_workspace_import_dir) not in _workspace_sys.path:
         _workspace_sys.path.insert(0, str(_workspace_import_dir))
 from utils.code import workspace_paths as _workspace
+from utils.code.proposal_metadata import generation_matches
 
 
 import argparse
@@ -37,7 +38,7 @@ import pandas as pd
 
 from scenarios import DEFAULT_RUN
 from summarize_all import check_decisions, independent_profit
-from audit_full_agent_replay import (
+from audit_full_policy_replay import (
     COSTS, MONEY_TOL, QUALITY_TOL, require, close, same, read_json, write_json,
     checked_policy, capture_inputs, parameter_packet, safe_ratio, compare_tree,
     settlement_components, settlement_terms, fixed_reference,
@@ -420,8 +421,10 @@ class FourteenDayAudit:
             expected_keys.add('additional_attribution_report')
         require(set(packet) == expected_keys, f'{dest}: unexpected author input fields')
         for obj in (packet, decision):
-            for key, value in dict(scenario_id=sid, week=week, branch=branch, external_api_calls=0).items():
+            for key, value in dict(scenario_id=sid, week=week, branch=branch).items():
                 require(obj.get(key) == value, f'{dest}: {key}')
+        require(packet.get('external_api_calls') == 0, f'{dest}: packet preparation does not call a model')
+        require(generation_matches(dest, decision), f'{dest}: inconsistent proposal generation record')
         require(packet['proposal_information_end'] == str(hd[-1]) and packet['proposal_history_days'] == 6
                 and packet['proposal_budget'] == 1, f'{dest}: six-day author budget and scope')
         require(decision['source'] == 'proposal.py' and decision['proposal_count'] == 1

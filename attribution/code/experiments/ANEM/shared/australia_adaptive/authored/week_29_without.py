@@ -1,4 +1,0 @@
-from engine import record
-record("thermal","without_attribution",29,"import numpy as np\ndef build_distribution(forecast, history_forecasts, history_actuals, baseline_scenarios, baseline_alpha):\n    e=history_actuals-history_forecasts;old=baseline_scenarios.mean(0)\n    b=np.median(e[-3:],axis=0);shift=np.clip(forecast+b-old,-50,50)\n    return dict(scenarios=baseline_scenarios+.7*shift,options={})\n","上周方案通过但本周四段均高估，凌晨原始偏差降至8至16、晚间三日均负。","提高近期稳健误差修正的整体比例，处理白天旧偏差和晚间方向反转。","夜间末日接近零，不作负偏差趋势外推。")
-record("battery","without_attribution",29,"import numpy as np\ndef build_distribution(forecast, history_forecasts, history_actuals, baseline_scenarios, baseline_alpha):\n    e=history_actuals-history_forecasts;old=baseline_scenarios.mean(0)\n    b=np.median(e[-3:],axis=0);shift=np.clip(forecast+b-old,-50,50)\n    return dict(scenarios=baseline_scenarios+.7*shift,options={})\n","基线晚间高估37，下午仍低估8.5，价格误差具有明显时段差别。","用逐时近期误差修正，避免仅调全日常数而保留错误价差。","三个样本易受个别日影响，截断50并收缩。")
-

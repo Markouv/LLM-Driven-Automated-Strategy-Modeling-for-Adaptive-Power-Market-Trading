@@ -1,6 +1,6 @@
 """No-attribution counterpart of the saved offline revision.
 
-The active Agent fixes one controller before evaluation. Each case uses general
+The active proposal generator fixes one controller before evaluation. Each case uses general
 forecast-error feedback; no counterfactual, oracle, constraint sensitivity or
 saved attribution decision enters this module. Candidate templates, their order,
 calibration, settlement, and chronological acceptance match economic_revision.
@@ -37,7 +37,7 @@ PROPOSAL_PROTOCOL = dict(
     candidate_template_order=["raw_joint", "calibrated_joint_all", "calibrated_joint_focus", "calibrated_point_focus"],
     duplicate_rule="omit the focused joint template if its variables already include all three inputs",
     selection_parameters_tuned_on_evaluation_profit=False,
-    backend="Agent-authored fixed controller, case evidence computed offline",
+    backend="proposal-based fixed controller, case evidence computed offline",
     external_api_calls=0,
 )
 

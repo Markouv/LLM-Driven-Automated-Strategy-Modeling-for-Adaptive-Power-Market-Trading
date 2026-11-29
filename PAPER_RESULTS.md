@@ -37,7 +37,7 @@ tab:comparison、fig:overall_profit_gain、fig:paired_attribution_gain 的绘图
 | 火电 | `attribution/code/experiments/ANEM/thermal/rolling_stochastic/run.py` | `attribution/results/ANEM/thermal/rolling_stochastic/australia_rolling_v2` |
 | 储能 | `attribution/code/experiments/ANEM/storage/rolling_stochastic/run.py` | `attribution/results/ANEM/storage/rolling_stochastic/australia_rolling_v1` |
 
-完整 ZIP 保留其他历史结果，论文主表仍采用上述两个方法，不因目录命名改变结果选择。
+当前下载包仅保留上述两个独立 rolling 对照。归因实验仍使用校准滚动策略作为初始化和失败回退，其必要输入与决策保存在各主体的 `reference_baseline/australia_adaptive_v1` 中，不能将其当作另一套论文对照。
 
 ## 现实储能对比表
 

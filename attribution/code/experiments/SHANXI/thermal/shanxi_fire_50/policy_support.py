@@ -1,4 +1,4 @@
-"""Numerical inputs for explicitly Agent-authored policies.
+"""Numerical inputs for explicitly proposal-based policies.
 
 No candidate generator, strategy selector, solver, file or network access.
 Public columns are Q (online delivery proxy), DA, RT.

@@ -1,4 +1,4 @@
-"""Past-only weekly PJM experiment controller. Strategy proposals are authored by Agents.
+"""Past-only weekly PJM experiment controller. Strategy proposals are authored by proposal generators.
 
 No candidate generator, external API client, or profit-dependent proposal search.
 Every daily distribution is constructed from exactly seven completed days. A week
@@ -41,6 +41,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = _workspace.WorkspacePath(_workspace.PROJECT_ROOT)
 DATA = (ROOT / _workspace.resolve_path('code/data/scenarios/PJM/storage_pv/scenario_review_v1'))
 OUT = (ROOT / _workspace.resolve_path('code/attribution/results/PJM/storage_pv/lookback_7d/agent_seven_day_v1'))
+import os as _run_environment
+if _run_environment.environ.get('APEN_EXPERIMENT_OUTPUT'):
+    OUT = Path(_run_environment.environ['APEN_EXPERIMENT_OUTPUT']).resolve()
 BRANCHES = ('with_attribution', 'without_attribution')
 CASH_KEYS = ('da_revenue', 'rt_deviation_revenue', 'degradation_cost', 'curtailment_cost', 'net_profit')
 FIXED_CODE = ('from policy_support import fixed_distribution\n\n'
@@ -104,7 +107,7 @@ def initialize():
         economic_acceptance=dict(cumulative_gain_strictly_above_usd=.01,
             minimum_noninferior_days=3,daily_noninferiority_tolerance_usd=.01,
             benchmark='fixed',failure='fixed strategy for entire deployment week'),
-        author='Session Agents; same author configuration and permissions; submission budget matched',
+        author='Session proposal generators; same author configuration and permissions; submission budget matched',
         author_information='Three reasoning days ordinary errors/cash feedback and own policy memory; only with_attribution gets two-layer monetary diagnostics',
         full_internal_history_exposed_to_author=False,max_internal_scenarios=7,
         daily_initial_soc=0.,daily_terminal_soc=0.,initial_charge_discharge_mw=[0.,0.],
@@ -113,7 +116,7 @@ def initialize():
         current_rt_pv='Observed interval-average availability; same for every method',
         current_rt_price='Not observed by action optimizer; actual price used only after action for settlement',
         rt_horizon='Remaining half-hours to independent day end',
-        optimizer='Gurobi',external_api_calls=0,
+        optimizer='Gurobi',external_api_calls_scope='controller operations; proposal generation is recorded per case',external_api_calls=0,
         uncertainty='50 synthetic forecast trajectories on one fixed truth history; paired scenario cumulative profits',
         initial_code='initial_strategy.py',baseline_methods=['fixed','rolling'],
         specification_file='共同模型与流程变更.txt')

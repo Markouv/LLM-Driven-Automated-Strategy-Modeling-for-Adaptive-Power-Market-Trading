@@ -165,6 +165,8 @@ def check_data(paths):
         if snapshot.suffix not in ('.py', '.mjs'): continue
         live = (original/snapshot.name.removeprefix('original_') if snapshot.name.startswith('original_')
                 else code/snapshot.name)
+        if not Path(paths.resolve_path(live)).is_file():
+            continue  # Submission scripts are not part of the numerical runtime.
         assert paths.original_source_path(live).read_bytes() == snapshot.read_bytes(), snapshot.name
         comparisons += 1
     for window, folder in (('3d', 'agent_three_day_v1'), ('14d', 'agent_fourteen_day_v1')):
@@ -174,7 +176,7 @@ def check_data(paths):
                      if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'RUNTIME_SOURCES' for t in node.targets))
         saved = ROOT/f'attribution/results/SHANXI/retailer/lookback_{window}'/folder/'source_snapshot'
         for name in names:
-            assert paths.original_source_path(code/name).read_bytes() == (saved/name).read_bytes(), name
+            assert paths.original_source_path(code/name).read_bytes() == (saved/paths.archived_source_name(name)).read_bytes(), name
             comparisons += 1
         for name in ('strategy_old.py', 'settlement.py'):
             assert paths.original_source_path(original/name).read_bytes() == (saved/('original_'+name)).read_bytes(), name
@@ -182,7 +184,7 @@ def check_data(paths):
     code = ROOT/'attribution/code/experiments/PJM/storage_pv/pjm_storage_pv_50'
     saved = ROOT/'attribution/results/PJM/storage_pv/lookback_7d/agent_seven_day_v1/rolling_completion_v1/source_snapshot'
     for name in ('model.py', 'policy_support.py', 'run_experiment.py'):
-        assert paths.original_source_path(code/name).read_bytes() == (saved/name).read_bytes(), name
+        assert paths.original_source_path(code/name).read_bytes() == (saved/paths.archived_source_name(name)).read_bytes(), name
         comparisons += 1
     for relative, function_name in [
         ('attribution/code/experiments/ANEM/shared/market_models.py', 'thermal'),

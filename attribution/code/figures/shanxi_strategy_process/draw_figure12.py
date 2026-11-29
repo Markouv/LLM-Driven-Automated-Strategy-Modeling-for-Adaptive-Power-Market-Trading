@@ -64,7 +64,7 @@ def objective_audit():
     assert not other_returns and not other_functions
     return dict(proposals_checked=2600, scenario017_proposals_checked=52,
                 solver_return_calls=helpers, new_cost_or_risk_term_found=False,
-                shared_cost_source="source_snapshot/gurobi_agent_replay_support.py:94-97",
+                shared_cost_source="source_snapshot/gurobi_policy_replay_support.py:94-97",
                 shared_objective="price-spread settlement plus deficit, excess, negative-curve and positive-curve costs",
                 weight_example="Scenario017 Week23 changes the weights of expected settlement costs; no added risk or cost term is claimed.")
 

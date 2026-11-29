@@ -1,6 +1,6 @@
-Kov：PJM 四变量预测场景生成与审查
+PJM 四变量预测场景生成与审查
 
-50条预测轨迹已构建并获Kov确认。原场景审查交付保存在outputs/experiments/pjm_storage_pv_50/scenario_review_v1/，其原audit.json保留生成时的待审查状态，后续批准记录见user_review_decision.json。
+50条预测轨迹已构建并获确认。原场景审查交付保存在outputs/experiments/pjm_storage_pv_50/scenario_review_v1/，其原audit.json保留生成时的待审查状态，后续批准记录见user_review_decision.json。
 现已实现共同Gurobi模型、两层归因、自由策略记录、经济验收及逐周执行。两个自适应已完成全部50条轨迹、139天、20周；2000份提案、2000次更新、8000验收日和13900部署日全部保存。完成记录见completion_two_adaptive.json，完整审计见final_audit.json，数值汇总见summary/result_payload.json。
 
 运行文件
@@ -10,7 +10,7 @@ plot_review.py：用Matplotlib生成53幅静态科研图，建立可离线切换
 工作簿生成源码在输出的authoring/build_review.mjs及source_snapshot/build_review.mjs；只负责审查表，不改变场景。
 
 本次环境
-生成与核查使用Codex捆绑Python及NumPy/Pandas，版本记录在generation_complete.json。
+生成与核查使用Python及NumPy/Pandas，版本记录在generation_complete.json。
 Matplotlib未包含于该捆绑环境，绘图使用本机python中的Matplotlib。
 Excel使用捆绑Node和@oai/artifact-tool；没有用openpyxl写入工作簿。
 
@@ -52,7 +52,7 @@ model.py：共同日前申报、逐半小时实时Gurobi执行、独立现金结
 policy_support.py：日级策略分布接口；每次运行只读取此前7个完整日校准。
 attribution.py：固定参考及当时实际部署状态两层、四因素16组合现金Shapley，空替换复现已存状态。
 run_experiment.py：准备3日作者信息、冻结全部100提案、4日验收、后续7日部署（末周6日）。
-record_proposal.py：保存Agent逐例提出的一份完整修改，不自动生成或选择经济候选。
+record_proposal.py：保存proposal generator逐例提出的一份完整修改，不自动生成或选择经济候选。
 summarize.py：以50条完整轨迹累计利润为样本，汇总均值及配对95% Student t区间。
 audit_completed.py：完整流程、原始输入数组、策略承接、验收回退、物理及现金账本核对；重建全部21900个验收/部署日的预测分布，并按预登记18例保存代码冷缓存重放Gurobi。
 author_interface.txt：两分支相同修改权限、信息边界和每周一份提案预算。
@@ -67,10 +67,10 @@ author_interface.txt：两分支相同修改权限、信息边界和每周一份
 python3 "code/attribution/code/experiments/PJM/storage_pv/pjm_storage_pv_50/summarize_five_methods.py"
 python3 "code/attribution/code/experiments/PJM/storage_pv/pjm_storage_pv_50/audit_rolling_completion.py"
 python3 "code/attribution/code/experiments/PJM/storage_pv/pjm_storage_pv_50/plot_five_results.py"
-这些命令将结果写入rolling_completion_v1，保留原summary和final_audit.json。历史summarize.py、audit_completed.py及其报告保留两自适应阶段的实现与审计依据。保存代码的抽样Gurobi重放不等于全期所有日结果再次求解；重新生成Agent策略也可能不同。交易与统计复现以保存策略、原数据、共同模型和记录的数值环境为准。
+这些命令将结果写入rolling_completion_v1，保留原summary和final_audit.json。历史summarize.py、audit_completed.py及其报告保留两自适应阶段的实现与审计依据。保存代码的抽样Gurobi重放不等于全期所有日结果再次求解；重新生成proposal generator策略也可能不同。交易与统计复现以保存策略、原数据、共同模型和记录的数值环境为准。
 
 最终验证：21900个保存策略的日级预测分布重建一致；所有验收/部署日物理约束与独立现金核算通过；18例Gurobi冷重放的利润和动作差均为0。固定策略6950评价日及Groundtruth139日也通过核对。该验证不等于21900日全部重新执行了Gurobi。
-作者窗口：3日直接诊断材料同时附带其当时的7日校准摘要；作者没有收到完整7日逐点校准数组。区间条件于同一真实历史和本次保存的Agent策略，不估计重新生成作者策略的不确定性。
+作者窗口：3日直接诊断材料同时附带其当时的7日校准摘要；作者没有收到完整7日逐点校准数组。区间条件于同一真实历史和本次保存的proposal generator策略，不估计重新生成作者策略的不确定性。
 图表源码为plot_results.py；生成的PNG/PDF位于summary，已检查可读性。
 
 滚动补全新增代码：summarize_five_methods.py输出五方法利润及全部10组配对区间；audit_rolling_completion.py核对6950日、原文件保留及9例冷重放；plot_five_results.py绘制五方法累计利润及有归因对三种预测驱动参照的配对区间。Groundtruth仅有一条共同路径，与其差值区间只由预测驱动方法的50条结果产生。

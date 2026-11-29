@@ -15,8 +15,8 @@ for _workspace_import_dir in (_workspace_start.parent, _workspace_code):
 from utils.code import workspace_paths as _workspace
 
 import pandas as pd
-from run_fourteen_day_agent_experiment import OUT,BRANCHES,folder
-from audit_full_agent_replay import read_json,write_json,require,close
+from run_fourteen_day_policy_experiment import OUT,BRANCHES,folder
+from audit_full_policy_replay import read_json,write_json,require,close
 from audit_fourteen_day_experiment import passes_gate
 
 

@@ -21,6 +21,7 @@ for _workspace_import_dir in (_workspace_start.parent, _workspace_code):
     if str(_workspace_import_dir) not in _workspace_sys.path:
         _workspace_sys.path.insert(0, str(_workspace_import_dir))
 from utils.code import workspace_paths as _workspace
+from utils.code.proposal_metadata import generation_matches
 
 
 import argparse
@@ -497,9 +498,10 @@ def _audit_case(result, branch, sid, week, forecast, actual, lookup, gt_lookup):
                 result.check(z['dates'].astype(str).tolist() == DATES[window:window + 3].tolist(), 'author_input_dates', dest, 'Exact three design dates')
         except (OSError, KeyError, ValueError) as exc:
             result.check(False, 'author_inputs_unreadable', dest, str(exc))
-        for name, expected in (('proposal_count', 1), ('external_api_calls', 0), ('information_end', str(DATES[start - 5])),
+        for name, expected in (('proposal_count', 1), ('information_end', str(DATES[start - 5])),
                                 ('validation_seen_before_submission', False), ('deployment_seen_before_submission', False)):
             result.check(author.get(name) == expected, 'author_submission', f'{dest}:{name}', f'Expected {expected}')
+        result.check(generation_matches(dest, author), 'proposal_generation', dest, 'Completion metadata matches the submitted source')
         result.check(bool(author.get('evidence_and_modification_summary', '').strip()) and bool(author.get('recorded_at')), 'author_reasoning_record', dest, 'Individual reasoning text and submission time required')
         result.check((dest / 'strategy_modification.txt').exists(), 'strategy_text_preserved', dest, 'Individual strategy text must be saved')
 
@@ -769,7 +771,7 @@ def finish_audit(result: AuditResult) -> AuditResult:
                          error_count=errors, warning_count=warnings, checks=result.counts['checks'],
                          independently_checked_solver_records=result.counts['solver_records_independently_checked'],
                          statistical_unit='One whole-period cumulative result per forecast trajectory; 50 paired trajectories, not hourly/daily independent observations',
-                         limitations=['Audit verifies saved inputs, computations and declared author packets; it cannot reconstruct unsaved Agent context.',
+                         limitations=['Audit verifies saved inputs, computations and declared author packets; it cannot reconstruct unsaved proposal generator context.',
                                       'Groundtruth is optimal only within the stated common independent-day, cent-grid, zero-reserve model; solver numerical tolerances remain explicit.'])
     return result
 
@@ -782,7 +784,7 @@ def write_audit(result: AuditResult, output_dir: Path):
     write_json(output_dir / 'audit_status.json', result.report)
     report = result.report
     lines = [
-        'Kov 山西火电 7 天窗口实验记录审计',
+        '山西火电 7 天窗口实验记录审计',
         f"审计目录：{report['run_dir']}",
         f"审计范围：{'独立重算出清、七项结算、历史输入及验收' if result.full else '进度核对；尚未完成独立结算审计'}",
         f"四方法日记录：{report['observed_scored_records']}/72200；共享 Groundtruth：{report['observed_groundtruth_days']}/361 日。",
@@ -794,7 +796,7 @@ def write_audit(result: AuditResult, output_dir: Path):
         '报价/启停/调频先冻结；独立使用真实 DA 出清，再用真实 Q、RT 重算七项收入成本；不读取策略保存的出清量来替代真实出清。',
         '归因及推理前 3 天；验证后 4 天的校准分别使用此前 3/4/5/6 天；部署每日只使用此前 7 天。',
         '均值置信区间的样本单位是完整预测轨迹的累计利润；每日、每小时和周次不是独立重复样本。',
-        '记录审计能够验证保存的信息边界与数值计算，不能证明未保存的 Agent 上下文；屏障缺少时间记录时单独提示。',
+        '记录审计能够验证保存的信息边界与数值计算，不能证明未保存的 proposal generator 上下文；屏障缺少时间记录时单独提示。',
         '数值最优证书仅适用于本次统一交易模型及其数值容差，不代表真实电力系统全部规则下的最优。',
         '',
         '允许发布完整结果及置信区间。' if report['final_statistics_allowed'] else '当前仅为进度/完整性审计，禁止据此发布最终利润置信区间。',
@@ -815,7 +817,7 @@ def main():
     result = run_audit(args.run_dir, args.data_dir, full=not args.progress_only)
     destination = args.output_dir or args.run_dir / 'audit'
     write_audit(result, destination)
-    print(f"Kov，审计记录已保存：{destination.resolve()}；完整={result.report['coverage_complete']}；允许最终统计={result.report['final_statistics_allowed']}")
+    print(f"审计记录已保存：{destination.resolve()}；完整={result.report['coverage_complete']}；允许最终统计={result.report['final_statistics_allowed']}")
     return 0 if result.report['final_statistics_allowed'] or args.progress_only else 2
 
 

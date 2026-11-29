@@ -1,47 +1,23 @@
-Kov 山西售电商14天组：执行与复现说明
+Shanxi retailer: 14-day historical window
 
-实验根：code/attribution/results/SHANXI/retailer/lookback_14d/agent_fourteen_day_v1
-项目根：<repository parent>
-解释器：python
-代码目录：code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50
-原7天、3天、Groundtruth目录均保持原样。
+The saved experiment covers 50 forecast trajectories and 354 common evaluation
+days (2024-07-21 to 2025-07-09), with 51 weekly updates. Each update uses
+6 design day(s), then 8 chronological validation days. A failed gate
+falls back to the fixed strategy; physical limits and settlement are unchanged.
 
-固定设计
-50条冻结预测轨迹；实际市场历史共同；评价2024-07-21至2025-07-09，共354天。
-2024-07-07至07-20固定策略预热14天。51次更新，前50次各7天，最后4天。
-每次历史14天：前6天推理与归因，后8天验收。每7天更新一次。
-作者每场景、每周、每分支仅提交1份可执行提案，共5100份；无外部模型API。
-WITH和WITHOUT权限相同；WITHOUT只接收六日误差、真实利润与五项成本、截至推理截止日可知的自身代码；WITH另有同日归因报告。
-两分支采用相同作者配置、每分支每周全新会话上下文。作者只对指定50案逐案推理，不使用固定候选目录。
-诊断校准使用本窗口此前0—5天，验收使用本窗口此前6—13天，部署使用此前7天。
-8天验收与每周更新相邻重叠1天。因此第w周作者只继承w−2周已经确定的接受策略、提案和接受标记；w1、w2均fixed。
-六日真实利润反馈取w−2部署前6天或相应固定暖机日期；策略诊断为回放敏感性，不是真实部署后悔值。
-全部100份当周提案冻结后统一验收：累计candidate−fixed >0.01元，且至少6/8日≥−0.01元。失败回退原fixed。
-申报上限始终是该轨迹原始当日预测负荷的1.2倍；两段等量，价格0—2000；原五项成本结算不变。
-实际部署、验收及截至推理截止日已知策略的反事实诊断用Gurobi。枚举仅在Gurobi后比较，不用于决定部署。
-固定参考货币归因延用原解析枚举和独立Shapley算术；不把它误称为Gurobi求解。
+The case archive retains the permitted input packet, previous source, submitted
+proposal, accepted strategy, acceptance record, decisions and numerical inputs.
+Use replay_fourteen_day_saved.py for inspection; --execute with a new --output
+performs numerical replay. No new model calls are needed for saved-policy replay.
 
-执行
-run_fourteen_day_agent_experiment.py init：建立协议、源快照。
-run_fourteen_day_agent_experiment.py warmup --workers 6：补算700条固定暖机日记录。
-run_fourteen_day_agent_experiment.py prepare --week 1 --workers 6：准备首周输入。
-按FOURTEEN_DAY_AUTHOR_PROTOCOL.txt及HANDOFF.txt由全新会话作者提交逐案策略。
-run_fourteen_day_agent_experiment.py continue --workers 6：等待每周100份提案，再验证、部署和准备下一周；可幂等续跑。
-所有命令应以前述Python解释器和代码绝对路径运行。控制器不会自行生成策略，也不会调用模型API。
+For new API proposals, prepare a new run with APEN_EXPERIMENT_OUTPUT and use
+attribution/code/llm/generate_proposal.py --experiment shanxi-retailer-14d.
+See the repository REPRODUCING.md for preparation, submission and validation.
 
-复现
-replay_fourteen_day_saved.py 默认只检查已保存策略及数据；--help列出选择分支/场景/周次与独立输出选项。
-加--execute后，用已冻结策略、原数据和Gurobi重新求解到新的目录；不能指定原实验目录作为输出。
-这复现的是“已保存策略至交易结果”，不宣称新Agent会逐字重现当时策略。
-audit_fourteen_day_experiment.py --progress --through-week N：只读检查已完成前缀，不打印利润排名。
-全期结束后summarize_fourteen_day_experiment.py执行完整审计并生成全期、每周、每月利润表。
-最终包含5100份提案、2550份六日归因报告、102个作者上下文和102份逐案提交脚本。
-日级Gurobi记录：122400诊断、40800验收、35400部署；另700固定暖机。固定参考归因不计入这些求解数。
-source_snapshot保存数值依赖，author_context_handoffs保存交接，各案例保留输入、前版、提案、理由、验收、决策及求解日志。
-
-统计解释
-50条完整轨迹的期内累计利润均值及双侧95% Student t置信区间；差值先按同一场景相减，再估计配对均值区间。
-不把354天当独立样本。区间反映给定真实历史与合成场景机制下的轨迹间差异。
-所有场景、日期、接受或回退的更新都纳入，不按排名挑选，不为提高收益追加候选。
-原7天结果只截取同一354天做历史参照；其初始自适应状态、作者过程、继承边界和窗口内校准长度不同，不能据此断言纯窗口因果效应。
-已有同约束Groundtruth和固定/滚动基线可按同354天复用，不必重复求解。
+The 3-day group's daily calibration always uses the preceding seven settled days.
+The 14-day group uses the window prefix for diagnosis/validation and seven prior
+days for deployment; overlapping windows inherit only the already-known state.
+The existing controllers retain these differences. Comparisons with the saved
+7-day group are descriptive and cannot isolate a pure window-length effect.
+Confidence intervals describe trajectory variation conditional on a common
+market history and the saved policies, not repeated model-generation uncertainty.

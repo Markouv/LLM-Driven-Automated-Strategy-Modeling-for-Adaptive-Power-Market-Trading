@@ -122,7 +122,7 @@ html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="view
 body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#25364a;background:#f4f6f9;margin:0}
 main{max-width:1440px;margin:auto;padding:30px}h1{font-size:28px;margin:0}h2{font-size:21px}section{background:white;padding:24px;margin:20px 0;border-radius:10px}p{max-width:1100px}img{width:100%;height:auto}a{color:#2458a6}select,button{font:inherit;padding:5px 14px;border:1px solid #b9c3cf;border-radius:5px;background:white}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 12px;border-bottom:1px solid #e3e8ee;text-align:right}th{background:#eef2f6}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto;max-height:550px}.note{color:#596a7d}nav a{margin-right:20px}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap} .badge{color:#8a5b13;background:#fff2d6;padding:3px 9px;border-radius:5px}
 </style><main><h1>PJM 储能＋光伏：50条预测场景审查</h1>
-<p><span class="badge">等待Kov审查</span> 2025-06-01—10-31，153天，四变量联合预测。交易策略尚未运行。</p>
+<p><span class="badge">等待审查</span> 2025-06-01—10-31，153天，四变量联合预测。交易策略尚未运行。</p>
 <nav><a href="PJM_50条预测场景审查.xlsx">下载审查表</a><a href="审查说明.txt">阅读说明</a><a href="review/50场景事件日历.png">查看完整事件日历</a></nav>
 <section><h2>共同数据口径</h2><p>价格来自NYISO的PJM接口，光伏为NASA气象估算。全部数据按纽约当地时间对齐，小时光伏由两个半小时值平均得到。每条均含稳定期、七类变化和两次短时冲击。</p><img src="review/时间轴与光伏聚合.png" alt="时间对齐与光伏聚合"></section>
 <section><h2>50条轨迹的误差规模</h2><p>下图使用全153天MAE。光伏单位为容量因子百分点，不是相对预测误差百分比。橙色虚线是校正后的旧预测参考。</p><img src="review/50场景误差规模.png" alt="50条误差规模"></section>

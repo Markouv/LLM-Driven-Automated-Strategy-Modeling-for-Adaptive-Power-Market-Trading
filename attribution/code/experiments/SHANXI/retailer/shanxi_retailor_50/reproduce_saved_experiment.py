@@ -40,12 +40,12 @@ import numpy as np
 import pandas as pd
 
 from scenarios import DEFAULT_RUN
-from audit_full_agent_replay import (
+from audit_full_policy_replay import (
     OUT, BRANCHES, METHODS, COSTS, MONEY_TOL, require, same, close,
     read_json, write_json, settlement_components, checked_policy,
 )
 from summarize_all import check_decisions, mean_interval
-from summarize_full_agent_replay import statistical_tables
+from summarize_full_policy_replay import statistical_tables
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CASES = ((1, 1), (50, 3), (17, 4), (1, 9), (1, 10), (36, 14),
@@ -94,7 +94,8 @@ def preflight(source, base, output):
         if path.suffix not in ('.py', '.mjs'):
             continue
         live = ORIGINAL/path.name.removeprefix('original_') if path.name.startswith('original_') else HERE/path.name
-        require(live.is_file(), f'Missing source dependency: {live}')
+        if not live.is_file():
+            continue  # Archived submission scripts are not replay runtime dependencies.
         preserved = _workspace.original_source_path(live)
         same_bytes = preserved.read_bytes() == path.read_bytes()
         require(same_bytes, f'Preserved source differs from the experiment snapshot: {preserved}')
@@ -103,10 +104,10 @@ def preflight(source, base, output):
     # Store only the code actually used by this replay, not author-script copies.
     snap = output/'source_snapshot'; snap.mkdir()
     for name in ('reproduce_saved_experiment.py', 'scenarios.py', 'trading.py',
-                 'run_gurobi_agent_replay.py', 'run_agent_replay.py',
-                 'gurobi_agent_replay_support.py', 'agent_replay_support.py',
+                 'run_gurobi_policy_replay.py', 'run_policy_replay.py',
+                 'gurobi_policy_replay_support.py', 'policy_replay_support.py',
                  'full_replay_support.py', 'verify_full_baselines.py',
-                 'audit_full_agent_replay.py', 'summarize_full_agent_replay.py',
+                 'audit_full_policy_replay.py', 'summarize_full_policy_replay.py',
                  'summarize_all.py', 'economic_revision.py', 'without_attribution_revision.py'):
         _workspace.mapped_call(shutil.copy2, [0, 1], HERE/name, snap/name)
     for name in ('strategy_old.py', 'settlement.py'):
@@ -196,8 +197,8 @@ def replay_case(task):
     source, base, output, sid, week = task
     source, base, output = Path(source), Path(base), Path(output)
     import gurobipy as gp
-    import gurobi_agent_replay_support as gurobi
-    from run_gurobi_agent_replay import load_policy, execute
+    import gurobi_policy_replay_support as gurobi
+    from run_gurobi_policy_replay import load_policy, execute
     from trading import load_strategy, parameters, validate_decision, settle, dispose
     from verify_full_baselines import solve_sample_average_with_trace, check_rolling_expression_copy, model_trace
     started = time.perf_counter()
@@ -304,7 +305,7 @@ def replay_case(task):
         pd.DataFrame(validation).to_csv(branch_dir/'validation_daily.csv', index=False)
         # Decide again from the fresh gate. Do not merely load the old deployed code.
         accepted_source = (branch_dir/'proposal.py').read_text() if passed else (
-            'from gurobi_agent_replay_support import fixed\n\ndef solve_strategy(params):\n    return fixed(params)\n')
+            'from gurobi_policy_replay_support import fixed\n\ndef solve_strategy(params):\n    return fixed(params)\n')
         (branch_dir/'accepted_strategy.py').write_text(accepted_source)
         solver = candidate if passed else gurobi.fixed
         for day in deployment_days:

@@ -1,4 +1,4 @@
-"""Chronological fire experiment; strategies are submitted by conversation Agents.
+"""Chronological fire experiment; strategies are submitted by external proposal generation.
 
 No external API client, automatic strategy catalogue or economic re-proposals.
 The common model is the sole owner of physical feasibility and actual settlement.
@@ -80,10 +80,10 @@ def initialize():
     else:target.write_text(FIXED_SOURCE)
     snapshot=OUT/'source_snapshot';snapshot.mkdir(exist_ok=True)
     for name in ('model.py','runner.py','policy_support.py','record_proposals.py','io_utils.py','scenarios.py',
-                 'controller.py','progress.py','AUTHOR_PROTOCOL.txt','audit.py','summarize.py',
+                 'controller.py','progress.py','audit.py','summarize.py',
                  'audit_environment_independent.py','audit_flat_dominance.py','audit_clearing_boundary.py',
                  'audit_risk_bounds_independent.py','validate_model_reduction.py','author_view.py',
-                 'risk_bounds.py','replay.py','manage_authors.py','prepare_branch.py'):
+                 'risk_bounds.py','replay.py','prepare_branch.py'):
         path=HERE/name
         if path.exists() and not (snapshot/name).exists():_workspace.mapped_call(shutil.copy2, [0, 1], path,snapshot/name)
 

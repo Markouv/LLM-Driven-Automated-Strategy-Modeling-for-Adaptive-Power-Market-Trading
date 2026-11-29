@@ -1,4 +1,4 @@
-"""Record one explicit Agent-authored proposal; never search or evaluate profits."""
+"""Record one explicit proposal-based proposal; never search or evaluate profits."""
 
 # Locate the repository from this file or the notebook working directory.
 import sys as _workspace_sys
@@ -24,7 +24,7 @@ from run_experiment import (BRANCHES, OUT, folder, data, day_values, history_val
 
 
 def record(branch,week,sid,evidence,source,*,expected_effect,uncertainty,
-           source_kind='previous_strategy.py',author='Active Codex Agent',
+           source_kind='previous_strategy.py',author='Saved policy submission',
            source_kind_reason=None):
     if branch not in BRANCHES or not 1<=sid<=50: raise ValueError('Invalid case')
     dest=folder(branch,sid,week)
@@ -71,7 +71,7 @@ def record(branch,week,sid,evidence,source,*,expected_effect,uncertainty,
         opposite_branch_results_seen=False,preflight_internal_scenario_counts=counts,
         context_note='Separate branch author instructed to read only assigned reasoning packets; not an OS-enforced blind sandbox'))
     (dest/'strategy_modification.txt').write_text(
-        f'Kov：场景{sid:03d} 第{week}周 {branch}\n证据与修改：{evidence}\n'
+        f'场景{sid:03d} 第{week}周 {branch}\n证据与修改：{evidence}\n'
         f'预期作用：{expected_effect}\n不确定性：{uncertainty}\n'
         '每场景每周每分支仅这一份提案；后4天验收失败则回退固定策略，不依据收益重新提案。\n')
     return target

@@ -1,4 +1,4 @@
-"""Past-only economic acceptance for a free-form Agent-generated strategy."""
+"""Past-only economic acceptance for a free-form model-generated strategy."""
 import numpy as np
 from economic_revision import RULES, FIXED, ROLLING, solve_policy
 from trading import parameters, validate_decision, settle, dispose

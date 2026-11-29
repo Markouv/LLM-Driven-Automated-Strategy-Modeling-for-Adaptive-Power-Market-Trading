@@ -1,58 +1,65 @@
-# Data and complete experiment archive
+# Data and experiment archive
 
-Download [**APEN_data_and_experiments.zip**](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing) from Google Drive.
-The shared file is readable by anyone with the link and is 9,253,440,935 bytes.
-The same archive supports code releases **v1.0.0** and **v1.1.0**.
-Its original directory names and contents are unchanged. Current source entries
-and their matching archive paths are listed in [REPRODUCING.md](REPRODUCING.md).
+The main branch uses the **paper-selected** archive edition. A replacement ZIP
+has been prepared locally; its upload to Google Drive is pending. The existing
+[Google Drive link](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing)
+is the earlier release address used with v1.0.0 and v1.1.0. Its current
+availability could not be verified during this update. The earlier archive
+contained historical variants and development records and must not be mistaken
+for the cleaned archive described below. See `data_archive.json` for
+the replacement's size, inventory and publication status.
 
-Use the release's [`data_archive.json`](data_archive.json) for the exact file count and size.
-The complete archive includes the existing historical experiment variants as
-well as the current paper's inputs and results. It is intentionally larger than
-the GitHub repository.
+The paper-selected archive retains rule-parsing outputs, human labels and
+cross-evaluations; market/scenario inputs; submitted and deployed policies;
+acceptance records; solver decisions, models and settlements; and paper figure
+data. Development conversations and coordination files are excluded. Personal
+text metadata is normalized in the distributed copies. This does not change
+numerical observations, policy arithmetic, acceptance outcomes or paper totals.
 
-Extract the ZIP **inside the cloned repository**, beside `README.md`. The ZIP
-does not add another enclosing `code/` directory:
+For the two standalone ANEM rolling comparisons it retains only calibrated
+thermal rolling and uncalibrated storage rolling. The calibrated storage inputs
+and decisions needed by adaptive initialization/validation/fallback remain under
+`ANEM/storage/reference_baseline/australia_adaptive_v1`. They are dependencies,
+not a second paper comparator. Other markets and necessary paper inputs remain.
+
+The replacement contains 1,843,264 payload files and is
+8,607,278,071 bytes (8.02 GiB). Uncompressed file
+contents and metadata total about 40.56 GiB, before filesystem overhead.
+
+After the replacement is available, extract its ZIP **inside a clean clone**,
+beside `README.md`. Do not overlay it onto an older extracted archive: an
+extractor cannot remove the files omitted from the new edition.
 
 ```text
 <repository>/
 ├── data/{rules,market_data,scenarios,scenario_plans,...}
 ├── rule_parsing/results/{NER,PJM,SHANXI,coverage,paper,...}
 ├── attribution/results/{ANEM,PJM,SHANXI,paper_figures,...}
-│   └── reproduction_sources/  frozen sources for the seven-day replay preflight
+│   └── reproduction_sources/
 ├── ARCHIVE_MANIFEST.json
 ├── ARCHIVE_CONTENTS.csv
 └── ARCHIVE_TIMESTAMPS.sqlite3
 ```
 
-Use a ZIP64-capable extractor, for example Python 3:
+Use a ZIP64-capable extractor:
 
 ```bash
 python -m zipfile -e /path/to/APEN_data_and_experiments.zip .
 python utils/code/verify_release.py --with-data
 ```
 
-The ZIP is 9.25 GB (8.62 GiB). Its contents require approximately
-44.12 GiB uncompressed, plus filesystem overhead for roughly 1.88 million files. Keep
-additional free space if you retain the ZIP or run new experiments.
+`ARCHIVE_CONTENTS.csv` lists the distributed files and their sizes.
+`ARCHIVE_TIMESTAMPS.sqlite3` retains original recorded file times for chronology
+checks; normalized text is not claimed to be byte-identical to the old archive.
+The timestamps do not authenticate authorship or prove independent blinding.
+Saved policies support numerical replay; the new API generation entry does not
+establish that historical policies originated from that API.
 
-`ARCHIVE_CONTENTS.csv` lists every distributed file, its original size, archive
-size and any credential redaction. Cache files, system files, machine-local
-dependency links and credential configuration files are excluded. If a saved
-text record embeds a credential-shaped token, only that token is redacted in
-the ZIP; the owner's original file remains unchanged. The archive manifest
-identifies each affected file. Numerical experiment values are not recomputed.
-
-`ARCHIVE_TIMESTAMPS.sqlite3` preserves original file times for historical
-submission/validation chronology checks. The audit code reads those recorded
-times because extraction changes filesystem timestamps. This index documents
-the saved chronology; it is not proof against subsequent content modification.
-
-To check every ZIP member and its inventory without extracting or running code:
+To check ZIP integrity and the inventory without running any experiment:
 
 ```bash
 python utils/code/release_archive.py verify /path/to/APEN_data_and_experiments.zip
 ```
 
 See [DATA_SOURCES.md](DATA_SOURCES.md) for source attribution and redistribution
-scope, and [REPRODUCING.md](REPRODUCING.md) for the distinct reproduction modes.
+scope, and [REPRODUCING.md](REPRODUCING.md) for replay and new-generation workflows.

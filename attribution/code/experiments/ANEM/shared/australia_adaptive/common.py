@@ -17,6 +17,9 @@ import sys,json,importlib.util,contextlib,io
 import numpy as np
 ROOT=_workspace.WorkspacePath(_workspace.PROJECT_ROOT)
 OUT=(ROOT / _workspace.resolve_path('code/attribution/results/ANEM/shared/australia_adaptive_v1'))
+import os as _run_environment
+if _run_environment.environ.get('APEN_EXPERIMENT_OUTPUT'):
+    OUT = Path(_run_environment.environ['APEN_EXPERIMENT_OUTPUT']).resolve()
 BASE=(ROOT / _workspace.resolve_path('code/attribution/results/ANEM/shared/australia_rolling_v2'))
 BRANCHES=('without_attribution','with_attribution')
 ASSETS=('thermal','battery')

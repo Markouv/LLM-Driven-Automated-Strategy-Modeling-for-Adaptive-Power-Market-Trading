@@ -1,4 +1,4 @@
-Kov：澳大利亚两个完全信息Optimal及指定版本五方法汇总。
+澳大利亚两个完全信息Optimal及指定版本五方法汇总。
 
 只新增两个Optimal，不重算固定、滚动随机或两自适应。
 储能引用原固定存档、australia_rolling_v1及australia_adaptive_v1两分支。

@@ -38,7 +38,7 @@ from gurobipy import GRB
 import numpy as np
 import pandas as pd
 
-from audit_full_agent_replay import OUT, MONEY_TOL, QUALITY_TOL, require, close, same, settlement_components, read_json, write_json
+from audit_full_policy_replay import OUT, MONEY_TOL, QUALITY_TOL, require, close, same, settlement_components, read_json, write_json
 from scenarios import DEFAULT_RUN
 from trading import ORIGINAL, load_strategy, parameters, validate_decision, settle, dispose, solve_sample_average
 

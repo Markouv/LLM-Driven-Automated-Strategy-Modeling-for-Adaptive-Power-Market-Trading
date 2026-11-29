@@ -22,6 +22,9 @@ ROOT = _workspace.WorkspacePath(_workspace.PROJECT_ROOT)
 BASE = (ROOT / _workspace.resolve_path('code/attribution/results/SHANXI/thermal/supporting'))
 DATA = BASE/'scenarios_v1'
 OUT = BASE/'agent_seven_day_v1'
+import os as _run_environment
+if _run_environment.environ.get('APEN_EXPERIMENT_OUTPUT'):
+    OUT = Path(_run_environment.environ['APEN_EXPERIMENT_OUTPUT']).resolve()
 BRANCHES = ('without_attribution','with_attribution')
 COMPONENTS = ('Pi_DA','Pi_RT','Pi_FR','Pi_comp','C_gen','C_start','C_NL_total')
 

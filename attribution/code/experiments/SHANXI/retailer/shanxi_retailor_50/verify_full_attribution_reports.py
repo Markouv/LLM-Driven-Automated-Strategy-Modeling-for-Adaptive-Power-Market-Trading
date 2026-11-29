@@ -22,7 +22,7 @@ from utils.code import workspace_paths as _workspace
 import argparse
 Path = _workspace.WorkspacePath
 import time
-from audit_full_agent_replay import OUT, audit_attribution_reports, read_json, write_json, require
+from audit_full_policy_replay import OUT, audit_attribution_reports, read_json, write_json, require
 
 
 def verify(through_week=52):

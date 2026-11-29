@@ -87,11 +87,11 @@ def main():
                    prior_methods_max_csv_roundtrip_difference_usd=prior_error,
                    max_daily_profit_minus_oracle_bound_usd=float(excess.max()),
                    rolling_completed_days=len(rows), external_api_calls=0,
-                   uncertainty='95% Student t mean intervals across 50 complete synthetic forecast trajectories, conditional on one actual history and the saved Agent policies; pairwise intervals are not simultaneous family-wise intervals',
+                   uncertainty='95% Student t mean intervals across 50 complete synthetic forecast trajectories, conditional on one actual history and the saved proposal generator policies; pairwise intervals are not simultaneous family-wise intervals',
                    groundtruth_comparison='One deterministic optimum; method-minus-Groundtruth intervals shift each method’s 50 scenario profits by the same constant, without re-solving or treating Groundtruth as 50 independent paths',
                    original_results_preserved='../summary and all existing daily results')
     jwrite(target/'result_payload.json', payload)
-    lines = ['Kov：PJM储能＋光伏五方法完整结果',
+    lines = ['PJM储能＋光伏五方法完整结果',
              '评价期：2025-06-15—2025-10-31，139天；50条相同预测轨迹。',
              '滚动基线：此前7个完整日的联合误差形成7个等权内部情景；共同模型及Gurobi设置保持原样。',
              '单位：万美元。区间为累计利润均值的95% Student t置信区间，不是利润分位数。', '']
@@ -102,7 +102,7 @@ def main():
     for r in pairs:
         lines.append(f"{NAMES[r['method_a']]}－{NAMES[r['method_b']]}：{r['mean_usd']/1e4:.2f} [{r['ci95_low_usd']/1e4:.2f}, {r['ci95_high_usd']/1e4:.2f}]；正差{r['positive_scenarios']}/50")
     lines += ['', 'Groundtruth只求过一条共同最优路径。与它的差额区间仅来自预测驱动方法的50条结果差异。',
-              '所有区间条件于共同真实历史、这50条合成轨迹和本次保存策略；不涵盖重新生成Agent策略或更换市场历史的变动，也未做多重比较同时覆盖校正。',
+              '所有区间条件于共同真实历史、这50条合成轨迹和本次保存策略；不涵盖重新生成proposal generator策略或更换市场历史的变动，也未做多重比较同时覆盖校正。',
               '原两自适应、固定和Groundtruth结果及原summary目录保持不变。',
               '算例来源：NYISO的PJM接口价格＋气象估算光伏；采用已确认的简化日内两结算时序。']
     (target/'五方法结果汇总.txt').write_text('\n'.join(lines)+'\n')

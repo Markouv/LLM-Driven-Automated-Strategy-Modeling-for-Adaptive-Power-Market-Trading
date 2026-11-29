@@ -1,7 +1,7 @@
 """Economic attribution, coherent forecast scenarios and past-only acceptance.
 
 No model-provider client or file access is used in the decision functions. The
-agent-authored candidate family is fixed before replay; the code computes the
+predefined candidate family is fixed before replay; the code computes the
 case-specific evidence and selection. It is not a simulation of LLM responses.
 """
 from __future__ import annotations

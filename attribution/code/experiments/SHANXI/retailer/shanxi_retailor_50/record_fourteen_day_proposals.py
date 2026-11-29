@@ -1,8 +1,8 @@
-"""Write an Agent's explicit case-specific proposal, without selecting one."""
+"""Write an proposal generator's explicit case-specific proposal, without selecting one."""
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from audit_full_agent_replay import checked_policy, require, write_json
-from run_fourteen_day_agent_experiment import folder
+from audit_full_policy_replay import checked_policy, require, write_json
+from run_fourteen_day_policy_experiment import folder
 
 
 def record(branch,week,sid,evidence,edits=(),body=None,source_kind='previous_strategy.py'):
@@ -24,7 +24,7 @@ def record(branch,week,sid,evidence,edits=(),body=None,source_kind='previous_str
         require(target.read_text()==source,'No post-submission economic re-proposal')
         if (dest/'agent_decision.json').exists() and (dest/'strategy_modification.txt').exists():return
     target.write_text(source)
-    write_json(dest/'agent_decision.json',dict(author='Active conversation Agent; fresh branch-week context',
+    write_json(dest/'agent_decision.json',dict(author='Submitted policy; case-specific historical packet',
         recorded_at=datetime.now(ZoneInfo('Asia/Hong_Kong')).isoformat(),scenario_id=sid,branch=branch,week=week,
         title=evidence.split('；')[0],evidence_and_modification_summary=evidence,
         output_type='Explicit case-specific executable policy and concise justification',source='proposal.py',source_kind=source_kind,

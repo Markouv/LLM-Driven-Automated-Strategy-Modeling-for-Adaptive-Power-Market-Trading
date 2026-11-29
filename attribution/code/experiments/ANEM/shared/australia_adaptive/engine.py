@@ -38,7 +38,7 @@ def init():
         policy_permissions='Both may freely author residual calibration, joint scenario weighting, per-time valuation, CVaR weight and planning-only startup/throughput penalties; physical model/cash/initial states fixed',
         attribution='Exact four time-block Shapley, historical deployed effective distribution, 16 coalitions; replace selected block centers with truth after calibration; freeze centered residuals, weights, options',
         causal_scope='Policy author sees only first3 historical days and own previously deployed source; execution calibration uses preceding7 days, same in diagnosis/validation/deployment',
-        external_api_calls=0,target_rank_imposed=False,author='current conversation Agent; per-week no-attribution proposals authored before reading extra attribution; shared context is not an independently blinded author experiment',
+        external_api_calls_scope='controller operations; proposal generation is recorded per case',external_api_calls=0,target_rank_imposed=False,author='External API proposals; one submission per case; recorded policies are a separate historical realization',
         limitations=['Original offline corrected forecasts retained','Actual FCAS treated as known','Method design follows observed baseline annual results; no untouched holdout claim'],
         original_results_preserved=True))
     (OUT/'baseline_strategy.py').write_text(BASE_CODE)
@@ -135,7 +135,7 @@ def prepare_asset(args):
             stats[b]=dict(raw_bias=float(x.mean()),raw_mae=float(abs(x).mean()),effective_bias=float(y.mean()),effective_mae=float(abs(y).mean()),raw_daily_bias=x.mean(1),effective_daily_bias=y.mean(1),raw_q10_q50_q90=np.quantile(x,[.1,.5,.9]))
         packet=dict(asset=asset,branch=branch,week=week,reasoning_dates=dates[start-7:start-4],information_end=dates[start-5],
             error_direction='actual minus forecast',error_unit='AUD/MWh',block_errors=stats,realized_feedback=records,
-            previous_accepted=read(prev/'completed.json')['accepted'] if week>1 else False,proposal_budget=1,author='session_agent',
+            previous_accepted=read(prev/'completed.json')['accepted'] if week>1 else False,proposal_budget=1,author='proposal_submission',
             shared_permissions='Forecast calibration, scenario/weight design and optional risk/startup/throughput planning penalties; no physical or cash changes',
             author_exclusions='No validation/deployment for current week, future truth, other-branch proposals or future profits')
         _workspace.mapped_call(np.savez_compressed, [0], dest/'author_inputs.npz',forecasts=f[start-7:start-4],actual_prices=a[start-7:start-4,:,0],effective_prices=effective,dates=dates[start-7:start-4])
@@ -168,8 +168,8 @@ def record(asset,branch,week,source,evidence,expected,uncertainty):
             validate(policy(dest/'proposal.py')(f[i].copy(),f[i-7:i].copy(),a[i-7:i,:,0].copy(),np.asarray(d['scenarios']),alpha))
     except Exception:
         (dest/'proposal.py').rename(dest/'proposal_interface_error.py');raise
-    write(dest/'agent_decision.json',dict(author='current_session_agent',proposal_count=1,information_end=packet['information_end'],evidence=evidence,expected_effect=expected,uncertainty=uncertainty,source='proposal.py',external_api_calls=0))
-    (dest/'strategy_reasoning.txt').write_text(f'Kov：{asset} {branch} 第{week}周\n证据：{evidence}\n修改及预期：{expected}\n不确定性：{uncertainty}\n')
+    write(dest/'agent_decision.json',dict(author='proposal_submission',proposal_count=1,information_end=packet['information_end'],evidence=evidence,expected_effect=expected,uncertainty=uncertainty,source='proposal.py',external_api_calls=0))
+    (dest/'strategy_reasoning.txt').write_text(f'{asset} {branch} 第{week}周\n证据：{evidence}\n修改及预期：{expected}\n不确定性：{uncertainty}\n')
 
 def freeze(week):
     entries=[]

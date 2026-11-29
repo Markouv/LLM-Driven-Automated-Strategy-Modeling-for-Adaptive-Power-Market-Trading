@@ -340,7 +340,7 @@ def solve_current(spec: dict, optimize, settle):
 
 def _status_report(output_dir, status, comparisons=()):
     write_json(output_dir / 'replay_status.json', status)
-    lines = ['Kov 山西火电固定抽样 Gurobi 复算',
+    lines = ['山西火电固定抽样 Gurobi 复算',
              '抽样在读取利润前固定：场景 1/25/50，第 1/26/52 周，两分支各取验证首日和部署首日。',
              '36 条自适应 + 18 条固定 + 15 条滚动随机优化 + 6 条共享 Groundtruth = 75 条记录。',
              '第 1 周验证首日只有此前 3 天历史，原协议不定义滚动基线，对应 3 条记为不适用；Groundtruth 按日期去重。',
@@ -432,7 +432,7 @@ def run(run_dir=OUT, data_dir=DATA, output_dir=None, plan_only=False):
         comparisons.append(comparison)
         write_json(output_dir / 'progress.json', dict(compared_records=len(comparisons), expected_records=75,
                                                      optimizer_calls=optimizer_calls, last_sample=sample['sample_id']))
-        print(f"Kov，复算 {len(comparisons)}/75：{sample['sample_id']}；{comparison['status']}", flush=True)
+        print(f"复算 {len(comparisons)}/75：{sample['sample_id']}；{comparison['status']}", flush=True)
 
     table = pd.DataFrame([{key: value for key, value in row.items() if not isinstance(value, (dict, list))} for row in comparisons])
     table.to_csv(output_dir / 'comparisons.csv', index=False)
@@ -460,7 +460,7 @@ def main():
     parser.add_argument('--plan-only', action='store_true', help='Freeze sample and report coverage only; never import/call Gurobi')
     args = parser.parse_args()
     status = run(args.run_dir, args.data_dir, args.output_dir, args.plan_only)
-    print(f"Kov，固定抽样复算状态：{status['status']}；记录目录：{status['output_dir']}。")
+    print(f"固定抽样复算状态：{status['status']}；记录目录：{status['output_dir']}。")
     return 0 if status['replay_success'] or args.plan_only else 2
 
 

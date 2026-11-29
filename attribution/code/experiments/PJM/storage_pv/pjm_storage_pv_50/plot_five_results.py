@@ -52,7 +52,7 @@ def main():
     axes[1].margins(x=.35,y=.5);axes[1].grid(axis='x',alpha=.18)
     fig.suptitle('PJM接口价格＋估算光伏：五方法完整比较',fontsize=16)
     fig.savefig(p/'五方法利润与配对区间.png',dpi=160);fig.savefig(p/'五方法利润与配对区间.pdf');plt.close(fig)
-    (p/'图表说明.txt').write_text('Kov：上图比较139天累计现金利润；四种预测驱动方法为50条轨迹的均值，Groundtruth是一条共同真值最优路径。\n下图先在同编号场景内计算有归因减各参照的全期累计利润差，再计算50对的均值及95% Student t区间。各区间不是多重比较同时置信区间。\n全部图表基于保存结果，原两自适应图表不覆盖。\n')
+    (p/'图表说明.txt').write_text('上图比较139天累计现金利润；四种预测驱动方法为50条轨迹的均值，Groundtruth是一条共同真值最优路径。\n下图先在同编号场景内计算有归因减各参照的全期累计利润差，再计算50对的均值及95% Student t区间。各区间不是多重比较同时置信区间。\n全部图表基于保存结果，原两自适应图表不覆盖。\n')
     print(p/'五方法利润与配对区间.png')
 
 

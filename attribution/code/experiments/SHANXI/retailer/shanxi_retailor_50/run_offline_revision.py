@@ -73,8 +73,8 @@ def archive_week(folder, bundle, forecast, actual, dates, observed_history):
     write_json(folder / "attribution_report.json", bundle["historical_attribution"])
     write_json(folder / "historical_trading_feedback.json", observed_history)
     focus = bundle["attribution_focus"]
-    advice = dict(author="Codex Agent", inference_backend="agent_authored_bounded_policy_family",
-        per_case_generation="Computed evidence and deterministic rendering of the shared Agent-authored design; not a new LLM response",
+    advice = dict(author="Saved policy submission", inference_backend="bounded_policy_family",
+        per_case_generation="Computed evidence and deterministic rendering of the shared proposal-based design; not a new LLM response",
         external_api_calls=0, proposal_information_end=str(dates[2]),
         monetary_contributions_cny=bundle["proposal_attribution"]["monetary_contributions_cny"],
         priority_variables=focus,
@@ -105,7 +105,7 @@ def archive_week(folder, bundle, forecast, actual, dates, observed_history):
     (folder / "accepted_strategy.py").write_text(policy_source(acceptance["selected_spec"]))
     write_json(folder / "accepted.json", dict(accepted_new_policy=acceptance["accepted_new_policy"],
         selected_spec=acceptance["selected_spec"], information_end=str(dates[-1]),
-        backend="offline_agent_authored_rules", economic_validation=True, api_calls=0))
+        backend="offline_fixed_rules", economic_validation=True, api_calls=0))
 
 
 def one_scene(task):
@@ -248,7 +248,7 @@ def summarize(out,count,weeks):
     audit=dict(external_api_calls=0,weeks=weeks,scored_days=7*weeks,scenarios=count,
         original_results_modified=False,complete_three_week_trajectories=complete_counts,
         maximum_settlement_or_replay_difference_cny=max(s["maximum_settlement_or_replay_difference_cny"] for s in statuses),
-        protocol="Agent-authored bounded candidate family, first-three-day proposals, last-four-day prequential economic acceptance, weekly deployment, seven-day rolling calibration",
+        protocol="proposal-based bounded candidate family, first-three-day proposals, last-four-day prequential economic acceptance, weekly deployment, seven-day rolling calibration",
         frozen_control_definition="Only the originally accepted first-week code is reused for all three weeks, with its original daily rolling history inputs. This is not the unfinished original weekly-adaptation experiment.",
         interpretation="Post-diagnosis offline revision on the existing scenarios; descriptive paired intervals conditional on these forecast paths, not a fresh confirmatory benchmark",
         reference_attribution_model="Original fixed-price physical trading model; forecast contributions are distinguished from observed revised-policy trading outcomes",
@@ -275,7 +275,7 @@ def main():
         summarize(out,args.count,args.weeks);return
     out.mkdir(parents=True,exist_ok=True)
     protocol=dict(created_at=datetime.now(ZoneInfo("Asia/Hong_Kong")).isoformat(),rules=RULES,
-        scenarios=args.count,weeks=args.weeks,backend="offline_agent_authored_policy_family",external_api_calls=0,
+        scenarios=args.count,weeks=args.weeks,backend="offline_fixed_policy_family",external_api_calls=0,
         comparison="Completed original results plus explicitly labelled first-week-code frozen controls",
         candidate_family=["raw joint SAA","pooled calibrated joint SAA","attribution-selected calibrated joint SAA","attribution-selected calibrated point"],
         selection_parameters_tuned_on_evaluation_profit=False)

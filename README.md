@@ -21,9 +21,9 @@ that fresh model calls reproduce identical answers.
    statistics, numerical replay and new-authoring workflows.
 4. Check source provenance in [DATA_SOURCES.md](DATA_SOURCES.md).
 
-Code release: **v1.1.0**. Download the complete [data and experiment archive](https://drive.google.com/file/d/1gCqmea1XdYAf6LW5X4k3hk-kzxYpheMw/view?usp=sharing)
-(9.25 GB), then extract it into the repository root. File counts, size and the
-shared URL are recorded in [data_archive.json](data_archive.json).
+The main branch supplies external API generation and the paper-selected result
+layout. Releases v1.0.0 and v1.1.0 remain historical snapshots. Archive availability
+and the current upload status are stated in [DATA_DOWNLOAD.md](DATA_DOWNLOAD.md).
 
 ## Layout
 
@@ -41,8 +41,7 @@ data/         README in Git; complete inputs and saved scenarios in the ZIP
 
 Environment folders, credentials and full experiment results are excluded by
 `.gitignore`. Historical path references
-inside saved records are resolved by `utils/code/workspace_paths.py` without
-editing the records. The original root recorded in `path_catalog.json` is a
+inside saved records are resolved by `utils/code/workspace_paths.py` through a portable catalog. The original root recorded in `path_catalog.json` is a
 compatibility alias, not a required local directory.
 
 The public code contains one rolling stochastic entry per Australian asset:
@@ -76,8 +75,11 @@ not been newly tested.
 ## Reproduction scope
 
 The exact-paper route uses saved human annotations, model evaluations, frozen
-strategies and saved inputs. Some original authoring controllers require
-externally supplied proposals. The PJM audit scripts include sampled solver
+strategies and saved inputs. New proposals use the original OpenAI-compatible client through
+`attribution/code/llm/generate_proposal.py`; the original multi-stage clients
+also remain under `attribution/code/llm`. Saved policies are a fixed historical
+realization. The API entry is for new generation and does not establish that
+archived policies were produced by that API. The PJM audit scripts include sampled solver
 replays and are not an all-case end-to-end runner. The original supplementary
 Shanxi thermal workflow is separate from the four main trading cases.
 

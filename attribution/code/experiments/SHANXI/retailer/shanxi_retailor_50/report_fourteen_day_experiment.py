@@ -17,7 +17,7 @@ from utils.code import workspace_paths as _workspace
 Path = _workspace.WorkspacePath
 import json
 import pandas as pd
-from run_fourteen_day_agent_experiment import OUT
+from run_fourteen_day_policy_experiment import OUT
 
 
 def render():
@@ -30,7 +30,7 @@ def render():
              'fixed': '固定策略', 'rolling_stochastic': '滚动随机优化'}
     fmt = lambda row: f"{row['mean_profit']/10000:.2f} [{row['ci95_low']/10000:.2f}, {row['ci95_high']/10000:.2f}]"
     lines = [
-        'Kov，山西售电商14天窗口实验已完成。', '',
+        '山西售电商14天窗口实验已完成。', '',
         '50条冻结预测轨迹；评价2024-07-21至2025-07-09，共354天。',
         '每次使用6天推理与归因、8天验收，每7天更新一次；51次更新，末次4天。',
         '每场景每分支每次1份新提案，共5100份；无外部模型API调用；原实验结果保留。',
@@ -57,7 +57,7 @@ def render():
         '可继承状态边界以及窗口内校准样本跨度存在差异，不能把上述下降全部归因于窗口变长。',
         '本次诊断校准使用窗口内此前0—5天，验收使用此前6—13天，部署使用此前7天。',
         '原7天组相应为0—2天、3—6天、7天。第w次14天更新只继承推理截止日已知的w−2次状态。',
-        '置信区间是给定同一真实市场历史与合成场景机制下的描述性区间；未涵盖重新生成Agent提案的不确定性，',
+        '置信区间是给定同一真实市场历史与合成场景机制下的描述性区间；未涵盖重新生成proposal generator提案的不确定性，',
         '也未单独校正同一分支周次作者处理50场景可能引入的相关性；多组区间未做多重比较校正。', '',
         '验收：8天累计增益>0.01元，且至少6天增益≥−0.01元；失败回退原固定策略。',
     ]
@@ -77,7 +77,7 @@ def render():
         'historical_fourteen_day_minus_seven_day.csv；comparison_daily.csv；agent_decision_index.csv；',
         'full_period_audit.json；final_statistics_crosscheck.json；solver_difference_interpretation.json。',
         '复现说明：code/attribution/code/experiments/SHANXI/retailer/shanxi_retailor_50/FOURTEEN_DAY_REPRODUCTION.txt。',
-        '保存策略可以重放；不宣称重新调用Agent会逐字生成同一策略。',
+        '保存策略可以重放；不宣称重新调用proposal generator会逐字生成同一策略。',
     ]
     target = OUT / '十四天窗口实验结果.txt'
     target.write_text('\n'.join(lines) + '\n', encoding='utf-8')

@@ -9,8 +9,7 @@ the current paper's documented entries.
 ## Environment
 
 The numerical experiment record specifies **Python 3.11.8**, NumPy 1.26.4,
-pandas 2.3.3, SciPy 1.11.1 and Gurobi 12.0.1. Use Python 3.11 rather than the
-owner's unrelated local Python 3.14 environment.
+pandas 2.3.3, SciPy 1.11.1 and Gurobi 12.0.1. Use Python 3.11 for the recorded environment.
 
 ```bash
 python3.11 -m venv .venv
@@ -79,8 +78,10 @@ calibration (the archived `australia_rolling_v2` thermal results); storage uses
 uncalibrated seven-day residuals (the archived `australia_rolling_v1` battery
 results). Both require an explicit new `--output` for `prepare`, `run` and
 `summarize`. See the README beside each runner for numerical replay commands.
-The original inputs, results and frozen sources keep their archive names;
-there is no need to rename or rebuild the downloaded ZIP.
+The retained inputs and frozen sources keep their archive names. Use the
+archive edition identified in DATA_DOWNLOAD.md. Calibrated storage inputs and
+decisions retained under `reference_baseline/australia_adaptive_v1` are required
+for adaptive initialization and fallback; they are not a second paper comparator.
 
 ANEM uses 365 days, 2025-02-01 through 2026-01-31. Shanxi comparisons use the
 common 354 days, 2024-07-21 through 2025-07-09, across 50 forecast scenarios;
@@ -107,10 +108,10 @@ language-model proposals. The supplied controller, frozen proposals and
 recorded outcomes expose the complete experiment, but no single tested command
 is claimed to re-author and rerun all four cases from scratch.
 
-Preserved source comparisons use `attribution/results/reproduction_sources`
-from the ZIP. They check experiment provenance against saved snapshots, rather
-than requiring the portable release files to be byte-identical to historical
-files. Nanosecond filesystem modification times are not used as portable
+Distributed source comparisons use `attribution/results/reproduction_sources`
+from the ZIP. They compare retained runtime snapshots with their distributed copies;
+personal text metadata may be normalized. These checks do not authenticate
+original authorship or imply byte identity to every historical record. Nanosecond filesystem modification times are not used as portable
 archive identity checks.
 Historical submission/validation ordering uses the original times stored in
 `ARCHIVE_TIMESTAMPS.sqlite3`; new output files use their actual filesystem times.
@@ -137,20 +138,71 @@ Times New Roman reproduces the intended typography. Set `PAPER_FONT_DIR` to an
 installed font directory if necessary; figure scripts fall back to an available
 serif font when it is absent. Fonts are not distributed.
 
-The optional historical `build_full_period_workbook.mjs` uses the author's
-`@oai/artifact-tool` runtime, which is not a numerical experiment dependency.
-Use the saved workbook/CSV/payload in the ZIP for that presentation; the paper's
-statistics and solver replays do not require that runtime.
 
 ## New model calls
 
-Copy `.env.example` to `.env`, fill in your own provider keys/endpoints/model
-identifiers, and export the variables before starting Python. The template is
-not automatically loaded. Compatible-provider identifiers can differ from
-paper display names; retain the original model metadata when comparing new
-runs. `LLM_PROXY` is optional. Local credential files and `.env` are ignored by
-Git and excluded from the data archive.
+Export your provider key, endpoint and model identifier using `.env.example` as
+a template. The file is not automatically loaded. New calls use the original
+OpenAI-compatible `StrategyAdvisor` client. No personal instructions or
+coordination transcripts are part of the generation prompt.
+
+`attribution/code/llm/generate_proposal.py` reads only a prepared case's permitted
+historical packet, previous policy/proposal and historical arrays. Only the
+attribution branch receives its attribution report. It requests one complete
+policy and concise evidence, then invokes the existing submission checks.
+The original controllers still freeze proposals and apply their chronological
+acceptance and fallback rules. Each API completion is saved once; a failed
+submission does not trigger an outcome-based second proposal.
+
+Set `APEN_EXPERIMENT_OUTPUT` to a new absolute directory outside
+`attribution/results`. It is read by the current ANEM, PJM and Shanxi controllers.
+Prepare historical packets before invoking the API entry. For example:
+
+```bash
+export APEN_EXPERIMENT_OUTPUT="$PWD/outputs/new_anem"
+export ATTRIBUTION_MODEL="your-provider-model-id"
+# Export OPENAI_API_KEY and optionally OPENAI_BASE_URL in your shell.
+python attribution/code/experiments/ANEM/shared/australia_adaptive/engine.py init
+python attribution/code/experiments/ANEM/shared/australia_adaptive/engine.py prepare --week 1
+python attribution/code/llm/generate_proposal.py --experiment anem-thermal \
+  --case-directory "$APEN_EXPERIMENT_OUTPUT/thermal/without_attribution/week_01"
+```
+
+The example performs new model/solver work when the reader runs it. Submit the
+other three ANEM asset/branch cases before `freeze --week 1` and
+`evaluate --week 1`; continue chronologically. Each subsequent week uses only
+its own settled history.
+
+| API experiment selector | Packet preparation / numerical controller |
+|---|---|
+| `anem-thermal`, `anem-storage` | `ANEM/shared/australia_adaptive/engine.py` |
+| `pjm-storage-pv` | `PJM/storage_pv/pjm_storage_pv_50/run_experiment.py` |
+| `shanxi-retailer-3d` | `SHANXI/retailer/shanxi_retailor_50/run_three_day_policy_experiment.py` |
+| `shanxi-retailer-7d` | Same directory: `run_full_policy_replay.py` (continuation retains the recorded three-week prefix) |
+| `shanxi-retailer-14d` | Same directory: `run_fourteen_day_policy_experiment.py` |
+| `shanxi-thermal` | `SHANXI/thermal/shanxi_fire_50/runner.py` (supplementary experiment) |
+
+Controller paths in the table are relative to `attribution/code/experiments`.
+Shanxi and PJM case paths are `RUN/BRANCH/NNN/week_WW`. ANEM uses
+`RUN/ASSET/BRANCH/week_WW`, with `battery` as the storage asset key.
+All cases for both branches must be submitted before the existing validation
+barrier; the API entry does not skip or replace that barrier.
+
+The original Shanxi retailer pipeline remains in `adaptive.py` and
+`parallel_adaptive.py`: advice, strategy refinement, mathematical extraction,
+then code refinement through the original external API clients. It is distinct
+from replaying the paper's saved continuation. Original clients for the other
+markets remain in `attribution/code/llm`.
+
+Saved policies and numerical outcomes are a fixed historical realization.
+API regeneration is a new experiment and is not an exact reconstruction of
+how the archived policies were produced. Neither a new API connection nor
+unchanged prompts guarantee the same policies or paper results. The saved
+comparisons are exploratory, conditional on the supplied market history and
+forecast scenarios; they are not independently blinded confirmation. The
+ANEM method design followed inspection of historical annual baselines. Window
+comparisons also differ in initialization, inheritance and calibration spans.
+These limitations remain relevant after reducing the published file set.
 
 The optional Shanxi thermal case and historical rule1/rule2 examples are not
-part of the four-case paper result. Historical shell examples requiring private
-rule1/rule2 fixtures are excluded from the public Git file set.
+part of the four-case paper result.

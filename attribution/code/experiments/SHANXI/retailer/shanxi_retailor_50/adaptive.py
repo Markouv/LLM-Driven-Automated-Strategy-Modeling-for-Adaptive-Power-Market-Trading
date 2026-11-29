@@ -38,7 +38,6 @@ from openai import OpenAI
 
 from scenarios import ROOT,DEFAULT_RUN
 from trading import ORIGINAL,load_module,load_strategy,parameters,validate_decision,settle,dispose
-from agent_file_calls import AgentFileCalls
 from economic_revision import monetary_attribution
 from economic_gate import validate_generated_economics
 
@@ -138,18 +137,16 @@ def feedback(forecast,actual,dates,start,solve,outdir,with_attribution):
             +'\n归因诊断补充：\n'+note+'\n'+diagnostics+'\n'+CONTRACT)
 
 def credentials():
-    cfg={}
-    for n in ast.walk(ast.parse(((COT / _workspace.resolve_path('code/attribution/code/llm/reflection/strategy_client.py'))).read_text())):
-        if isinstance(n,ast.Assign) and isinstance(n.value,ast.Constant):
-            for target in n.targets:
-                if isinstance(target,ast.Name) and target.id in ('API_KEY','BASE_URL','MODEL'):cfg[target.id]=n.value.value
-    # A task-specific local config allows replacement without editing archived clients.
-    config_path=Path(__file__).with_name('llm_config.local.json')
-    if config_path.exists():cfg.update(json.loads(config_path.read_text()))
-    elif os.environ.get('SHANXI_LLM_API_KEY'):
-        cfg['API_KEY']=os.environ['SHANXI_LLM_API_KEY']
-        cfg['BASE_URL']=os.environ.get('SHANXI_LLM_BASE_URL',cfg['BASE_URL'])
-        cfg['MODEL']=os.environ.get('SHANXI_LLM_MODEL',cfg['MODEL'])
+    cfg = {
+        'API_KEY': os.environ.get('SHANXI_LLM_API_KEY') or os.environ.get('ATTRIBUTION_API_KEY') or os.environ.get('OPENAI_API_KEY', ''),
+        'BASE_URL': os.environ.get('SHANXI_LLM_BASE_URL') or os.environ.get('ATTRIBUTION_BASE_URL') or os.environ.get('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
+        'MODEL': os.environ.get('SHANXI_LLM_MODEL') or os.environ.get('ATTRIBUTION_MODEL', 'gpt-5.4'),
+    }
+    config_path = Path(__file__).with_name('llm_config.local.json')
+    if config_path.exists():
+        cfg.update(json.loads(config_path.read_text()))
+    if not cfg['API_KEY']:
+        raise ValueError('Set OPENAI_API_KEY or SHANXI_LLM_API_KEY before generating strategies.')
     return cfg
 
 class RecordedCalls:
@@ -174,7 +171,7 @@ class RecordedCalls:
                 content=response.choices[0].message.content
                 if not content:raise RuntimeError('LLM response was empty')
                 path.write_text(json.dumps(dict(model=self.cfg['MODEL'],endpoint=self.cfg['BASE_URL'],temperature=temperature,
-                    messages=messages,response=content,usage=response.usage.model_dump() if response.usage else None,
+                    response=content,usage=response.usage.model_dump() if response.usage else None,
                     returned_model=response.model,finish_reason=response.choices[0].finish_reason,
                     elapsed_seconds=time.monotonic()-began,completed_at=datetime.now(timezone.utc).isoformat()),ensure_ascii=False,indent=2))
                 print(json.dumps(dict(event='llm_completed',branch=self.branch,folder=str(self.folder),phase=self.phase,call=self.count,elapsed_seconds=round(time.monotonic()-began,2),response_characters=len(content))),flush=True)
@@ -226,10 +223,7 @@ def improve(report,current_model,current_code,folder,branch,validation_params,va
     hf=np.asarray(validation_params.get('history_forecast',[]));ha=np.asarray(validation_params.get('history_actual',[]))
     interface_params=(parameters(hf[3],hf[:3],ha[:3]) if hf.shape==ha.shape==(7,24,3)
                       else validation_params)
-    # The user requested that future reasoning be performed by the active Agent.
-    # Keep the old provider implementation for archive provenance, but do not
-    # instantiate it in the experiment. Missing responses produce saved tasks.
-    calls=AgentFileCalls(folder,branch,contract=CONTRACT)
+    calls=RecordedCalls(folder,branch)
     advisor=calls.attach(StrategyAdvisor);refiner=calls.attach(StrategyRefinerLite)
     extractor=calls.attach(ModelExtractor);coder=calls.attach(CodeRefiner)
     try:

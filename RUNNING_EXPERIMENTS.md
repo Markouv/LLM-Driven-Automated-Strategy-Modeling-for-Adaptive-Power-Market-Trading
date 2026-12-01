@@ -374,7 +374,7 @@ trading controllers away from their published saved inputs.
 
 ## 9. Optional fresh rule parsing
 
-Use REPRODUCING.md section 4 for the exact saved-label statistics. Fresh parsing
+Use REPRODUCING.md section 4 to locate the archived saved-label statistics. Fresh parsing
 requires `requirements-llm.txt` and exported provider settings from `.env.example`.
 Original scripts retain their batch configuration style; there is no shared CLI:
 

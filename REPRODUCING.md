@@ -1,7 +1,8 @@
 # Reproducing the paper results
 
 Start here with a clean checkout and the complete data archive. This guide
-rebuilds statistics and figures from saved observations, labels and strategies.
+explains how to inspect archived rule-parsing statistics and rebuild trading
+statistics and figures from saved observations and strategies.
 [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) gives the separate commands for
 numerical replay, scenario generation and new external API calls.
 [PAPER_RESULTS.md](PAPER_RESULTS.md) maps each paper table/figure to its inputs.
@@ -80,13 +81,14 @@ absolute root is a compatibility alias, not a directory the reader must create.
 
 | Operation | Additional dependencies | What it establishes |
 |---|---|---|
-| Inspect tables; recompute parsing statistics and figures | None beyond `requirements.txt` | Paper numbers follow from the selected distributed records |
+| Inspect archived rule-parsing statistics, tables and figures | None | Access the reported metrics, reference evidence and evaluator-vote audit |
+| Recompute trading statistics and figures | None beyond `requirements.txt` | Trading paper numbers follow from the selected distributed records |
 | Re-settle saved Shanxi decisions | `requirements-solver.txt` because modules import Gurobi; no optimization in this mode | Saved bids reproduce settlement and statistics |
 | Replay frozen policies | `requirements-solver.txt`, a valid Gurobi license; `openpyxl` for ANEM storage input preparation | Numerical agreement over the entry's specified scope |
 | Generate new proposals | Solver dependencies/license, `requirements-llm.txt`, provider credentials | A new experiment, potentially with different policies and profits |
 
-Use the clean extraction as a **working reproduction copy**. Commands below
-rewrite derived JSON/CSV/tables/figures in their listed directories. Keep the
+Use the clean extraction as a **working reproduction copy**. The trading commands
+below rewrite derived JSON/CSV/tables/figures in their listed directories. Keep the
 ZIP as the reference. Numerical replay writes separate `outputs/` directories.
 Clear any override left by a new run before using saved results:
 
@@ -96,19 +98,18 @@ unset APEN_EXPERIMENT_OUTPUT
 
 ## 4. Low-hallucination rule parsing
 
-Run the collector, then the renderer:
+Extract the ZIP to inspect the saved rule-parsing results listed below. These
+files are distributed in the archive and are excluded from the Git checkout.
+The public code includes original generation/evaluation/refinement scripts and
+reference-coverage tools. The paper-specific statistics collector and figure
+renderer are outside this distribution, so no automatic command for rebuilding
+the parsing tables and figures is provided here.
 
-```bash
-python rule_parsing/code/paper_analysis/collect_parsing_results.py
-python rule_parsing/code/paper_analysis/render_parsing_results.py
-```
-
-Inputs: the 39 human-labelled files/evaluator directories in
+The saved statistics refer to the 39 human-labelled files/evaluator directories in
 `rule_parsing/results/paper/PARSING_SOURCES.csv`, plus fixed-reference evidence
-in `rule_parsing/results/coverage/{current,evidence}`. No new labels or model
-responses are generated.
+in `rule_parsing/results/coverage/{current,evidence}`.
 
-| Output below `rule_parsing/results/paper/` | Paper item |
+| Archived file below `rule_parsing/results/paper/` | Paper item |
 |---|---|
 | `analysis/parsing_metrics.json` | Per-market/model and pooled three-round metrics |
 | `analysis/final_round_vote_audit.json` | Final-round acceptance reconstructed from evaluator votes |
@@ -123,7 +124,7 @@ than averaging percentages. Missing final-round votes remain unresolved where
 the recorded responses cannot establish acceptance.
 
 Saved `figures/eval_result.pdf` and `figures/refine_result.pdf` are separate
-Shanxi illustrations; these two commands do not regenerate those assets.
+Shanxi illustrations included in the archive.
 
 ## 5. Four-case profit comparison
 
@@ -275,8 +276,8 @@ Scenario-generation commands are in [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS
 
 Trading figures use Times New Roman when available; set `PAPER_FONT_DIR` to an
 installed font directory if necessary. Fonts are not distributed. The fallback
-serif font can change typography without changing numerical data. Parsing plots
-use their own font settings. Figure rendering is not a numerical solver check.
+serif font can change typography without changing numerical data. Parsing figures
+are supplied as archived assets. Figure rendering is not a numerical solver check.
 
 ## 9. Numerical replay and new experiments
 

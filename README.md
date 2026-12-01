@@ -3,8 +3,8 @@
 [![Static checks](https://github.com/Markouv/LLM-Driven-Automated-Strategy-Modeling-for-Adaptive-Power-Market-Trading/actions/workflows/static-checks.yml/badge.svg)](https://github.com/Markouv/LLM-Driven-Automated-Strategy-Modeling-for-Adaptive-Power-Market-Trading/actions/workflows/static-checks.yml)
 
 Research code and reproduction materials for the current APEN manuscript.
-Code and compact paper outputs are in Git; the complete inputs and experimental
-records are distributed in a single downloadable ZIP.
+Code and compact trading outputs are in Git; rule-parsing results, complete
+inputs and experimental records are distributed in a single downloadable ZIP.
 
 The framework combines low-hallucination market-rule parsing with attribution-guided
 strategy adaptation. The current paper evaluates rule parsing in NER, PJM and
@@ -17,8 +17,9 @@ that fresh model calls reproduce identical answers.
 ## Start here
 
 1. Follow [REPRODUCING.md](REPRODUCING.md) from a clean checkout: install Python
-   dependencies, extract the archive, check the inputs, then rebuild paper
-   statistics and figures. Each step lists commands, outputs and expected values.
+   dependencies, extract the archive, check the inputs, inspect archived
+   rule-parsing statistics, and rebuild trading statistics and figures.
+   Each step lists the available commands, files and expected values.
 2. Download [APEN_data_and_experiments.zip from Google Drive](https://drive.google.com/file/d/1UqG0pK6K1G56PeZcfuLsOa8QPrN4uVOw/view?usp=drive_link).
    See [DATA_DOWNLOAD.md](DATA_DOWNLOAD.md) for the size and extraction layout.
 3. Use [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) for numerical replay and
@@ -34,8 +35,8 @@ paper-selected ZIP linked above with these main-branch instructions.
 
 ```text
 rule_parsing/
-  code/       generation, prompts, cross-evaluation, refinement, coverage, statistics
-  results/    small paper tables/figures in Git; complete raw records in the ZIP
+  code/       generation, prompts, cross-evaluation, refinement, coverage
+  results/    raw records, paper statistics, tables and figures in the ZIP
 attribution/
   code/       LLM clients, scenarios, strategies, experiment controllers, figures
   results/    paper summaries and indices in Git; complete experiments in the ZIP
@@ -76,6 +77,10 @@ requests using Python 3.11. Static checks do not verify provider availability
 or numerical equivalence after execution.
 
 ## Reproduction scope
+
+Rule-parsing statistics, evaluator-vote audits, tables and figures are available
+for inspection in the downloadable archive. The paper-specific statistics
+collector and figure renderer are outside the current public distribution.
 
 The exact-paper route uses saved human annotations, model evaluations, frozen
 strategies and saved inputs. New proposals use the original OpenAI-compatible client through

@@ -53,7 +53,7 @@ def check_portable_paths():
         paths = load_paths(clone, 'relocated_release_paths')
         samples = ['code/data/scenarios/PJM/storage_pv/scenario_review_v1/truth.npz',
                    'code/attribution/results/SHANXI/retailer/lookback_7d/agent_full_period_v4',
-                   'code/rule_parsing/code/paper_analysis/collect_parsing_results.py']
+                   'code/rule_parsing/code/reference_coverage/aggregate_union.py']
         for value in samples:
             expected = clone/value.removeprefix('code/')
             assert Path(paths.resolve_path(value)) == expected, value

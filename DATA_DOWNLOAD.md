@@ -14,6 +14,10 @@ cross-evaluations; market/scenario inputs; submitted and deployed policies;
 acceptance records; solver decisions, models and settlements; and paper figure
 data.
 
+Rule-parsing paper statistics, tables and figures under
+`rule_parsing/results/paper` are supplied in this ZIP. They are excluded from
+the current Git checkout and can be inspected after extraction.
+
 For the two standalone ANEM rolling comparisons it retains only calibrated
 thermal rolling and uncalibrated storage rolling. The calibrated storage inputs
 and decisions needed by adaptive initialization/validation/fallback remain under
@@ -58,6 +62,7 @@ python utils/code/release_archive.py verify /path/to/APEN_data_and_experiments.z
 ```
 
 See [DATA_SOURCES.md](DATA_SOURCES.md) for source attribution and redistribution
-scope. Follow [REPRODUCING.md](REPRODUCING.md) to rebuild the paper statistics
-and figures, or [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) to replay saved
-policies and configure new model-generation experiments.
+scope. Follow [REPRODUCING.md](REPRODUCING.md) to inspect archived rule-parsing
+results and rebuild trading statistics and figures, or
+[RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) to replay saved policies and
+configure new model-generation experiments.

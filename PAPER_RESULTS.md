@@ -8,11 +8,15 @@ of any later figure/table renumbering.
 
 ## Rule parsing
 
-| Paper item | Code entry | Inputs | Saved output |
+The files in this table are supplied in the downloadable ZIP and become
+available after extraction. The paper-specific statistics collector and figure
+renderer are outside the current public distribution.
+
+| Paper item | Available material | Inputs | Archived output |
 |---|---|---|---|
-| `tab:parsing_ner`, `tab:parsing_pjm`, `tab:parsing_shanxi` | `rule_parsing/code/paper_analysis/collect_parsing_results.py`, then `render_parsing_results.py` | 39 annotated sources/evaluator directories in `rule_parsing/results/paper/PARSING_SOURCES.csv`; fixed coverage evidence | `rule_parsing/results/paper/tables/parsing_metrics.tex` |
-| `fig:parsing_rounds` | Same collector/renderer | `rule_parsing/results/paper/analysis/parsing_metrics.json` | `rule_parsing/results/paper/figures/parsing_rounds.pdf` |
-| `tab:accepted_errors` | Same collector/renderer | Final-round evaluator responses, without replacing missing votes by inherited labels | `rule_parsing/results/paper/tables/parsing_accepted_errors.tex`; `analysis/final_round_vote_audit.json` |
+| `tab:parsing_ner`, `tab:parsing_pjm`, `tab:parsing_shanxi` | Saved metrics and tables for inspection | 39 annotated sources/evaluator directories in `rule_parsing/results/paper/PARSING_SOURCES.csv`; fixed coverage evidence | `rule_parsing/results/paper/analysis/parsing_metrics.json`; `rule_parsing/results/paper/tables/parsing_metrics.tex` |
+| `fig:parsing_rounds` | Saved figure and underlying metrics | `rule_parsing/results/paper/analysis/parsing_metrics.json` | `rule_parsing/results/paper/figures/parsing_rounds.pdf` |
+| `tab:accepted_errors` | Saved vote audit and table | Final-round evaluator responses, without replacing missing votes by inherited labels | `rule_parsing/results/paper/tables/parsing_accepted_errors.tex`; `rule_parsing/results/paper/analysis/final_round_vote_audit.json` |
 | `fig:eval_result`, `fig:refine_result` | Saved illustrative assets | Shanxi settlement-rule examples in the three-round archive | `rule_parsing/results/paper/figures/eval_result.pdf`, `refine_result.pdf` |
 
 Rule texts are in `data/rules`; original generation/evaluation/refinement code

@@ -1,7 +1,7 @@
 # Low-hallucination market-rule parsing
 
-Follow [REPRODUCING.md](../REPRODUCING.md) for environment setup, data extraction,
-commands and expected paper values. The saved-label statistics require no new
+Follow [REPRODUCING.md](../REPRODUCING.md) for environment setup, data extraction
+and the archived paper statistics. Inspecting the saved results requires no new
 LLM calls. Fresh generation is described separately in
 [RUNNING_EXPERIMENTS.md](../RUNNING_EXPERIMENTS.md).
 
@@ -10,26 +10,21 @@ LLM calls. Fresh generation is described separately in
 - `code/original`: original generation, cross-evaluation and refinement scripts.
 - `code/prompts`: original rule prompts; shared API clients are in `../utils/code/API`.
 - `code/reference_coverage`: current and historical coverage construction tools.
-- `code/paper_analysis`: the paper statistics collector and table/figure renderer.
 
-From the repository root, after downloading the archive:
-
-```bash
-python rule_parsing/code/paper_analysis/collect_parsing_results.py
-python rule_parsing/code/paper_analysis/render_parsing_results.py
-```
-
-These write derived metrics, vote audits, tables and the parsing-round figure
-under `results/paper`. Use a working extraction and retain the downloaded ZIP.
+The paper-specific statistics collector and figure renderer are outside the
+current public distribution. Saved metrics, vote audits, tables and figures can
+be inspected under `results/paper` after extracting the downloadable ZIP.
 
 ## Inputs and results
 
-`results/NER`, `results/PJM` and `results/SHANXI` contain the three rounds.
+All `results/` paths below refer to archive contents, available after extraction;
+the result files are excluded from Git. `results/NER`, `results/PJM` and
+`results/SHANXI` contain the three rounds.
 Round 1 is initial generation; `_refine` directories contain correction outputs
 and `_refine_eval` directories contain cross-evaluation. Original batch dates
 and names remain in the archive.
 
-[PARSING_SOURCES.csv](results/paper/PARSING_SOURCES.csv) selects the 39 human-labelled
+The archived `results/paper/PARSING_SOURCES.csv` selects the 39 human-labelled
 mathematical-output files and their evaluator directories. The fixed recall
 reference is `results/coverage/current`, with cross-round evidence in
 `results/coverage/evidence/source_instances.json`: 437 NER, 717 PJM and 437

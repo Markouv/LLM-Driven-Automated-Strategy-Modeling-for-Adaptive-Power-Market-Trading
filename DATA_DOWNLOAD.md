@@ -18,6 +18,13 @@ Rule-parsing paper statistics, tables and figures under
 `rule_parsing/results/paper` are supplied in this ZIP. They are excluded from
 the current Git checkout and can be inspected after extraction.
 
+Trading publication figures and supporting data are also supplied in the ZIP.
+The four-case figure archive retains the directory name
+`attribution/results/paper_figures/overall_profit_four_cases_v1`; other figure
+records are under `attribution/results/SHANXI/retailer/figures` and
+`attribution/results/scenario_figures`. Dedicated drawing scripts and these
+figure assets are outside the current Git checkout.
+
 For the two standalone ANEM rolling comparisons it retains only calibrated
 thermal rolling and uncalibrated storage rolling. The calibrated storage inputs
 and decisions needed by adaptive initialization/validation/fallback remain under
@@ -62,7 +69,7 @@ python utils/code/release_archive.py verify /path/to/APEN_data_and_experiments.z
 ```
 
 See [DATA_SOURCES.md](DATA_SOURCES.md) for source attribution and redistribution
-scope. Follow [REPRODUCING.md](REPRODUCING.md) to inspect archived rule-parsing
-results and rebuild trading statistics and figures, or
+scope. Follow [REPRODUCING.md](REPRODUCING.md) to inspect archived statistics and
+figures and check selected trading summaries, or
 [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) to replay saved policies and
 configure new model-generation experiments.

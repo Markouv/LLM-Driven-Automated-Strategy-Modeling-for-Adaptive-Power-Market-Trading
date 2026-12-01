@@ -169,7 +169,7 @@ Full defaults cover 50 scenarios × 51 weeks × two branches: 5,100 cases per
 window. Read `replay_completion.json` and per-case `replay_complete.json` for
 coverage and maximum differences. These entries check numerical agreement and
 deliberately suppress profit output; they do not create replacement paper
-tables. Use the window summaries/renderer in REPRODUCING.md for the table.
+tables. Use the archived window summaries listed in REPRODUCING.md for the table.
 
 ## 6. PJM storage + PV: saved records and sampled replay
 

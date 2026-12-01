@@ -3,8 +3,8 @@
 [![Static checks](https://github.com/Markouv/LLM-Driven-Automated-Strategy-Modeling-for-Adaptive-Power-Market-Trading/actions/workflows/static-checks.yml/badge.svg)](https://github.com/Markouv/LLM-Driven-Automated-Strategy-Modeling-for-Adaptive-Power-Market-Trading/actions/workflows/static-checks.yml)
 
 Research code and reproduction materials for the current APEN manuscript.
-Code and compact trading outputs are in Git; rule-parsing results, complete
-inputs and experimental records are distributed in a single downloadable ZIP.
+Code and experiment indices are in Git; complete inputs, experimental records,
+paper statistics and figures are distributed in a single downloadable ZIP.
 
 The framework combines low-hallucination market-rule parsing with attribution-guided
 strategy adaptation. The current paper evaluates rule parsing in NER, PJM and
@@ -18,7 +18,7 @@ that fresh model calls reproduce identical answers.
 
 1. Follow [REPRODUCING.md](REPRODUCING.md) from a clean checkout: install Python
    dependencies, extract the archive, check the inputs, inspect archived
-   rule-parsing statistics, and rebuild trading statistics and figures.
+   statistics and figures, and check selected trading summaries.
    Each step lists the available commands, files and expected values.
 2. Download [APEN_data_and_experiments.zip from Google Drive](https://drive.google.com/file/d/1UqG0pK6K1G56PeZcfuLsOa8QPrN4uVOw/view?usp=drive_link).
    See [DATA_DOWNLOAD.md](DATA_DOWNLOAD.md) for the size and extraction layout.
@@ -38,8 +38,8 @@ rule_parsing/
   code/       generation, prompts, cross-evaluation, refinement, coverage
   results/    raw records, paper statistics, tables and figures in the ZIP
 attribution/
-  code/       LLM clients, scenarios, strategies, experiment controllers, figures
-  results/    paper summaries and indices in Git; complete experiments in the ZIP
+  code/       LLM clients, scenarios, strategies, experiment controllers
+  results/    experiment indices in Git; complete results and figures in the ZIP
 utils/
   code/       shared API, portable paths, archive and static verification tools
 data/         README in Git; complete inputs and saved scenarios in the ZIP
@@ -78,9 +78,11 @@ or numerical equivalence after execution.
 
 ## Reproduction scope
 
-Rule-parsing statistics, evaluator-vote audits, tables and figures are available
-for inspection in the downloadable archive. The paper-specific statistics
-collector and figure renderer are outside the current public distribution.
+Paper statistics, evaluator-vote audits, tables and publication figures are
+available for inspection in the downloadable archive. The paper-specific
+parsing statistics collector and publication-figure drawing scripts are outside
+the current public distribution. Numerical replay, new-experiment entries and
+the original strategy notebooks remain available.
 
 The exact-paper route uses saved human annotations, model evaluations, frozen
 strategies and saved inputs. New proposals use the original OpenAI-compatible client through

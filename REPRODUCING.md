@@ -1,8 +1,8 @@
 # Reproducing the paper results
 
 Start here with a clean checkout and the complete data archive. This guide
-explains how to inspect archived rule-parsing statistics and rebuild trading
-statistics and figures from saved observations and strategies.
+explains how to inspect archived statistics and figures and check selected
+trading summaries from the saved experimental records.
 [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md) gives the separate commands for
 numerical replay, scenario generation and new external API calls.
 [PAPER_RESULTS.md](PAPER_RESULTS.md) maps each paper table/figure to its inputs.
@@ -81,15 +81,15 @@ absolute root is a compatibility alias, not a directory the reader must create.
 
 | Operation | Additional dependencies | What it establishes |
 |---|---|---|
-| Inspect archived rule-parsing statistics, tables and figures | None | Access the reported metrics, reference evidence and evaluator-vote audit |
-| Recompute trading statistics and figures | None beyond `requirements.txt` | Trading paper numbers follow from the selected distributed records |
+| Inspect archived statistics, tables and publication figures | None | Access reported metrics, plotted data, reference evidence and evaluator-vote audits |
+| Calculate selected trading summaries | None beyond `requirements.txt` | Check selected saved records against the reported trading totals |
 | Re-settle saved Shanxi decisions | `requirements-solver.txt` because modules import Gurobi; no optimization in this mode | Saved bids reproduce settlement and statistics |
 | Replay frozen policies | `requirements-solver.txt`, a valid Gurobi license; `openpyxl` for ANEM storage input preparation | Numerical agreement over the entry's specified scope |
 | Generate new proposals | Solver dependencies/license, `requirements-llm.txt`, provider credentials | A new experiment, potentially with different policies and profits |
 
-Use the clean extraction as a **working reproduction copy**. The trading commands
-below rewrite derived JSON/CSV/tables/figures in their listed directories. Keep the
-ZIP as the reference. Numerical replay writes separate `outputs/` directories.
+Use the clean extraction as a **working reproduction copy** and retain the ZIP
+as the reference. The summary snippets below read saved records; numerical
+replay commands in RUNNING_EXPERIMENTS.md write separate `outputs/` directories.
 Clear any override left by a new run before using saved results:
 
 ```bash
@@ -128,19 +128,13 @@ Shanxi illustrations included in the archive.
 
 ## 5. Four-case profit comparison
 
-Recompute daily cumulative gains and paired statistics, check scenario/date
-coverage, and export the overall figure:
-
-```bash
-python attribution/code/figures/overall_profit_four_cases/draw_profit_previews.py
-```
-
-Outputs under `attribution/results/paper_figures/overall_profit_four_cases/`:
-`figure_data.json`, `cumulative_gain_data.csv`, `cumulative_profit_gain.pdf`
-(the paper's `overall_profit_gain.pdf`), and paired-gain files. The script checks
-the paired values, then copies the final paired artwork from the saved
-`paper_figures/overall_profit_preview_v1` directory. The full archive is needed
-even when final images already exist in Git.
+The ZIP supplies cumulative-gain and paired-gain figure data and artwork under
+`attribution/results/paper_figures/overall_profit_four_cases_v1/`. It retains
+that recorded directory name. Inspect `figure_data.json`,
+`cumulative_gain_data.csv`, `cumulative_profit_gain.pdf`,
+`paired_attribution_gain.csv` and `paired_attribution_gain.pdf` after extraction.
+Manuscript-named copies are in `attribution/results/paper_figures/manuscript/`.
+The dedicated drawing scripts and these figure files are outside the Git checkout.
 
 Print the five-method table directly from the selected summaries with this
 read-only snippet. It explicitly selects the current ANEM fixed Baseline and
@@ -207,13 +201,10 @@ PJM scenarios. ANEM has one annual path per asset and no trajectory interval.
 
 ## 6. Window sensitivity and Shanxi examples
 
-```bash
-python attribution/code/figures/window_sensitivity/draw_profit_sensitivity.py
-python attribution/code/figures/shanxi_strategy_process/draw_figure12.py
-python attribution/code/figures/shanxi_week30_case/draw_figure13.py
-```
+Inspect the saved figures and supporting data below after extracting the ZIP.
+The dedicated drawing scripts are outside the current public distribution.
 
-| Entry | Output under `attribution/results/SHANXI/retailer/figures/` |
+| Analysis | Archived files under `attribution/results/SHANXI/retailer/figures/` |
 |---|---|
 | Window sensitivity | `window_sensitivity_v6/figure_data.json`, `window_profit_sensitivity.pdf` |
 | Scenario 017 strategy process | `shanxi_strategy_process_v6/figure12_strategy_process.pdf`, supporting CSVs |
@@ -265,19 +256,11 @@ the paper's separate strategy illustration.
 
 ## 8. Forecast-scenario figure
 
-```bash
-python attribution/code/figures/forecast_scenarios/draw_forecast_scenarios.py \
-  --output-dir outputs/figures/forecast_scenarios
-```
-
-This reads saved scenarios and writes `forecast_scenarios.pdf`, `.svg`, `.png`,
-associated data and `qa.json`. It does not generate new forecast trajectories.
-Scenario-generation commands are in [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md).
-
-Trading figures use Times New Roman when available; set `PAPER_FONT_DIR` to an
-installed font directory if necessary. Fonts are not distributed. The fallback
-serif font can change typography without changing numerical data. Parsing figures
-are supplied as archived assets. Figure rendering is not a numerical solver check.
+The ZIP supplies `forecast_scenarios.pdf`, `.svg`, `.png`, `figure_data.json`
+and `qa.json` under `attribution/results/scenario_figures/forecast_scenarios_v2/`.
+These files support inspection of the saved scenario figure; its dedicated
+drawing script is outside the current public distribution. Scenario-generation
+commands remain in [RUNNING_EXPERIMENTS.md](RUNNING_EXPERIMENTS.md).
 
 ## 9. Numerical replay and new experiments
 

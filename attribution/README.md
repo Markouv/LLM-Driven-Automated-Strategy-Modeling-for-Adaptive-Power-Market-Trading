@@ -14,13 +14,21 @@ experiment to code, inputs and saved outputs.
   replay and audits, grouped by market and participant.
 - `code/scenario_generation`: links to current scenario entries and historical
   preprocessing utilities.
-- `code/figures`: paper figure/statistics scripts.
+
+Dedicated publication-figure drawing scripts are outside the current public
+distribution. Original strategy notebooks and scenario-review utilities remain
+in their respective code folders.
 
 ## Results
 
 The complete archive is grouped by ANEM, PJM and SHANXI, then participant.
 Adaptive branches retain their own `with_attribution` / `without_attribution`
 records; multi-scenario cases use `001`–`050`, weekly and daily directories.
+
+Paper figures and plotted data are supplied in the archive, including
+`results/paper_figures/overall_profit_four_cases_v1`,
+`results/SHANXI/retailer/figures` and `results/scenario_figures`.
+These paths become available after extraction; the files are excluded from Git.
 
 | Case | Layout and paper selection |
 |---|---|

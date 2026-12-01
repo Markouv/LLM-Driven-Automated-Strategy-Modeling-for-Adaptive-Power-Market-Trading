@@ -73,9 +73,10 @@ For `tab:comparison`, expected profits are:
 | Attribution-guided adaptive | 1408.316 | 7.317 | 31.250 | 5.873 |
 | Optimal | 1441.557 | 9.156 | 36.959 | 10.716 |
 
-The figure entry is
-`attribution/code/figures/overall_profit_four_cases/draw_profit_previews.py`.
-Its output directory is `attribution/results/paper_figures/overall_profit_four_cases`.
+Saved figure files and plotted data are available in the ZIP under
+`attribution/results/paper_figures/overall_profit_four_cases_v1`.
+The archive retains this recorded directory name; the dedicated drawing scripts
+and figure files are outside the current Git checkout.
 `cumulative_profit_gain.pdf` maps to `fig:overall_profit_gain`;
 `paired_attribution_gain.pdf` maps to `fig:paired_attribution_gain`.
 `figure_data.json`, `cumulative_gain_data.csv` and `paired_attribution_gain.csv`
@@ -117,24 +118,26 @@ Use `mean_profit`, `ci95_low`, `ci95_high`, selecting the full/common-period
 rows. Three-day and fourteen-day saved policies/cases are in their respective
 lookback directories; all windows use the saved Shanxi scenario data.
 
-| Paper item | Drawing entry below `attribution/code/figures/` | Result below `attribution/results/SHANXI/retailer/figures/` |
+The following figures and supporting data are supplied in the ZIP; their
+dedicated drawing scripts are outside the current public distribution.
+
+| Paper item | Archived evidence | Result below `attribution/results/SHANXI/retailer/figures/` |
 |---|---|---|
-| `tab:lookback_profit`, `fig:lookback_profit` | `window_sensitivity/draw_profit_sensitivity.py` | `window_sensitivity_v6/figure_data.json`, `window_profit_sensitivity.pdf` |
-| `fig:shanxi_retailer_case` | `shanxi_strategy_process/draw_figure12.py` | `shanxi_strategy_process_v6/figure12_strategy_process.pdf`, case CSVs |
-| `fig:shanxi_week30_case` | `shanxi_week30_case/draw_figure13.py` | `shanxi_week30_case_v4/figure13_key_update.pdf`, diagnostics/validation/deployment CSVs |
+| `tab:lookback_profit`, `fig:lookback_profit` | Common-period window summaries and plotted values | `window_sensitivity_v6/figure_data.json`, `window_profit_sensitivity.pdf` |
+| `fig:shanxi_retailer_case` | Scenario 017 process records and supporting CSVs | `shanxi_strategy_process_v6/figure12_strategy_process.pdf`, case CSVs |
+| `fig:shanxi_week30_case` | Week 30 diagnostics, validation and deployment records | `shanxi_week30_case_v4/figure13_key_update.pdf`, diagnostics/validation/deployment CSVs |
 
 The example uses both branches of scenario `017` in the seven-day archive;
 the detailed case uses `with_attribution/017/week_30`. Expected window means
-and the executable figure commands are in REPRODUCING.md.
+and instructions for locating the archived figures are in REPRODUCING.md.
 
 ## Scenarios, individual policies and supplementary experiments
 
 Current scenario constructors are in the market/participant experiment folders,
 with entry links collected under `attribution/code/scenario_generation`.
 Inputs/parameters are in `data/{market_data,scenarios,scenario_plans}`.
-`attribution/code/figures/forecast_scenarios/draw_forecast_scenarios.py` reads
-saved scenarios for the appendix figure; saved outputs are under
-`attribution/results/scenario_figures/forecast_scenarios_v2`.
+The saved appendix scenario figure and its plotted data are supplied in the ZIP
+under `attribution/results/scenario_figures/forecast_scenarios_v2`.
 
 `attribution/results/STRATEGY_RUNS.csv` lists runs and code entries;
 `STRATEGY_CASES.csv.gz` indexes 22,812 archived cases, including historical and
